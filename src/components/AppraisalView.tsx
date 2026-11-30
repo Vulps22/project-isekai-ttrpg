@@ -42,10 +42,11 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
   if (!c) return null;
   const snap: Snapshot = last ? JSON.parse(last.snapshot) : {};
   const b = snap.basics;
-  const tag = (section: string) =>
-    last?.revealed.includes(section) ? (
+  // One badge for the whole sheet: shared by the target, or seen through them.
+  const tag = () =>
+    last?.revealed.length ? (
       <Badge variant="outline" className="border-emerald-400/50 text-emerald-300">Revealed</Badge>
-    ) : last?.perceived.includes(section) ? (
+    ) : last?.perceived.length ? (
       <Badge variant="outline" className="border-violet-400/50 text-violet-300">Perceived</Badge>
     ) : null;
 
@@ -69,7 +70,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
           <div className="flex flex-wrap items-baseline gap-2">
             <h2 className="text-lg font-bold tracking-wide">{b?.name ?? c.name}</h2>
             <span className="font-semibold text-primary">Lv. {b ? b.level : <Hidden />}</span>
-            {tag('basics')}
+            {tag()}
           </div>
           <div className="text-sm text-muted-foreground">
             {b ? [b.species, b.className, b.age && `age ${b.age}`].filter(Boolean).join(' · ') || 'Unknown' : <Hidden />}
@@ -88,8 +89,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
         {['HP', 'MP', 'STAMINA'].map(p => (
           <div key={p} className="flex items-center gap-2">
             <span className="w-14 font-semibold tracking-wider text-muted-foreground">{p}</span>
-            <div className="h-3 flex-1 rounded-sm bg-muted" />
-            <span className="w-24 text-right"><Hidden /></span>
+            <span className="flex-1"><Hidden /></span>
           </div>
         ))}
       </div>
@@ -103,7 +103,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
       <Separator />
 
       <div>
-        <Heading tag={tag('stats')}>Stats</Heading>
+        <Heading>Stats</Heading>
         <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
           {g.stats.map(def => {
             const s = snap.stats?.find(x => x.name === def.name);
@@ -127,7 +127,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
       <Separator />
 
       <div>
-        <Heading tag={tag('skills')}>Skills</Heading>
+        <Heading>Skills</Heading>
         {snap.skills ? (
           <div className="space-y-0.5 text-sm">
             {snap.skills.map(s => (
@@ -141,9 +141,15 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
             ))}
           </div>
         ) : (
-          <div className="flex justify-between text-sm">
-            <Hidden />
-            <Hidden />
+          <div className="space-y-0.5 text-sm">
+            {g.creatureSkills
+              .filter(r => r.creatureId === creatureId)
+              .map(r => (
+                <div key={String(r.id)} className="flex justify-between">
+                  <Hidden />
+                  <Hidden />
+                </div>
+              ))}
           </div>
         )}
       </div>
