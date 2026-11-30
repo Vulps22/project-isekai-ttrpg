@@ -56,6 +56,8 @@ export function KnowledgePage() {
       }
     }
     for (const [id, s] of seen) {
+      // You don't need to remember yourself.
+      if (!g.isSm && g.controls(g.creatureById.get(id))) continue;
       out.push({
         key: `c${id}`,
         kind: 'creature',

@@ -273,6 +273,7 @@ export const useSkill = spacetimedb.reducer(
     const target = targetId !== 0n ? getCreature(ctx, targetId) : undefined;
 
     if ((def.role === 'appraisal' || def.role === 'insight') && target) {
+      if (target.id === creatureId) throw new SenderError(`${c.name} already knows ${c.name}.`);
       recordUse(ctx, creatureId, skillId);
       if (def.role === 'insight') resolveAppraisal(ctx, creatureId, targetId, skillId, ['basics', 'pools', 'stats', 'skills', 'xp'], [], true, ctx.sender);
       else requestAppraisal(ctx, creatureId, targetId, skillId);
