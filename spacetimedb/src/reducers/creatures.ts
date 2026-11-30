@@ -80,7 +80,7 @@ export const createCharacter = spacetimedb.reducer(
  * little under it.
  */
 export function generate(ctx: Ctx, name: string, species: string, level: number, skillIds: bigint[]) {
-  const c = newCreature(ctx, { name: name || `${species} (level ${level})`, species, age: '', className: '', tokenUrl: '' }, undefined);
+  const c = newCreature(ctx, { name: name || species, species, age: '', className: '', tokenUrl: '' }, undefined);
   const rng = rngOf(ctx);
   const total = xpAtLevel(ctx, level);
   const stats = [...ctx.db.statDef.iter()];
