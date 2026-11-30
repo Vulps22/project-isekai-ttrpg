@@ -21,10 +21,9 @@ import {
   statLevel,
   statLevelByRole,
   requireControl,
-  requireSm,
 } from '../helpers';
 import { damageFraction, fate, luck, resolveAttack, rollDice, zeroHpTurns } from '../rules/rules';
-import { bestHook, creatureCan, evalSafe, hookSkills, specOf, varsFor } from '../skills/engine';
+import { bestHook, creatureCan, evalSafe, hookSkills, identityCan, specOf, varsFor, requirePerm } from '../skills/engine';
 import type { parseDice } from '../skills/expr';
 import type { SkillSpec } from '../skills/spec';
 
@@ -52,8 +51,9 @@ export const fateRoll = spacetimedb.reducer(
   (ctx, { creatureId, skillId, statId, targetLevel, opponentId, note }) => {
     requireControl(ctx, creatureId);
     // Players set the challenge only by naming an opponent; otherwise the SM sets it.
-    if (!isSm(ctx) && opponentId === 0n) throw new SenderError('Ask the System Master to set the challenge.');
-    const level = opponentId !== 0n && !isSm(ctx) ? getCreature(ctx, opponentId).level : targetLevel;
+    const setsChallenges = identityCan(ctx, ctx.sender, 'admin.fate');
+    if (!setsChallenges && opponentId === 0n) throw new SenderError('Ask the System Master to set the challenge.');
+    const level = opponentId !== 0n && !setsChallenges ? getCreature(ctx, opponentId).level : targetLevel;
     doFateRoll(ctx, creatureId, skillId, statId, level, opponentId, note);
   }
 );
@@ -217,7 +217,7 @@ export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }
 
 /** SM disadvantage: the creature's next roll, whatever it is, fails and Luck can't save it. */
 export const setDisadvantage = spacetimedb.reducer({ creatureId: t.u64(), on: t.bool() }, (ctx, { creatureId, on }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.fate');
   const c = getCreature(ctx, creatureId);
   ctx.db.creature.id.update({ ...c, disadvantage: on });
 });

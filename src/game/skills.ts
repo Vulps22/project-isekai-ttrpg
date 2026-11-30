@@ -3,7 +3,7 @@
  * runs, so the admin editor can show mistakes as you type and the sheet can
  * show what a skill does.
  */
-import { parseSkillYaml, EMPTY_SPEC, type SkillSpec } from '../../spacetimedb/src/skills/spec';
+import { cachedSpec, parseSkillYaml, EMPTY_SPEC, type SkillSpec } from '../../spacetimedb/src/skills/spec';
 import { evalNode } from '../../spacetimedb/src/skills/expr';
 import { allowed } from '../../spacetimedb/src/skills/permissions';
 import type { SkillDef, StatDef } from '@/module_bindings/types';
@@ -25,10 +25,8 @@ export function statKey(name: string) {
 }
 
 export function specFor(def: SkillDef | undefined): SkillSpec {
-  if (!def) return EMPTY_SPEC;
-  const r = parseSkillYaml(def.yaml);
   // The server checked names on save; here we only need the shape.
-  return r.ok ? r.spec : EMPTY_SPEC;
+  return def ? cachedSpec(def.yaml) : EMPTY_SPEC;
 }
 
 /** What a skill is, at a glance, for buttons and badges. */

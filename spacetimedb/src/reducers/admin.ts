@@ -1,16 +1,16 @@
 import { SenderError, t } from 'spacetimedb/server';
 import spacetimedb, { type Ctx } from '../schema';
-import { requireSm, rules, statByRole } from '../helpers';
+import { rules, statByRole } from '../helpers';
 import { levelForXp } from '../rules/rules';
 import { parseSkillYaml, summaryColumns } from '../skills/spec';
-import { knownNames, specOf } from '../skills/engine';
+import { knownNames, specOf, requirePerm } from '../skills/engine';
 
 const STAT_ROLES = ['', 'vitality', 'intelligence', 'agility', 'recovery', 'resistance', 'obscurity', 'awareness'];
 
 export const setSetting = spacetimedb.reducer(
   { key: t.string(), value: t.f64() },
   (ctx, { key, value }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.rules');
     if (!Number.isFinite(value)) throw new SenderError('Settings must be numbers.');
     const row = ctx.db.setting.key.find(key);
     if (!row) throw new SenderError(`No setting called ${key}.`);
@@ -27,7 +27,7 @@ export const setSetting = spacetimedb.reducer(
 export const setMap = spacetimedb.reducer(
   { imageUrl: t.string(), gridSize: t.u32() },
   (ctx, { imageUrl, gridSize }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.map.edit');
     ctx.db.mapState.id.update({ id: 0, imageUrl: imageUrl.trim(), gridSize: Math.max(10, gridSize) });
   }
 );
@@ -45,7 +45,7 @@ function checkStatRole(ctx: Ctx, role: string, selfId: bigint) {
 export const createStat = spacetimedb.reducer(
   { name: t.string(), role: t.string(), description: t.string() },
   (ctx, { name, role, description }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.rules');
     if (!name.trim()) throw new SenderError('Stats need a name.');
     checkStatRole(ctx, role, 0n);
     const stat = ctx.db.statDef.insert({ id: 0n, name: name.trim(), role, description });
@@ -59,7 +59,7 @@ export const createStat = spacetimedb.reducer(
 export const updateStat = spacetimedb.reducer(
   { id: t.u64(), name: t.string(), role: t.string(), description: t.string() },
   (ctx, { id, name, role, description }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.rules');
     const row = ctx.db.statDef.id.find(id);
     if (!row) throw new SenderError('No such stat.');
     checkStatRole(ctx, role, id);
@@ -68,7 +68,7 @@ export const updateStat = spacetimedb.reducer(
 );
 
 export const deleteStat = spacetimedb.reducer({ id: t.u64() }, (ctx, { id }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.rules');
   for (const r of [...ctx.db.creatureStat.iter()]) if (r.statId === id) ctx.db.creatureStat.id.delete(r.id);
   for (const l of [...ctx.db.skillStatLink.iter()]) if (l.statId === id) ctx.db.skillStatLink.id.delete(l.id);
   for (const s of [...ctx.db.skillDef.iter()]) if (s.damageStatId === id) ctx.db.skillDef.id.update({ ...s, damageStatId: 0n });
@@ -103,14 +103,14 @@ function cleanSkill(ctx: Ctx, input: { name: string; description: string; starte
 const LEGACY = { role: '', damageStatId: 0n };
 
 export const createSkill = spacetimedb.reducer({ input: SkillInput }, (ctx, { input }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.rules');
   const skill = ctx.db.skillDef.insert({ id: 0n, ...LEGACY, ...cleanSkill(ctx, input) });
   ctx.db.seedApplied.insert({ name: `yaml:${skill.id}` });
   ensureManaLink(ctx, skill.id);
 });
 
 export const updateSkill = spacetimedb.reducer({ id: t.u64(), input: SkillInput }, (ctx, { id, input }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.rules');
   const row = ctx.db.skillDef.id.find(id);
   if (!row) throw new SenderError('No such skill.');
   ctx.db.skillDef.id.update({ ...row, ...cleanSkill(ctx, input) });
@@ -118,7 +118,7 @@ export const updateSkill = spacetimedb.reducer({ id: t.u64(), input: SkillInput 
 });
 
 export const deleteSkill = spacetimedb.reducer({ id: t.u64() }, (ctx, { id }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.rules');
   for (const r of [...ctx.db.creatureSkill.iter()]) if (r.skillId === id) ctx.db.creatureSkill.id.delete(r.id);
   for (const l of [...ctx.db.skillStatLink.bySkill.filter(id)]) ctx.db.skillStatLink.id.delete(l.id);
   ctx.db.skillDef.id.delete(id);
@@ -128,7 +128,7 @@ export const deleteSkill = spacetimedb.reducer({ id: t.u64() }, (ctx, { id }) =>
 export const setSkillLinks = spacetimedb.reducer(
   { skillId: t.u64(), links: t.array(LinkInput) },
   (ctx, { skillId, links }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.rules');
     if (!ctx.db.skillDef.id.find(skillId)) throw new SenderError('No such skill.');
     for (const l of [...ctx.db.skillStatLink.bySkill.filter(skillId)]) ctx.db.skillStatLink.id.delete(l.id);
     const seen = new Set<bigint>();

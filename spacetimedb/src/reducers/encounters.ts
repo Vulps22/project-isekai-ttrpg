@@ -10,7 +10,6 @@ import {
   logRoll,
   notifyCreature,
   regenerate,
-  requireSm,
   rngOf,
   rules,
   setSkillXp,
@@ -19,7 +18,7 @@ import {
   xpAtLevel,
 } from '../helpers';
 import { killXp, speed, splitByUse } from '../rules/rules';
-import { bestHook } from '../skills/engine';
+import { bestHook, requirePerm } from '../skills/engine';
 
 // ---------------------------------------------------------------------------
 // Turn order
@@ -65,7 +64,7 @@ function addParticipant(ctx: Ctx, encounterId: bigint, creatureId: bigint) {
 export const startEncounter = spacetimedb.reducer(
   { name: t.string(), creatureIds: t.array(t.u64()) },
   (ctx, { name, creatureIds }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.encounter');
     if (creatureIds.length === 0) throw new SenderError('Pick who is in the encounter.');
     const enc = ctx.db.encounter.insert({
       id: 0n,
@@ -85,7 +84,7 @@ export const startEncounter = spacetimedb.reducer(
 export const joinEncounter = spacetimedb.reducer(
   { encounterId: t.u64(), creatureId: t.u64() },
   (ctx, { encounterId, creatureId }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.encounter');
     const enc = ctx.db.encounter.id.find(encounterId);
     if (!enc?.active) throw new SenderError('That encounter is over.');
     const current = [...ctx.db.participant.byEncounter.filter(encounterId)].find(p => p.order === enc.turnIndex);
@@ -133,7 +132,7 @@ export const nextTurn = spacetimedb.reducer({ encounterId: t.u64() }, (ctx, { en
 
 /** End combat. The queue is processed when combat ends. */
 export const endEncounter = spacetimedb.reducer({ encounterId: t.u64() }, (ctx, { encounterId }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.encounter');
   const enc = ctx.db.encounter.id.find(encounterId);
   if (!enc?.active) throw new SenderError('That encounter is already over.');
   ctx.db.encounter.id.update({ ...enc, active: false });
@@ -189,7 +188,7 @@ export const queueEvent = spacetimedb.reducer(
     applyNow: t.bool(),
   },
   (ctx, { applyNow, ...e }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.xp');
     if (!KINDS.includes(e.kind)) throw new SenderError(`Unknown event "${e.kind}".`);
     getCreature(ctx, e.creatureId);
     const events: EventInput[] = [];
@@ -214,7 +213,7 @@ export const queueEvent = spacetimedb.reducer(
 export const recordKill = spacetimedb.reducer(
   { killerId: t.u64(), victimId: t.u64() },
   (ctx, { killerId, victimId }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.xp');
     const killer = getCreature(ctx, killerId);
     const victim = getCreature(ctx, victimId);
     let encounterId = 0n;
@@ -237,13 +236,13 @@ export const recordKill = spacetimedb.reducer(
 );
 
 export const cancelEvent = spacetimedb.reducer({ id: t.u64() }, (ctx, { id }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.queue');
   ctx.db.queuedEvent.id.delete(id);
 });
 
 /** Push: process the whole queue in order, independently of ending combat. */
 export const pushQueue = spacetimedb.reducer(ctx => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.queue');
   processQueue(ctx);
 });
 

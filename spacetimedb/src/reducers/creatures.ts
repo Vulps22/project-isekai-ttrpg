@@ -9,13 +9,12 @@ import {
   refreshCreatureLevel,
   requireControl,
   requirePlayer,
-  requireSm,
   rngOf,
   setSkillXp,
   setStatXp,
   xpAtLevel,
 } from '../helpers';
-import { creatureCan } from '../skills/engine';
+import { creatureCan, requirePerm } from '../skills/engine';
 import { randomParts } from '../rules/rules';
 
 interface CreatureInfo {
@@ -110,7 +109,7 @@ export function generate(ctx: Ctx, name: string, species: string, level: number,
 export const generateCreature = spacetimedb.reducer(
   { name: t.string(), species: t.string(), level: t.u32(), skillIds: t.array(t.u64()) },
   (ctx, { name, species, level, skillIds }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.creatures.spawn');
     if (level < 1) throw new SenderError('Level must be at least 1.');
     generate(ctx, name.trim(), species.trim() || 'Creature', level, skillIds);
   }
@@ -142,7 +141,7 @@ export const updateCreatureInfo = spacetimedb.reducer(
 export const assignCreature = spacetimedb.reducer(
   { creatureId: t.u64(), owner: t.option(t.identity()) },
   (ctx, { creatureId, owner }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.creatures.edit');
     const c = getCreature(ctx, creatureId);
     if (owner && !ctx.db.player.identity.find(owner)) throw new SenderError('No such player.');
     ctx.db.creature.id.update({ ...c, owner });
@@ -163,14 +162,14 @@ export const setPools = spacetimedb.reducer(
     alive: t.bool(),
   },
   (ctx, { creatureId, ...pools }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.creatures.edit');
     const c = getCreature(ctx, creatureId);
     ctx.db.creature.id.update({ ...c, ...pools, zeroHpTurns: pools.hp > 0 ? 0 : c.zeroHpTurns });
   }
 );
 
 export const deleteCreature = spacetimedb.reducer({ creatureId: t.u64() }, (ctx, { creatureId }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.creatures.spawn');
   for (const r of [...ctx.db.creatureStat.byCreature.filter(creatureId)]) ctx.db.creatureStat.id.delete(r.id);
   for (const r of [...ctx.db.creatureSkill.byCreature.filter(creatureId)]) ctx.db.creatureSkill.id.delete(r.id);
   for (const p of [...ctx.db.participant.iter()]) if (p.creatureId === creatureId) ctx.db.participant.id.delete(p.id);
@@ -184,14 +183,14 @@ export const placeToken = spacetimedb.reducer(
   (ctx, { creatureId, x, y }) => {
     const c = requireControl(ctx, creatureId);
     // Players may move their own token, but only the SM drops new ones on the map.
-    if (!c.onMap) requireSm(ctx);
+    if (!c.onMap) requirePerm(ctx, 'admin.map.tokens');
     if (!isSm(ctx) && !creatureCan(ctx, creatureId, 'entity.self.move')) throw new SenderError(`${c.name} can't move.`);
     ctx.db.creature.id.update({ ...c, onMap: true, mapX: x, mapY: y });
   }
 );
 
 export const removeToken = spacetimedb.reducer({ creatureId: t.u64() }, (ctx, { creatureId }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.map.tokens');
   const c = getCreature(ctx, creatureId);
   ctx.db.creature.id.update({ ...c, onMap: false });
 });

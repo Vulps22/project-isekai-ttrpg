@@ -53,9 +53,11 @@ export const EMPTY_SPEC: SkillSpec = { item: '', target: { kind: 'one' }, costs:
 
 /**
  * Parse and check skill YAML. `knownNames` are the names maths may read
- * besides `level` and `creature.level`: typically `stat.<name>` and `stat.<role>`.
+ * besides `level` and `creature.level`: typically `stat.<name>`, `stat.<role>`
+ * and `setting.<key>`. Leave it out to skip the name check (reading YAML that
+ * was already checked when it was saved).
  */
-export function parseSkillYaml(src: string, knownNames: string[] = []): ParseResult {
+export function parseSkillYaml(src: string, knownNames?: string[]): ParseResult {
   const errors: string[] = [];
   if (!src.trim()) return { ok: true, spec: { ...EMPTY_SPEC } };
 
@@ -73,7 +75,8 @@ export function parseSkillYaml(src: string, knownNames: string[] = []): ParseRes
     if (!TOP_KEYS.includes(k)) errors.push(`Unknown key "${k}". Use ${TOP_KEYS.join(', ')}.`);
   }
 
-  const allowed = new Set(['level', 'creature.level', ...knownNames.map(n => n.toLowerCase())]);
+  const known = knownNames && new Set(['level', 'creature.level', ...knownNames.map(n => n.toLowerCase())]);
+  const allowed = { has: (n: string) => !known || known.has(n) };
   const expr = (where: string, v: unknown): Expr | undefined => {
     if (typeof v !== 'number' && typeof v !== 'string') { errors.push(`${where}: expected a number or a sum like "level * 2".`); return undefined; }
     try {
@@ -214,4 +217,18 @@ export function summaryColumns(spec: SkillSpec) {
     usesMana: spec.costs.mana !== undefined,
     usesStamina: spec.costs.stamina !== undefined,
   };
+}
+
+const cache = new Map<string, SkillSpec>();
+
+/** Read already-checked YAML, remembering the result. Bad YAML reads as an empty (passive) skill. */
+export function cachedSpec(yaml: string): SkillSpec {
+  let spec = cache.get(yaml);
+  if (!spec) {
+    const r = parseSkillYaml(yaml);
+    spec = r.ok ? r.spec : EMPTY_SPEC;
+    if (cache.size > 500) cache.clear();
+    cache.set(yaml, spec);
+  }
+  return spec;
 }

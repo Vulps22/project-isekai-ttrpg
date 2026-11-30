@@ -1,6 +1,7 @@
 import { SenderError, t } from 'spacetimedb/server';
 import spacetimedb from '../schema';
-import { requireSm, smIdentities } from '../helpers';
+import { smIdentities } from '../helpers';
+import { requirePerm } from '../skills/engine';
 import { seedDefaults } from '../seed';
 
 export const init = spacetimedb.init(ctx => {
@@ -42,7 +43,7 @@ export const claimSm = spacetimedb.reducer(ctx => {
 export const setSm = spacetimedb.reducer(
   { identity: t.identity(), isSm: t.bool() },
   (ctx, { identity, isSm }) => {
-    requireSm(ctx);
+    requirePerm(ctx, 'admin.players');
     const p = ctx.db.player.identity.find(identity);
     if (!p) throw new SenderError('No such player.');
     if (!isSm && smIdentities(ctx).length <= 1 && p.isSm) throw new SenderError('The table needs at least one System Master.');
@@ -52,7 +53,7 @@ export const setSm = spacetimedb.reducer(
 
 /** Remove a player. Their creatures pass to the SM. */
 export const removePlayer = spacetimedb.reducer({ identity: t.identity() }, (ctx, { identity }) => {
-  requireSm(ctx);
+  requirePerm(ctx, 'admin.players');
   if (identity.isEqual(ctx.sender)) throw new SenderError("You can't remove yourself.");
   for (const c of [...ctx.db.creature.iter()]) {
     if (c.owner && c.owner.isEqual(identity)) ctx.db.creature.id.update({ ...c, owner: undefined });

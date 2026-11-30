@@ -77,7 +77,11 @@ hooks:
     expect(grantsAt(r.spec, 5)).toEqual(['table.messaging']);
     expect(grantsAt(r.spec, 10)).toEqual(['table.messaging', 'entity.sheet.self.xp']);
   });
-  it('treats empty YAML as ask the SM', () => {
+  it('skips the name check when no names are given (already-saved YAML)', () => {
+    expect(parseSkillYaml('on_use:\n  - attack: { roll: "{stat.anything}d6" }').ok).toBe(true);
+    expect(parseSkillYaml('on_use:\n  - attack: { roll: "{stat.anything}d6" }', []).ok).toBe(false);
+  });
+  it('treats empty YAML as passive', () => {
     const r = parseSkillYaml('');
     expect(r.ok && r.spec.onUse.length === 0 && r.spec.target.kind === 'one').toBe(true);
   });

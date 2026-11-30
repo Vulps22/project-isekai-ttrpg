@@ -3,11 +3,12 @@
  * may use, a creature's permissions, and which skills answer a hook.
  */
 import type { Identity } from 'spacetimedb';
+import { SenderError } from 'spacetimedb/server';
 import type { Ctx } from '../schema';
 import { DEFAULT_SETTINGS, getSetting } from '../helpers';
 import { evalNode, type Vars } from './expr';
 import { allowed } from './permissions';
-import { EMPTY_SPEC, grantsAt, parseSkillYaml, revokesAt, type Hook, type SkillSpec } from './spec';
+import { cachedSpec, grantsAt, revokesAt, type Hook, type SkillSpec } from './spec';
 
 type SkillDefRow = NonNullable<ReturnType<Ctx['db']['skillDef']['id']['find']>>;
 
@@ -27,9 +28,8 @@ export function knownNames(ctx: Ctx): string[] {
 }
 
 /** A skill's behaviour. YAML is checked on save, so a bad one here is treated as empty. */
-export function specOf(ctx: Ctx, def: SkillDefRow): SkillSpec {
-  const r = parseSkillYaml(def.yaml, knownNames(ctx));
-  return r.ok ? r.spec : EMPTY_SPEC;
+export function specOf(_ctx: Ctx, def: SkillDefRow): SkillSpec {
+  return cachedSpec(def.yaml);
 }
 
 /** The names a creature's skill maths sees. */
@@ -111,4 +111,12 @@ export function hookSkills(ctx: Ctx, creatureId: bigint, kind: Hook['kind'], ele
   return skillsOf(ctx, creatureId).filter(s =>
     s.spec.hooks.some(h => h.kind === kind && (!('element' in h) || h.element === element))
   );
+}
+
+/**
+ * The System Master's powers are permissions too (admin.*), so a cheat skill
+ * can hand one to a player. The SM always passes.
+ */
+export function requirePerm(ctx: Ctx, permission: string) {
+  if (!identityCan(ctx, ctx.sender, permission)) throw new SenderError('Only the System Master can do that.');
 }
