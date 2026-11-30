@@ -1,0 +1,41 @@
+/**
+ * Permissions are dotted paths: `entity.sheet.self.stats`. A grant may use `*`
+ * for one segment (`entity.sheet.*.stats`) or end in `*` to cover everything
+ * below it (`entity.sheet.self.*`, or `*` for the System Master).
+ *
+ * Pure functions only, so they run the same on the server and in tests.
+ */
+
+const SEGMENT = /^[a-z0-9_]+$|^\*$/;
+
+/** Tidy a permission string, or explain what's wrong with it. */
+export function parsePermission(raw: string): { ok: true; value: string } | { ok: false; error: string } {
+  const value = raw.trim().toLowerCase();
+  if (!value) return { ok: false, error: 'Empty permission.' };
+  const parts = value.split('.');
+  for (const p of parts) {
+    if (!SEGMENT.test(p)) {
+      return { ok: false, error: `"${raw}" has a bad part "${p}". Use letters, numbers, _ and * between dots.` };
+    }
+  }
+  return { ok: true, value };
+}
+
+/** Does one grant cover one permission? */
+export function grantCovers(grant: string, permission: string): boolean {
+  const g = grant.split('.');
+  const p = permission.split('.');
+  for (let i = 0; i < g.length; i++) {
+    const last = i === g.length - 1;
+    if (g[i] === '*' && last) return true; // covers this branch and everything under it
+    if (i >= p.length) return false;
+    if (g[i] !== '*' && g[i] !== p[i]) return false;
+  }
+  return g.length === p.length;
+}
+
+/** Does any of these grants cover the permission? */
+export function hasPermission(grants: Iterable<string>, permission: string): boolean {
+  for (const g of grants) if (grantCovers(g, permission)) return true;
+  return false;
+}
