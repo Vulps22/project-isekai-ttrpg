@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Crown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -6,8 +6,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useGame } from '@/game/GameContext';
+import { cn } from '@/lib/utils';
 import { AdminPage } from '@/components/AdminPage';
-import { AppraisalView } from '@/components/AppraisalView';
+import { DetailPanel, type Detail } from '@/components/DetailPanel';
 import { EncounterTracker } from '@/components/EncounterTracker';
 import { MapBoard } from '@/components/MapBoard';
 import { Requests } from '@/components/Requests';
@@ -73,6 +74,7 @@ function TablePage() {
   const mine = g.creatures.filter(c => c.owner && c.owner.toHexString() === g.identity?.toHexString());
   const [actorSel, setActorSel] = useState<bigint>();
   const [targetSel, setTargetSel] = useState<bigint>();
+  const [detail, setDetail] = useState<Detail | null>(null);
 
   // Whose turn is it? If it's a creature I control, its sheet is the one up.
   const enc = g.encounters.find(e => e.active);
@@ -84,44 +86,77 @@ function TablePage() {
   const actor = onTurn ?? (g.controls(chosen) ? chosen : undefined) ?? mine[0];
   const target = targetSel !== undefined && targetSel !== actor?.id ? g.creatureById.get(targetSel) : undefined;
 
+  /** Targeting someone also opens what you know about them beside the map. */
+  const setTarget = (id: bigint | undefined) => {
+    setTargetSel(id);
+    if (id !== undefined) setDetail({ kind: 'creature', id });
+  };
+
+  // A fresh Appraisal or Insight result opens straight away, for the SM too.
+  const latest = g.appraisals.reduce<bigint>((m, a) => (a.id > m ? a.id : m), 0n);
+  const seenAppraisal = useRef<bigint | null>(null);
+  useEffect(() => {
+    if (seenAppraisal.current !== null && latest > seenAppraisal.current) {
+      const a = g.appraisals.find(x => x.id === latest);
+      if (a) setDetail({ kind: 'creature', id: a.targetId });
+    }
+    seenAppraisal.current = latest;
+  }, [latest, g.appraisals]);
+
   /** Clicking a token you control opens its sheet; clicking anyone else targets them. */
   const select = (id: bigint) => {
     const c = g.creatureById.get(id);
     if (onTurn || !g.controls(c)) {
-      if (id !== actor?.id) setTargetSel(id);
+      if (id !== actor?.id) setTarget(id);
     } else {
       setActorSel(id);
     }
   };
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
-      <div className="min-w-0 space-y-4">
-        <MapBoard selected={actor?.id} target={target?.id} onSelect={select} />
-        <div className="grid gap-4 md:grid-cols-2">
-          <EncounterTracker />
-          <RollLog />
-        </div>
-      </div>
-      <div className="space-y-4">
-        <Requests />
-        {mine.length > 1 && (
-          <div className="flex flex-wrap gap-1">
-            {mine.map(c => (
-              <Button key={String(c.id)} size="sm" variant={c.id === actor?.id ? 'default' : 'outline'} onClick={() => setActorSel(c.id)}>
-                {c.name}
-              </Button>
-            ))}
+    <>
+      <div
+        className={cn(
+          'grid items-start gap-4 lg:grid-cols-[440px_minmax(0,1fr)]',
+          detail && 'xl:grid-cols-[440px_minmax(0,1fr)_400px]'
+        )}
+      >
+        {/* My side: the sheet stays put while the map scrolls. */}
+        <aside className="space-y-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
+          {mine.length > 1 && (
+            <div className="flex flex-wrap gap-1">
+              {mine.map(c => (
+                <Button key={String(c.id)} size="sm" variant={c.id === actor?.id ? 'default' : 'outline'} onClick={() => setActorSel(c.id)}>
+                  {c.name}
+                </Button>
+              ))}
+            </div>
+          )}
+          {actor && (
+            <StatusWindow creatureId={actor.id} targetId={target?.id} onTarget={setTarget} onDetail={setDetail} />
+          )}
+          {g.isSm && !actor && (
+            <p className="system-panel p-4 text-sm text-muted-foreground">Click a token to open its status window and act as it.</p>
+          )}
+          {mine.length === 0 && !g.isSm && <NewCharacter />}
+        </aside>
+
+        <div className="min-w-0 space-y-4">
+          <MapBoard selected={actor?.id} target={target?.id} onSelect={select} />
+          <div className="grid gap-4 md:grid-cols-2">
+            <EncounterTracker />
+            <RollLog />
           </div>
+        </div>
+
+        {/* Not me: whatever I'm looking at that isn't my own character. */}
+        {detail && (
+          <aside className="lg:col-span-2 xl:col-span-1 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+            <DetailPanel detail={detail} actorId={actor?.id} onOpen={setDetail} onClose={() => setDetail(null)} />
+          </aside>
         )}
-        {actor && <StatusWindow creatureId={actor.id} targetId={target?.id} onTarget={setTargetSel} />}
-        {target && !g.controls(target) && <AppraisalView creatureId={target.id} />}
-        {g.isSm && !actor && (
-          <p className="system-panel p-4 text-sm text-muted-foreground">Click a token to open its status window and act as it.</p>
-        )}
-        {mine.length === 0 && !g.isSm && <NewCharacter />}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -139,7 +174,7 @@ export default function App() {
   if (!g.me) return <JoinScreen />;
 
   return (
-    <Tabs defaultValue="table" className="mx-auto max-w-[1600px] p-4">
+    <Tabs defaultValue="table" className="p-4">
       <header className="mb-4 flex flex-wrap items-center gap-3">
         <span className="text-xs uppercase tracking-[0.3em] text-primary">[ System ]</span>
         <TabsList>
@@ -162,6 +197,7 @@ export default function App() {
           {!g.connected && <Badge variant="destructive">Reconnecting</Badge>}
         </div>
       </header>
+      <Requests />
       <TabsContent value="table">
         <TablePage />
       </TabsContent>

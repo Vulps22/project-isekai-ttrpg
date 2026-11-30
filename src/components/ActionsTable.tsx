@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useCreatureSheet, useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
+import type { Detail } from './DetailPanel';
 import { CreaturePicker, UseSkillDialog } from './SkillDialogs';
 
 /**
@@ -14,10 +15,12 @@ export function ActionsTable({
   creatureId,
   targetId,
   onTarget,
+  onDetail,
 }: {
   creatureId: bigint;
   targetId?: bigint;
   onTarget: (id: bigint | undefined) => void;
+  onDetail?: (d: Detail) => void;
 }) {
   const g = useGame();
   const sheet = useCreatureSheet(creatureId);
@@ -100,7 +103,15 @@ export function ActionsTable({
           <tbody>
             {actions.map(a => (
               <tr key={String(a.def.id)} className={cn('border-t border-border/50', a.blocked && 'text-muted-foreground')}>
-                <td className="py-1">{a.item}</td>
+                <td className="py-1">
+                  {a.def.item ? (
+                    <button className="hover:text-primary hover:underline" onClick={() => onDetail?.({ kind: 'item', name: a.def.item })}>
+                      {a.item}
+                    </button>
+                  ) : (
+                    a.item
+                  )}
+                </td>
                 <td className="py-1">
                   <Tooltip>
                     <TooltipTrigger asChild>

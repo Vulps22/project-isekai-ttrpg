@@ -6,7 +6,9 @@ import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useCreatureSheet, useGame } from '@/game/GameContext';
 import { cn, fmt } from '@/lib/utils';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ActionsTable } from './ActionsTable';
+import type { Detail } from './DetailPanel';
 import { FateDialog } from './SkillDialogs';
 import { SmSheetActions } from './SmSheetActions';
 
@@ -30,10 +32,13 @@ export function StatusWindow({
   creatureId,
   targetId,
   onTarget,
+  onDetail,
 }: {
   creatureId: bigint;
   targetId?: bigint;
   onTarget?: (id: bigint | undefined) => void;
+  /** Opens a skill or item in the panel beside the map. */
+  onDetail?: (d: Detail) => void;
 }) {
   // The SM panel has no map to click, so it keeps its own target.
   const [ownTarget, setOwnTarget] = useState<bigint>();
@@ -43,6 +48,11 @@ export function StatusWindow({
   const c = sheet.creature;
   if (!c) return null;
   const mine = g.controls(c);
+  // Items are labels on skills for now: each item and what it lets you do.
+  const items = [...sheet.skills.reduce((m, s) => {
+    if (s.def!.item) m.set(s.def!.item, [...(m.get(s.def!.item) ?? []), s.def!.name]);
+    return m;
+  }, new Map<string, string[]>())].sort((a, b) => a[0].localeCompare(b[0]));
   const ownerName = c.owner ? g.players.find(p => p.identity.toHexString() === c.owner!.toHexString())?.name : undefined;
 
   return (
@@ -88,17 +98,6 @@ export function StatusWindow({
         )}
       </div>
 
-      {mine && (
-        <>
-          <Separator />
-          <ActionsTable
-            creatureId={c.id}
-            targetId={onTarget ? targetId : ownTarget}
-            onTarget={onTarget ?? setOwnTarget}
-          />
-        </>
-      )}
-
       <Separator />
 
       <div>
@@ -134,35 +133,69 @@ export function StatusWindow({
 
       <Separator />
 
-      <div>
-        <h3 className="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Skills</h3>
-        {sheet.skills.length === 0 && <p className="text-sm text-muted-foreground">No skills yet.</p>}
-        <div className="space-y-1">
-          {sheet.skills.map(({ row, def, feeds }) => (
-            <div key={String(row.id)} className="flex items-center gap-2 text-sm">
-              <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-medium">{def!.name}</span>
-                  <span className="tabular-nums text-primary font-semibold">{row.level}</span>
-                  {def!.dealsDamage && <Swords className="size-3 text-red-400" />}
-                  {def!.usesMana && <Zap className="size-3 text-sky-400" />}
-                  {(def!.role === 'appraisal' || def!.role === 'insight') && <Eye className="size-3 text-violet-400" />}
+      <Tabs defaultValue={mine ? 'actions' : 'skills'}>
+        <TabsList className="w-full">
+          {mine && <TabsTrigger value="actions">Actions</TabsTrigger>}
+          <TabsTrigger value="skills">Skills</TabsTrigger>
+          <TabsTrigger value="items">Items</TabsTrigger>
+        </TabsList>
+        {mine && (
+          <TabsContent value="actions" className="pt-2">
+            <ActionsTable
+              creatureId={c.id}
+              targetId={onTarget ? targetId : ownTarget}
+              onTarget={onTarget ?? setOwnTarget}
+              onDetail={onDetail}
+            />
+          </TabsContent>
+        )}
+        <TabsContent value="skills" className="pt-2">
+          {sheet.skills.length === 0 && <p className="text-sm text-muted-foreground">No skills yet.</p>}
+          <div className="space-y-1">
+            {sheet.skills.map(({ row, def, feeds }) => (
+              <div key={String(row.id)} className="flex items-center gap-2 text-sm">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-2">
+                    <button className="font-medium hover:text-primary hover:underline" onClick={() => onDetail?.({ kind: 'skill', id: def!.id })}>
+                      {def!.name}
+                    </button>
+                    <span className="tabular-nums text-primary font-semibold">{row.level}</span>
+                    {def!.dealsDamage && <Swords className="size-3 text-red-400" />}
+                    {def!.usesMana && <Zap className="size-3 text-sky-400" />}
+                    {(def!.role === 'appraisal' || def!.role === 'insight') && <Eye className="size-3 text-violet-400" />}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {feeds.length ? `feeds ${feeds.join(', ')}` : 'feeds no stats'} · {fmt(row.xp, 1)} XP
+                  </div>
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {feeds.length ? `feeds ${feeds.join(', ')}` : 'feeds no stats'} · {fmt(row.xp, 1)} XP
-                </div>
+                {mine && def!.role !== 'luck' && (
+                  <div className="flex gap-1">
+                    <Button size="xs" variant="ghost" aria-label={`Fate roll ${def!.name}`} title="Fate roll" onClick={() => setFateFor({ skillId: def!.id })}>
+                      <Dices />
+                    </Button>
+                  </div>
+                )}
               </div>
-              {mine && def!.role !== 'luck' && (
-                <div className="flex gap-1">
-                  <Button size="xs" variant="ghost" aria-label={`Fate roll ${def!.name}`} title="Fate roll" onClick={() => setFateFor({ skillId: def!.id })}>
-                    <Dices />
-                  </Button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+            ))}
+          </div>
+        </TabsContent>
+        <TabsContent value="items" className="pt-2">
+          {items.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No items.</p>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {items.map(([item, names]) => (
+                <li key={item} className="flex items-baseline justify-between gap-2">
+                  <button className="font-medium hover:text-primary hover:underline" onClick={() => onDetail?.({ kind: 'item', name: item })}>
+                    {item}
+                  </button>
+                  <span className="text-xs text-muted-foreground">{names.join(', ')}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </TabsContent>
+      </Tabs>
 
       {mine && c.alive && c.hp <= 0 && (
         <Button

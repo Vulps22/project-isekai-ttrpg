@@ -1,4 +1,5 @@
 import { SenderError, t } from 'spacetimedb/server';
+import type { Identity } from 'spacetimedb';
 import spacetimedb, { type Ctx } from '../schema';
 import {
   activeEncounterFor,
@@ -198,7 +199,7 @@ export const useSkill = spacetimedb.reducer(
 
     if ((def.role === 'appraisal' || def.role === 'insight') && target) {
       recordUse(ctx, creatureId, skillId);
-      if (def.role === 'insight') resolveAppraisal(ctx, creatureId, targetId, skillId, ['basics', 'stats', 'skills', 'xp'], [], true);
+      if (def.role === 'insight') resolveAppraisal(ctx, creatureId, targetId, skillId, ['basics', 'stats', 'skills', 'xp'], [], true, ctx.sender);
       else requestAppraisal(ctx, creatureId, targetId, skillId);
       return;
     }
@@ -448,7 +449,9 @@ function resolveAppraisal(
   skillId: bigint,
   allowed: string[],
   shared: string[],
-  covert: boolean
+  covert: boolean,
+  /** Who pressed the button: sees the result if the viewer creature has no owner (the SM's creatures). */
+  requester: Identity
 ) {
   const v = getCreature(ctx, viewerId);
   const tgt = getCreature(ctx, targetId);
@@ -460,7 +463,7 @@ function resolveAppraisal(
   const revealed = allowed.filter(s => shared.includes(s));
   const perceived = f.success ? allowed.filter(s => !shared.includes(s)) : [];
   const fineGrained = def.role === 'insight' && f.success && level >= getSetting(ctx, 'fine_grained_level');
-  const viewer = v.owner ?? ctx.sender;
+  const viewer = v.owner ?? requester;
 
   ctx.db.appraisal.insert({
     id: 0n,
@@ -516,7 +519,7 @@ export const respondRequest = spacetimedb.reducer(
     let result = response;
     if (req.kind === 'appraisal') {
       const shared = response === 'yes' ? APPRAISAL_SECTIONS : response === 'choose' ? sections : [];
-      resolveAppraisal(ctx, req.actorId, req.targetId, req.skillId, APPRAISAL_SECTIONS, shared, false);
+      resolveAppraisal(ctx, req.actorId, req.targetId, req.skillId, APPRAISAL_SECTIONS, shared, false, req.requester);
       result = response === 'choose' ? `shared ${shared.join(', ') || 'nothing'}` : response;
     } else if (req.kind === 'action') {
       const actor = getCreature(ctx, req.actorId);

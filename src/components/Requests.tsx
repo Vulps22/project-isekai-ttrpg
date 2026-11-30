@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,8 +21,8 @@ function RequestCard({ req }: { req: Request }) {
     g.call(conn => conn.reducers.respondRequest({ requestId: req.id, response, sections, targetLevel }));
 
   return (
-    <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 space-y-2">
-      <p className="text-sm">{req.text}</p>
+    <div className="space-y-3">
+      <p>{req.text}</p>
       {req.kind === 'appraisal' && !choosing && (
         <div className="flex gap-2">
           <Button size="sm" onClick={() => answer('yes')}>Yes</Button>
@@ -68,21 +69,44 @@ function RequestCard({ req }: { req: Request }) {
   );
 }
 
-/** Pop-ups waiting on me: appraisal permission, SM action calls, incoming attacks. */
+const TITLES: Record<string, string> = {
+  attack: 'Incoming attack',
+  appraisal: 'Appraisal request',
+  action: 'Action to judge',
+};
+
+/**
+ * Prompts waiting on me (appraisal permission, SM action calls, incoming
+ * attacks) take over the screen one at a time. There's no clicking out:
+ * the game waits on the answer.
+ */
 export function Requests() {
   const g = useGame();
-  const mine = g.requests.filter(
-    r => r.status === 'pending' && (sameId(r.responder, g.identity) || (g.isSm && g.players.some(p => p.isSm && sameId(p.identity, r.responder))))
-  );
-  if (mine.length === 0) return null;
+  const mine = g.requests
+    .filter(
+      r =>
+        r.status === 'pending' &&
+        (sameId(r.responder, g.identity) || (g.isSm && g.players.some(p => p.isSm && sameId(p.identity, r.responder))))
+    )
+    .sort((a, b) => Number(a.id - b.id));
+  const req = mine[0];
+  if (!req) return null;
   return (
-    <div className="system-panel p-3 space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-widest text-primary">Waiting on you</h3>
-      {[...mine]
-        .sort((a, b) => Number(a.id - b.id))
-        .map(r => (
-          <RequestCard key={String(r.id)} req={r} />
-        ))}
-    </div>
+    <Dialog open>
+      <DialogContent
+        showCloseButton={false}
+        onInteractOutside={e => e.preventDefault()}
+        onEscapeKeyDown={e => e.preventDefault()}
+        className="border-primary/50"
+      >
+        <DialogHeader>
+          <DialogTitle className="text-primary">{TITLES[req.kind] ?? 'The System asks'}</DialogTitle>
+          <DialogDescription>
+            {mine.length > 1 ? `${mine.length - 1} more waiting after this.` : 'Answer to carry on.'}
+          </DialogDescription>
+        </DialogHeader>
+        <RequestCard key={String(req.id)} req={req} />
+      </DialogContent>
+    </Dialog>
   );
 }
