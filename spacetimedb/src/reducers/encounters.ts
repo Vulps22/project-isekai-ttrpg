@@ -192,9 +192,21 @@ export const queueEvent = spacetimedb.reducer(
     requireSm(ctx);
     if (!KINDS.includes(e.kind)) throw new SenderError(`Unknown event "${e.kind}".`);
     getCreature(ctx, e.creatureId);
-    const event: EventInput = { ...e, encounterId: 0n };
-    if (applyNow) applyEvent(ctx, event);
-    else ctx.db.queuedEvent.insert({ id: 0n, seq: nextSeq(ctx), queuedAt: ctx.timestamp, ...event });
+    const events: EventInput[] = [];
+    // XP for a skill they don't have yet: grant the skill first, as its own event,
+    // unless a grant for it is already waiting in the queue.
+    if (
+      e.kind === 'award_skill_xp' &&
+      !creatureSkillRow(ctx, e.creatureId, e.defId) &&
+      ![...ctx.db.queuedEvent.iter()].some(q => q.kind === 'grant_skill' && q.creatureId === e.creatureId && q.defId === e.defId)
+    ) {
+      events.push({ kind: 'grant_skill', creatureId: e.creatureId, otherId: 0n, defId: e.defId, amount: 1, text: '', encounterId: 0n });
+    }
+    events.push({ ...e, encounterId: 0n });
+    for (const event of events) {
+      if (applyNow) applyEvent(ctx, event);
+      else ctx.db.queuedEvent.insert({ id: 0n, seq: nextSeq(ctx), queuedAt: ctx.timestamp, ...event });
+    }
   }
 );
 

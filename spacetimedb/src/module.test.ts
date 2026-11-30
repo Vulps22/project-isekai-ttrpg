@@ -172,6 +172,16 @@ describe('module', () => {
     expect([...test.db.rollLog.iter()].length).toBe(1);
   });
 
+  it('queues a grant before skill XP for a skill the creature lacks', () => {
+    const { test, sm, robert, skill } = setup();
+    test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'award_skill_xp', creatureId: robert.id, otherId: 0n, defId: skill('Sword').id, amount: 50, text: '', applyNow: false }));
+    const queued = [...test.db.queuedEvent.iter()].sort((a, b) => Number(a.seq - b.seq)).map(q => q.kind);
+    expect(queued).toEqual(['grant_skill', 'award_skill_xp']);
+    // A second award doesn't add a second grant.
+    test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'award_skill_xp', creatureId: robert.id, otherId: 0n, defId: skill('Sword').id, amount: 5, text: '', applyNow: false }));
+    expect([...test.db.queuedEvent.iter()].filter(q => q.kind === 'grant_skill').length).toBe(1);
+  });
+
   it('regenerates pools by Recovery when the round wraps', () => {
     const { test, sm, robert } = setup();
     test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 3, skillIds: [] }));
