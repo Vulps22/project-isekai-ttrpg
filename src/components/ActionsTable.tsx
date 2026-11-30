@@ -95,7 +95,6 @@ export function ActionsTable({
               <th className="pb-1 font-medium">Item</th>
               <th className="pb-1 font-medium">Action</th>
               <th className="pb-1 font-medium">Cost</th>
-              <th />
             </tr>
           </thead>
           <tbody>
@@ -103,11 +102,6 @@ export function ActionsTable({
               <tr key={String(a.def.id)} className={cn('border-t border-border/50', a.blocked && 'text-muted-foreground')}>
                 <td className="py-1">{a.item}</td>
                 <td className="py-1">
-                  {a.action}
-                  {a.def.dealsDamage && <span className="ml-1 text-xs text-red-400">attack</span>}
-                </td>
-                <td className="py-1 tabular-nums">{a.costs}</td>
-                <td className="py-1 text-right">
                   <Tooltip>
                     <TooltipTrigger asChild>
                       {/* The span keeps the tooltip working on a disabled button. */}
@@ -120,7 +114,7 @@ export function ActionsTable({
                           className={cn(a.blocked && 'pointer-events-none')}
                           onClick={() => act(a.def.id, a.def.dealsDamage)}
                         >
-                          Go
+                          {a.action}
                         </Button>
                       </span>
                     </TooltipTrigger>
@@ -132,6 +126,7 @@ export function ActionsTable({
                     </TooltipContent>
                   </Tooltip>
                 </td>
+                <td className="py-1 tabular-nums">{a.costs}</td>
               </tr>
             ))}
           </tbody>
