@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crown } from 'lucide-react';
+import { Crown, Send } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -191,6 +191,11 @@ export default function App() {
           {!hasSm && (
             <Button size="sm" variant="outline" onClick={() => g.call(conn => conn.reducers.claimSm({}))}>
               <Crown /> Become System Master
+            </Button>
+          )}
+          {g.isSm && g.queue.length > 0 && (
+            <Button size="sm" onClick={() => g.call(conn => conn.reducers.pushQueue({}))}>
+              <Send /> Push {g.queue.length} queued event{g.queue.length === 1 ? '' : 's'} now
             </Button>
           )}
           <span className="text-sm">{g.me.name}</span>
