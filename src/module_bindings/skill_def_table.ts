@@ -22,4 +22,5 @@ export default __t.row({
   damageStatId: __t.u64().name("damage_stat_id"),
   starter: __t.bool(),
   item: __t.string(),
+  noTarget: __t.bool().name("no_target"),
 });

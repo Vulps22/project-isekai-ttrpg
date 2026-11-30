@@ -87,13 +87,14 @@ const SkillInput = t.object('SkillInput', {
   damageStatId: t.u64(),
   starter: t.bool(),
   item: t.string(),
+  noTarget: t.bool(),
 });
 
 const LinkInput = t.object('LinkInput', { statId: t.u64(), weight: t.f64() });
 
 function cleanSkill(input: {
   name: string; description: string; role: string; element: string; usesMana: boolean;
-  usesStamina: boolean; dealsDamage: boolean; damageStatId: bigint; starter: boolean; item: string;
+  usesStamina: boolean; dealsDamage: boolean; damageStatId: bigint; starter: boolean; item: string; noTarget: boolean;
 }) {
   if (!input.name.trim()) throw new SenderError('Skills need a name.');
   if (!SKILL_ROLES.includes(input.role)) throw new SenderError(`Unknown skill role "${input.role}".`);

@@ -77,6 +77,8 @@ export const skillDef = table(
     starter: t.bool(),
     /** What the creature uses for it, shown in the actions table: Fists, Sword, Shield. */
     item: t.string().default(''),
+    /** Used on yourself or the world, never at another creature (Running, Cooking). */
+    noTarget: t.bool().default(false),
   }
 );
 

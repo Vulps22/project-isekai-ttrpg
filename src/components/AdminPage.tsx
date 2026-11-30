@@ -80,7 +80,7 @@ function StatsTab() {
 }
 
 const blankSkill = {
-  name: '', description: '', role: '', element: '', usesMana: false, usesStamina: false, dealsDamage: false, damageStatId: 0n, starter: false, item: '',
+  name: '', description: '', role: '', element: '', usesMana: false, usesStamina: false, dealsDamage: false, damageStatId: 0n, starter: false, item: '', noTarget: false,
 };
 
 function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }) {
@@ -94,7 +94,7 @@ function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }
   const save = async () => {
     const input = {
       name: s.name, description: s.description, role: s.role, element: s.element, usesMana: s.usesMana,
-      usesStamina: s.usesStamina, dealsDamage: s.dealsDamage, damageStatId: s.damageStatId, starter: s.starter, item: s.item,
+      usesStamina: s.usesStamina, dealsDamage: s.dealsDamage, damageStatId: s.damageStatId, starter: s.starter, item: s.item, noTarget: s.noTarget,
     };
     let id = skill?.id;
     if (skill) await g.call(conn => conn.reducers.updateSkill({ id: skill.id, input }));
@@ -130,10 +130,10 @@ function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }
         </div>
       </div>
       <div className="flex flex-wrap gap-4 text-sm">
-        {(['dealsDamage', 'usesMana', 'usesStamina', 'starter'] as const).map(k => (
+        {(['dealsDamage', 'usesMana', 'usesStamina', 'noTarget', 'starter'] as const).map(k => (
           <label key={k} className="flex items-center gap-2">
             <Checkbox checked={s[k]} onCheckedChange={v => set(k, !!v)} />
-            {{ dealsDamage: 'Deals damage', usesMana: 'Uses mana', usesStamina: 'Uses stamina', starter: 'Every new character starts with it' }[k]}
+            {{ dealsDamage: 'Deals damage', usesMana: 'Uses mana', usesStamina: 'Uses stamina', noTarget: 'No target (used on yourself)', starter: 'Every new character starts with it' }[k]}
           </label>
         ))}
       </div>

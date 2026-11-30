@@ -67,7 +67,7 @@ export function UseSkillDialog({
 
   const submit = async () => {
     await g.call(conn =>
-      conn.reducers.useSkill({ creatureId, skillId, targetId: BigInt(target), note: note.trim() })
+      conn.reducers.useSkill({ creatureId, skillId, targetId: def.noTarget ? 0n : BigInt(target), note: note.trim() })
     );
     onClose();
   };
@@ -80,19 +80,21 @@ export function UseSkillDialog({
             {def.name} <span className="text-primary">Lv. {level}</span>
           </DialogTitle>
           <DialogDescription>
-            {def.description}
+            {def.description && !/[.!?]$/.test(def.description.trim()) ? `${def.description.trim()}.` : def.description}
             {costs.length > 0 && ` Costs ${costs.join(', ')}.`}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <div className="space-y-1">
-            <Label>Target{needsTarget ? '' : ' (optional)'}</Label>
-            <CreaturePicker value={target} onChange={setTarget} exclude={creatureId} />
-          </div>
+          {!def.noTarget && (
+            <div className="space-y-1">
+              <Label>Target{needsTarget ? '' : ' (optional)'}</Label>
+              <CreaturePicker value={target} onChange={setTarget} exclude={creatureId} />
+            </div>
+          )}
           {!def.dealsDamage && def.role !== 'insight' && def.role !== 'appraisal' && (
             <div className="space-y-1">
               <Label>What are you trying to do?</Label>
-              <Input value={note} onChange={e => setNote(e.target.value)} placeholder="pick the lock on the cellar door" />
+              <Input value={note} onChange={e => setNote(e.target.value)} placeholder={`What do you do with ${def.name}?`} />
             </div>
           )}
           <p className="text-xs text-muted-foreground">

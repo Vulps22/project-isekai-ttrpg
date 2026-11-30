@@ -25,6 +25,7 @@ interface SeedSkill {
   damageStat?: string;
   starter?: boolean;
   item?: string;
+  noTarget?: boolean;
   feeds: string[];
 }
 
@@ -33,14 +34,14 @@ const SKILLS: SeedSkill[] = [
   { name: 'Reaction', description: 'Sets turn order, and defends against attacks', role: 'reaction', starter: true, feeds: ['Agility', 'Intelligence'] },
   { name: 'Appraisal', description: "Ask to see another creature's basics and stats", role: 'appraisal', starter: true, feeds: ['Awareness'] },
   { name: 'Insight', description: 'Covertly read a whole status window', role: 'insight', feeds: ['Awareness'] },
-  { name: 'Running', description: 'Run. Drains Stamina', item: 'Legs', role: 'running', usesStamina: true, starter: true, feeds: ['Agility'] },
+  { name: 'Running', description: 'Run. Drains Stamina', item: 'Legs', noTarget: true, role: 'running', usesStamina: true, starter: true, feeds: ['Agility'] },
   { name: 'Sneak', description: 'Slip past unseen', feeds: ['Obscurity'] },
   { name: 'Invisibility', description: 'Vanish outright', usesMana: true, feeds: ['Obscurity', 'Intelligence'] },
   { name: 'Shield Block', description: 'Take the hit on a shield', item: 'Shield', feeds: ['Resistance', 'Strength'] },
   { name: 'Punch', description: 'Throw a punch. Everyone can', item: 'Fists', element: 'physical', dealsDamage: true, damageStat: 'Strength', starter: true, feeds: ['Strength'] },
   { name: 'Sword', description: 'Swing a sword', item: 'Sword', dealsDamage: true, damageStat: 'Strength', feeds: ['Strength', 'Agility'] },
   { name: 'Fireball', description: 'Hurl a ball of fire', element: 'heat', usesMana: true, dealsDamage: true, damageStat: 'Intelligence', feeds: ['Intelligence'] },
-  { name: 'Cooking', description: 'Make food worth eating', feeds: ['Intelligence', 'Agility'] },
+  { name: 'Cooking', description: 'Make food worth eating', noTarget: true, feeds: ['Intelligence', 'Agility'] },
   { name: 'Lockpicking', description: 'Open what was meant to stay shut', item: 'Lockpicks', feeds: ['Agility', 'Intelligence'] },
   ...['Heat', 'Cold', 'Lightning', 'Holy', 'Unholy', 'Poison', 'Physical', 'Mental'].map(el => ({
     name: `${el} Resistance`,
@@ -81,9 +82,16 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
         const def = [...ctx.db.skillDef.iter()].find(d => d.name === s.name);
         if (def && !def.item) ctx.db.skillDef.id.update({ ...def, item: s.item });
       }
+      // ...and before skills could be untargeted.
+      if (s.noTarget && !ctx.db.seedApplied.name.find(`notarget:${s.name}`)) {
+        ctx.db.seedApplied.insert({ name: `notarget:${s.name}` });
+        const def = [...ctx.db.skillDef.iter()].find(d => d.name === s.name);
+        if (def) ctx.db.skillDef.id.update({ ...def, noTarget: true });
+      }
       continue;
     }
     if (s.item) ctx.db.seedApplied.insert({ name: `item:${s.name}` });
+    if (s.noTarget) ctx.db.seedApplied.insert({ name: `notarget:${s.name}` });
     ctx.db.seedApplied.insert({ name: s.name });
     if (existing.has(s.name)) continue;
     const skill = ctx.db.skillDef.insert({
@@ -98,6 +106,7 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
       damageStatId: (s.damageStat && statIds.get(s.damageStat)) || 0n,
       starter: s.starter ?? false,
       item: s.item ?? '',
+      noTarget: s.noTarget ?? false,
     });
     for (const stat of s.feeds) {
       const statId = statIds.get(stat);
