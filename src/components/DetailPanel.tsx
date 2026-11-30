@@ -1,3 +1,4 @@
+import { skillInfo } from '@/game/skills';
 import { X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -51,8 +52,8 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
   if (!def) return <p className="text-sm text-muted-foreground">That skill is gone.</p>;
   const row = g.creatureSkills.find(r => r.creatureId === actorId && r.skillId === skillId);
   const feeds = g.links.filter(l => l.skillId === skillId).map(l => g.statById.get(l.statId)?.name ?? '?');
-  const damageStat = def.damageStatId ? g.statById.get(def.damageStatId)?.name : feeds[0];
-  const per = (key: string) => g.settings.get(key)?.value ?? 1;
+  const info = skillInfo(def);
+  const yaml = def.yaml.trim();
   return (
     <div className="space-y-3 pr-8">
       <div>
@@ -68,30 +69,16 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
             {def.item}
           </Badge>
         )}
-        {def.dealsDamage && <Badge variant="outline" className="border-red-400/50 text-red-300">Attack</Badge>}
-        {def.element && <Badge variant="outline">{def.element}</Badge>}
-        {def.usesMana && <Badge variant="outline" className="border-sky-400/50 text-sky-300">Mana</Badge>}
-        {def.usesStamina && <Badge variant="outline" className="border-emerald-400/50 text-emerald-300">Stamina</Badge>}
+        {info.attack && <Badge variant="outline" className="border-red-400/50 text-red-300">Attack</Badge>}
+        {info.area && <Badge variant="outline" className="border-orange-400/50 text-orange-300">Area</Badge>}
+        {info.element && <Badge variant="outline">{info.element}</Badge>}
+        {info.mana && <Badge variant="outline" className="border-sky-400/50 text-sky-300">Mana</Badge>}
+        {info.stamina && <Badge variant="outline" className="border-emerald-400/50 text-emerald-300">Stamina</Badge>}
+        {info.passive && <Badge variant="outline">Passive</Badge>}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Feeds</dt>
         <dd>{feeds.join(', ') || 'no stats'}</dd>
-        {def.dealsDamage && (
-          <>
-            <dt className="text-muted-foreground">Damage dice</dt>
-            <dd>one per level of {damageStat ?? '?'}</dd>
-          </>
-        )}
-        <dt className="text-muted-foreground">Cost</dt>
-        <dd>
-          {[
-            `${per('ap_cost_per_level')} AP per level in an encounter`,
-            def.usesMana && `${per('mana_cost_per_level')} MP per level`,
-            def.usesStamina && `${per('stamina_cost_per_level')} Stamina per level`,
-          ]
-            .filter(Boolean)
-            .join(', ')}
-        </dd>
         {row && (
           <>
             <dt className="text-muted-foreground">XP</dt>
@@ -99,6 +86,9 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
           </>
         )}
       </dl>
+      {yaml && (
+        <pre className="overflow-x-auto rounded bg-muted/50 p-2 text-xs leading-relaxed">{yaml}</pre>
+      )}
     </div>
   );
 }

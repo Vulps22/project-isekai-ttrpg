@@ -1,5 +1,12 @@
 import type { Ctx } from './schema';
 import { DEFAULT_SETTINGS } from './helpers';
+import { statKey } from './skills/engine';
+import { EMPTY_SPEC, parseSkillYaml, summaryColumns } from './skills/spec';
+
+function summaryOf(yaml: string) {
+  const r = parseSkillYaml(yaml);
+  return summaryColumns(r.ok ? r.spec : EMPTY_SPEC);
+}
 
 /** Starting stats from the design doc. Role ties each one to a mechanic. */
 const STATS: Array<[name: string, role: string, description: string]> = [
@@ -17,40 +24,96 @@ const STATS: Array<[name: string, role: string, description: string]> = [
 interface SeedSkill {
   name: string;
   description: string;
-  role?: string;
-  element?: string;
-  usesMana?: boolean;
-  usesStamina?: boolean;
-  dealsDamage?: boolean;
-  damageStat?: string;
   starter?: boolean;
-  item?: string;
-  noTarget?: boolean;
   feeds: string[];
+  yaml: string;
 }
 
+const attack = (roll: string, type: string) => `on_use:\n  - attack:\n      roll: "${roll}"\n      type: ${type}\n`;
+const MANA = 'costs:\n  mana: level * setting.mana_cost_per_level\n';
+const STAMINA = 'costs:\n  stamina: level * setting.stamina_cost_per_level\n';
+
 const SKILLS: SeedSkill[] = [
-  { name: 'Luck', description: 'After a failed Fate roll, try to shave the number down', role: 'luck', starter: true, feeds: [] },
-  { name: 'Reaction', description: 'Sets turn order, and defends against attacks', role: 'reaction', starter: true, feeds: ['Agility', 'Intelligence'] },
-  { name: 'Appraisal', description: "Ask to see another creature's basics and stats", role: 'appraisal', starter: true, feeds: ['Awareness'] },
-  { name: 'Insight', description: 'Covertly read a whole status window', role: 'insight', feeds: ['Awareness'] },
-  { name: 'Running', description: 'Run. Drains Stamina', item: 'Legs', noTarget: true, role: 'running', usesStamina: true, starter: true, feeds: ['Agility'] },
-  { name: 'Sneak', description: 'Slip past unseen', feeds: ['Obscurity'] },
-  { name: 'Invisibility', description: 'Vanish outright', usesMana: true, feeds: ['Obscurity', 'Intelligence'] },
-  { name: 'Shield Block', description: 'Take the hit on a shield', item: 'Shield', feeds: ['Resistance', 'Strength'] },
-  { name: 'Punch', description: 'Throw a punch. Everyone can', item: 'Fists', element: 'physical', dealsDamage: true, damageStat: 'Strength', starter: true, feeds: ['Strength'] },
-  { name: 'Sword', description: 'Swing a sword', item: 'Sword', dealsDamage: true, damageStat: 'Strength', feeds: ['Strength', 'Agility'] },
-  { name: 'Fireball', description: 'Hurl a ball of fire', element: 'heat', usesMana: true, dealsDamage: true, damageStat: 'Intelligence', feeds: ['Intelligence'] },
-  { name: 'Cooking', description: 'Make food worth eating', noTarget: true, feeds: ['Intelligence', 'Agility'] },
-  { name: 'Lockpicking', description: 'Open what was meant to stay shut', item: 'Lockpicks', feeds: ['Agility', 'Intelligence'] },
+  // The senses and body every new character starts with. Without them you see and do nothing.
+  { name: 'Sight', description: 'See the map, the turn order and the Fate log', starter: true, feeds: ['Awareness'],
+    yaml: 'grants:\n  - table.map\n  - table.encounter\n  - table.fate_log\n' },
+  { name: 'Body', description: 'Move, act and speak', starter: true, feeds: [],
+    yaml: 'grants:\n  - entity.self.move\n  - entity.self.act\n  - entity.self.speak\n' },
+  { name: 'Memory', description: 'Keep notes and recall what you know', starter: true, feeds: ['Intelligence'],
+    yaml: 'grants:\n  - table.notes\n  - table.knowledge\n' },
+  { name: 'Luck', description: 'After a failed Fate roll, try to shave the number down', starter: true, feeds: [],
+    yaml: 'hooks:\n  - luck\n' },
+  { name: 'Reaction', description: 'Sets turn order, and defends against attacks', starter: true, feeds: ['Agility', 'Intelligence'],
+    yaml: 'hooks:\n  - defend\n  - initiative\n' },
+  { name: 'Appraisal', description: "Read your own status window, and ask to see another creature's", starter: true, feeds: ['Awareness'],
+    yaml: 'grants:\n  - entity.sheet.self.*\ncosts:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, stats]\n      ask_target: true\n' },
+  { name: 'Insight', description: 'Covertly read a whole status window', feeds: ['Awareness'],
+    yaml: 'costs:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, pools, stats, skills, xp]\n      covert: true\n' },
+  { name: 'Running', description: 'Run. Drains Stamina', starter: true, feeds: ['Agility'],
+    yaml: 'item: Legs\ntarget: none\n' + STAMINA + 'on_use:\n  - ask_sm\n' },
+  { name: 'Sneak', description: 'Slip past unseen', feeds: ['Obscurity'], yaml: 'on_use:\n  - ask_sm\n' },
+  { name: 'Invisibility', description: 'Vanish outright', feeds: ['Obscurity', 'Intelligence'],
+    yaml: 'target: self\n' + MANA + 'on_use:\n  - ask_sm\n' },
+  { name: 'Shield Block', description: 'Take the hit on a shield', feeds: ['Resistance', 'Strength'],
+    yaml: 'item: Shield\non_use:\n  - ask_sm\n' },
+  { name: 'Punch', description: 'Throw a punch. Everyone can', starter: true, feeds: ['Strength'],
+    yaml: 'item: Fists\n' + attack('{stat.strength}d{level}', 'physical') },
+  { name: 'Sword', description: 'Swing a sword', feeds: ['Strength', 'Agility'],
+    yaml: 'item: Sword\n' + attack('{stat.strength}d{level}', 'physical') },
+  { name: 'Fireball', description: 'Hurl a ball of fire. It spreads as you level', feeds: ['Intelligence'],
+    yaml: 'target: area(floor(level / 5))\n' + MANA + attack('{stat.intelligence}d{level}', 'heat') },
+  { name: 'Telepathy', description: 'Speak mind to mind', feeds: ['Intelligence', 'Charisma'],
+    yaml: 'grants:\n  - table.messaging\n' + MANA + 'on_use:\n  - message:\n      minutes: level * 5\n' },
+  { name: 'Cooking', description: 'Make food worth eating', feeds: ['Intelligence', 'Agility'],
+    yaml: 'target: none\non_use:\n  - ask_sm\n' },
+  { name: 'Lockpicking', description: 'Open what was meant to stay shut', feeds: ['Agility', 'Intelligence'],
+    yaml: 'item: Lockpicks\ntarget: none\non_use:\n  - ask_sm\n' },
+  { name: 'Paralysis', description: 'A condition: the creature cannot move', feeds: [],
+    yaml: 'revokes:\n  - entity.self.move\n' },
   ...['Heat', 'Cold', 'Lightning', 'Holy', 'Unholy', 'Poison', 'Physical', 'Mental'].map(el => ({
     name: `${el} Resistance`,
     description: el === 'Poison' ? 'Resist poison and disease' : `Resist ${el.toLowerCase()} attacks`,
-    role: 'resistance',
-    element: el.toLowerCase(),
     feeds: ['Resistance'],
+    yaml: `hooks:\n  - resist: ${el.toLowerCase()}\n`,
   })),
 ];
+
+/** The YAML a pre-YAML skill means, from its old columns. */
+export function legacyYaml(ctx: Ctx, d: {
+  role: string; element: string; usesMana: boolean; usesStamina: boolean; dealsDamage: boolean;
+  damageStatId: bigint; item: string; noTarget: boolean; id: bigint;
+}): string {
+  const lines: string[] = [];
+  if (d.item) lines.push(`item: ${d.item}`);
+  if (d.noTarget) lines.push('target: none');
+  const costs: string[] = [];
+  if (d.role === 'appraisal' || d.role === 'insight') costs.push('  ap: 0');
+  if (d.usesMana) costs.push('  mana: level * setting.mana_cost_per_level');
+  if (d.usesStamina) costs.push('  stamina: level * setting.stamina_cost_per_level');
+  if (costs.length) lines.push('costs:', ...costs);
+  if (d.role === 'appraisal') lines.push('grants:', '  - entity.sheet.self.*');
+
+  const hooks: string[] = [];
+  if (d.role === 'luck') hooks.push('  - luck');
+  if (d.role === 'reaction') hooks.push('  - defend', '  - initiative');
+  if (d.role === 'resistance' && d.element) hooks.push(`  - resist: ${d.element}`);
+  if (d.role === 'immunity' && d.element) hooks.push(`  - immune: ${d.element}`);
+
+  if (d.dealsDamage) {
+    const statId = d.damageStatId !== 0n ? d.damageStatId : [...ctx.db.skillStatLink.bySkill.filter(d.id)][0]?.statId;
+    const stat = statId !== undefined ? ctx.db.statDef.id.find(statId) : undefined;
+    const count = stat ? `{${statKey(stat.name)}}` : '1';
+    lines.push('on_use:', '  - attack:', `      roll: "${count}d{level}"`, `      type: ${d.element || 'physical'}`);
+  } else if (d.role === 'appraisal') {
+    lines.push('on_use:', '  - reveal:', '      show: [basics, stats]', '      ask_target: true');
+  } else if (d.role === 'insight') {
+    lines.push('on_use:', '  - reveal:', '      show: [basics, pools, stats, skills, xp]', '      covert: true');
+  } else if (!hooks.length) {
+    lines.push('on_use:', '  - ask_sm');
+  }
+  if (hooks.length) lines.push('hooks:', ...hooks);
+  return lines.length ? lines.join('\n') + '\n' : '';
+}
 
 export function seedDefaults(ctx: Ctx) {
   for (const [key, [value, label]] of Object.entries(DEFAULT_SETTINGS)) {
@@ -69,45 +132,40 @@ export function seedDefaults(ctx: Ctx) {
  * Add any seed skill this database hasn't had yet, so new built-in skills reach
  * existing games. Each seed skill is offered once: if the SM later deletes or
  * renames it, it stays gone. New starter skills are granted to every creature.
+ * Skills from before YAML get their YAML written once, from the seed or their
+ * old columns.
  */
 function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
   const statIds = new Map([...ctx.db.statDef.iter()].map(s => [s.name, s.id]));
   const existing = new Set([...ctx.db.skillDef.iter()].map(s => s.name));
   const creatures = [...ctx.db.creature.iter()];
+  const seedByName = new Map(SKILLS.map(s => [s.name, s]));
+
+  // Convert every pre-YAML skill once.
+  for (const def of [...ctx.db.skillDef.iter()]) {
+    const key = `yaml:${def.id}`;
+    if (ctx.db.seedApplied.name.find(key)) continue;
+    ctx.db.seedApplied.insert({ name: key });
+    if (def.yaml.trim()) continue;
+    const yaml = seedByName.get(def.name)?.yaml ?? legacyYaml(ctx, def);
+    ctx.db.skillDef.id.update({ ...def, ...summaryOf(yaml), yaml });
+  }
+
   for (const s of SKILLS) {
-    if (ctx.db.seedApplied.name.find(s.name)) {
-      // Games made before skills had items: fill the item in once.
-      if (s.item && !ctx.db.seedApplied.name.find(`item:${s.name}`)) {
-        ctx.db.seedApplied.insert({ name: `item:${s.name}` });
-        const def = [...ctx.db.skillDef.iter()].find(d => d.name === s.name);
-        if (def && !def.item) ctx.db.skillDef.id.update({ ...def, item: s.item });
-      }
-      // ...and before skills could be untargeted.
-      if (s.noTarget && !ctx.db.seedApplied.name.find(`notarget:${s.name}`)) {
-        ctx.db.seedApplied.insert({ name: `notarget:${s.name}` });
-        const def = [...ctx.db.skillDef.iter()].find(d => d.name === s.name);
-        if (def) ctx.db.skillDef.id.update({ ...def, noTarget: true });
-      }
-      continue;
-    }
-    if (s.item) ctx.db.seedApplied.insert({ name: `item:${s.name}` });
-    if (s.noTarget) ctx.db.seedApplied.insert({ name: `notarget:${s.name}` });
+    if (ctx.db.seedApplied.name.find(s.name)) continue;
     ctx.db.seedApplied.insert({ name: s.name });
     if (existing.has(s.name)) continue;
     const skill = ctx.db.skillDef.insert({
       id: 0n,
       name: s.name,
       description: s.description,
-      role: s.role ?? '',
-      element: s.element ?? '',
-      usesMana: s.usesMana ?? false,
-      usesStamina: s.usesStamina ?? false,
-      dealsDamage: s.dealsDamage ?? false,
-      damageStatId: (s.damageStat && statIds.get(s.damageStat)) || 0n,
+      role: '',
+      damageStatId: 0n,
       starter: s.starter ?? false,
-      item: s.item ?? '',
-      noTarget: s.noTarget ?? false,
+      ...summaryOf(s.yaml),
+      yaml: s.yaml,
     });
+    ctx.db.seedApplied.insert({ name: `yaml:${skill.id}` });
     for (const stat of s.feeds) {
       const statId = statIds.get(stat);
       if (statId !== undefined) ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId, weight: 1 });

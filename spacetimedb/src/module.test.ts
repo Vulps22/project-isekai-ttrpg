@@ -3,6 +3,8 @@ import { ConnectionId } from 'spacetimedb';
 import { createModuleTestHarness, TestAuth } from 'spacetimedb/server/test-utils';
 import spacetimedb, * as mod from './index';
 import { killXp } from './rules/rules';
+import { seedDefaults } from './seed';
+import { parseSkillYaml } from './skills/spec';
 
 function auth(sub: string, n: bigint) {
   return TestAuth.fromJwtPayload(JSON.stringify({ iss: 'test', sub }), new ConnectionId(n));
@@ -65,16 +67,16 @@ describe('module', () => {
     test.withReducerTx(sm, ctx => mod.startEncounter(ctx, { name: 'Ambush', creatureIds: [robert.id, grub.id] }));
     const enc = [...test.db.encounter.iter()][0];
 
-    // Robert presses Running 5 times and Reaction once (AP topped up each time).
-    const press = (name: string) => {
+    // Robert presses Running 5 times and Punch once (AP topped up each time).
+    const press = (name: string, targetId = 0n) => {
       const c = test.db.creature.id.find(robert.id)!;
       test.withReducerTx(sm, ctx =>
         mod.setPools(ctx, { creatureId: c.id, hp: c.hp, maxHp: c.maxHp, mp: c.mp, maxMp: c.maxMp, stamina: 99, maxStamina: 99, ap: 99, alive: true })
       );
-      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill(name).id, targetId: 0n, note: '' }));
+      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill(name).id, targetId, note: '' }));
     };
     for (let i = 0; i < 5; i++) press('Running');
-    press('Luck');
+    press('Punch', grub.id);
     expect([...test.db.actionLog.byEncounterCreature.filter([enc.id, robert.id])]).toHaveLength(6);
 
     test.withReducerTx(sm, ctx => mod.recordKill(ctx, { killerId: robert.id, victimId: grub.id }));
@@ -87,8 +89,8 @@ describe('module', () => {
     expect(test.db.queuedEvent.count()).toBe(0n);
     const total = killXp(1, 10);
     expect(running().xp).toBeCloseTo((total * 5) / 6);
-    const luck = [...test.db.creatureSkill.byCreatureSkill.filter([robert.id, skill('Luck').id])][0];
-    expect(luck.xp).toBeCloseTo(total / 6);
+    const punch = [...test.db.creatureSkill.byCreatureSkill.filter([robert.id, skill('Punch').id])][0];
+    expect(punch.xp).toBeCloseTo(total / 6);
     // Running feeds Agility, so Agility got Running's share.
     expect(test.db.creature.id.find(grub.id)!.alive).toBe(false);
   });
@@ -205,5 +207,97 @@ describe('module', () => {
     expect(test.db.encounter.id.find(enc.id)!.round).toBe(2);
     expect(test.db.creature.id.find(robert.id)!.hp).toBe(6);
     expect(test.db.creature.id.find(robert.id)!.ap).toBe(1);
+  });
+
+  describe('skills as YAML', () => {
+    it('starts characters with the senses, and converts every skill to YAML', () => {
+      const { test, robert, skill } = setup();
+      for (const name of ['Sight', 'Body', 'Memory', 'Appraisal']) {
+        expect([...test.db.creatureSkill.byCreatureSkill.filter([robert.id, skill(name).id])]).toHaveLength(1);
+      }
+      for (const s of test.db.skillDef.iter()) expect(s.yaml.trim().length).toBeGreaterThan(0);
+      expect(skill('Sight').yaml).toContain('table.map');
+    });
+
+    it('lets Paralysis stop a creature moving, and no Body stop it acting', () => {
+      const { test, sm, pl, robert, skill } = setup();
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 0, y: 0 }));
+      test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 50, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Paralysis').id, amount: 1, text: '', applyNow: true }));
+      expect(() => test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 100, y: 0 }))).toThrow(/can't move/);
+      expect(test.db.creature.id.find(robert.id)!.mapX).toBe(50);
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'remove_skill', creatureId: robert.id, otherId: 0n, defId: skill('Body').id, amount: 0, text: '', applyNow: true }));
+      expect(() => test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Running').id, targetId: 0n, note: '' }))).toThrow(/can't act/);
+    });
+
+    it('spreads Fireball over an area as it levels', () => {
+      const { test, sm, skill } = setup();
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Mage', species: 'Elf', level: 5, skillIds: [skill('Fireball').id] }));
+      for (const n of ['A', 'B', 'Far']) test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: n, species: 'Goblin', level: 1, skillIds: [] }));
+      const by = (n: string) => [...test.db.creature.iter()].find(c => c.name === n)!;
+      const place = (n: string, x: number) => { const id = by(n).id; test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: id, x, y: 0 })); };
+      place('Mage', 0); place('A', 500); place('B', 550); place('Far', 800);
+      const fire = (level: number) => {
+        const mageId = by('Mage').id;
+        const aId = by('A').id;
+        test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'set_skill_level', creatureId: mageId, otherId: 0n, defId: skill('Fireball').id, amount: level, text: '', applyNow: true }));
+        const m = by('Mage');
+        test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: m.id, hp: m.hp, maxHp: m.maxHp, mp: 999, maxMp: 999, stamina: m.stamina, maxStamina: m.maxStamina, ap: 99, alive: true }));
+        const before = test.db.request.count();
+        test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: m.id, skillId: skill('Fireball').id, targetId: aId, note: '' }));
+        return [...test.db.request.iter()].filter(r => r.kind === 'attack').slice(Number(before)).map(r => test.db.creature.id.find(r.targetId)!.name).sort();
+      };
+      // Level 4: radius 0, just the target. Level 5: radius 1 square (50px), catches B. Far is 6 squares off.
+      expect(fire(4)).toEqual(['A']);
+      expect(fire(5)).toEqual(['A', 'B']);
+      // Mana came off: level × mana_cost_per_level.
+      expect(by('Mage').mp).toBe(999 - 5);
+    });
+
+    it('opens a Telepathy link only the two ends can use', () => {
+      const { test, sm, pl, robert, skill } = setup();
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Telepathy').id, amount: 1, text: '', applyNow: true }));
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
+      const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
+      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Telepathy').id, targetId: grub.id, note: '' }));
+      const ch = [...test.db.channel.iter()][0];
+      expect([ch.aId, ch.bId]).toEqual([robert.id, grub.id]);
+      test.withReducerTx(pl, ctx => mod.sendMessage(ctx, { channelId: ch.id, fromId: robert.id, text: 'Can you hear me?' }));
+      test.withReducerTx(sm, ctx => mod.sendMessage(ctx, { channelId: ch.id, fromId: grub.id, text: 'Aye.' }));
+      expect([...test.db.chatMessage.iter()].map(m => m.text)).toEqual(['Can you hear me?', 'Aye.']);
+    });
+
+    it('refuses to save broken skill YAML, listing the mistakes', () => {
+      const { test, sm } = setup();
+      expect(() => test.withReducerTx(sm, ctx => mod.createSkill(ctx, { input: { name: 'Oops', description: '', starter: false, yaml: 'on_use:\n  - attack: { roll: "{stat.strenth}d6" }' } }))).toThrow(/unknown name "stat.strenth"/);
+      test.withReducerTx(sm, ctx => mod.createSkill(ctx, { input: { name: 'Heal', description: '', starter: false, yaml: 'target: any\non_use:\n  - heal: { roll: "{level}d4", pool: hp }' } }));
+      expect([...test.db.skillDef.iter()].some(s => s.name === 'Heal')).toBe(true);
+    });
+
+    it('writes YAML for skills the SM made before YAML existed', () => {
+      const { test, stat } = setup();
+      const intel = stat('Intelligence').id;
+      test.withReducerTx(TestAuth.internal(), ctx => {
+        ctx.db.skillDef.insert({
+          id: 0n, name: 'Ice Lance', description: '', role: '', element: 'cold', usesMana: true, usesStamina: false,
+          dealsDamage: true, damageStatId: intel, starter: false, item: 'Wand', noTarget: false, yaml: '',
+        });
+        ctx.db.skillDef.insert({
+          id: 0n, name: 'Frost Ward', description: '', role: 'immunity', element: 'cold', usesMana: false, usesStamina: false,
+          dealsDamage: false, damageStatId: 0n, starter: false, item: '', noTarget: false, yaml: '',
+        });
+        seedDefaults(ctx);
+      });
+      const by = (n: string) => [...test.db.skillDef.iter()].find(s => s.name === n)!;
+      const lance = parseSkillYaml(by('Ice Lance').yaml, ['stat.intelligence', 'setting.mana_cost_per_level']);
+      expect(lance.ok).toBe(true);
+      if (!lance.ok) return;
+      expect(lance.spec.item).toBe('Wand');
+      expect(lance.spec.onUse[0]).toMatchObject({ kind: 'attack', type: 'cold' });
+      expect(by('Ice Lance').yaml).toContain('{stat.intelligence}d{level}');
+      expect(lance.spec.costs.mana).toBeTruthy();
+      const ward = parseSkillYaml(by('Frost Ward').yaml);
+      expect(ward.ok && ward.spec.hooks).toEqual([{ kind: 'immune', element: 'cold' }]);
+    });
   });
 });

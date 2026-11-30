@@ -1,3 +1,4 @@
+import { skillDoes } from '@/game/skills';
 import { useState } from 'react';
 import { Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -83,7 +84,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
   const viewerId = viewer ? BigInt(viewer) : undefined;
   const skillOf = (role: string) =>
     viewerId !== undefined
-      ? g.creatureSkills.find(r => r.creatureId === viewerId && g.skillById.get(r.skillId)?.role === role)
+      ? g.creatureSkills.find(r => r.creatureId === viewerId && skillDoes(g.skillById.get(r.skillId), role))
       : undefined;
   const appraisal = skillOf('appraisal');
   const insight = skillOf('insight');

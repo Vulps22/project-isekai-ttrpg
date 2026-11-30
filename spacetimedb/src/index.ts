@@ -36,6 +36,7 @@ export {
   dismissNotification,
   clearNotifications,
   reviveWithLuck,
+  sendMessage,
 } from './reducers/actions';
 export {
   startEncounter,
@@ -48,4 +49,4 @@ export {
   pushQueue,
 } from './reducers/encounters';
 export { createNote, deleteNote } from './reducers/notes';
-export { myNotifications, myRequests, myAppraisals, smQueue, myNotes } from './views';
+export { myNotifications, myRequests, myAppraisals, smQueue, myNotes, myChannels, myMessages } from './views';

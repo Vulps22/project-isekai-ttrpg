@@ -1,3 +1,4 @@
+import { costsFor, skillInfo } from '@/game/skills';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -57,17 +58,15 @@ export function UseSkillDialog({
   const [target, setTarget] = useState(initialTarget !== undefined ? String(initialTarget) : '0');
   const [note, setNote] = useState('');
   if (!def) return null;
-  const apCost = level * (g.settings.get('ap_cost_per_level')?.value ?? 1);
-  const needsTarget = def.dealsDamage || def.role === 'appraisal' || def.role === 'insight';
-  const costs = [
-    sheet.encounter && `${apCost} AP`,
-    def.usesMana && `${level * (g.settings.get('mana_cost_per_level')?.value ?? 1)} MP`,
-    def.usesStamina && `${level * (g.settings.get('stamina_cost_per_level')?.value ?? 1)} Stamina`,
-  ].filter(Boolean);
+  const info = skillInfo(def);
+  const cost = costsFor(info.spec, level, sheet.statLevels, k => g.settings.get(k)?.value ?? 1, !!sheet.encounter);
+  const needsTarget = info.needsTarget;
+  const costs = [cost.ap && `${cost.ap} AP`, cost.mp && `${cost.mp} MP`, cost.stamina && `${cost.stamina} Stamina`].filter(Boolean);
+  const asksSm = info.spec.onUse.some(s => s.kind === 'ask_sm');
 
   const submit = async () => {
     await g.call(conn =>
-      conn.reducers.useSkill({ creatureId, skillId, targetId: def.noTarget ? 0n : BigInt(target), note: note.trim() })
+      conn.reducers.useSkill({ creatureId, skillId, targetId: info.targeted ? BigInt(target) : 0n, note: note.trim() })
     );
     onClose();
   };
@@ -85,26 +84,32 @@ export function UseSkillDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          {!def.noTarget && (
+          {info.targeted && (
             <div className="space-y-1">
               <Label>Target{needsTarget ? '' : ' (optional)'}</Label>
               <CreaturePicker value={target} onChange={setTarget} exclude={creatureId} />
             </div>
           )}
-          {!def.dealsDamage && def.role !== 'insight' && def.role !== 'appraisal' && (
+          {asksSm && (
             <div className="space-y-1">
               <Label>What are you trying to do?</Label>
               <Input value={note} onChange={e => setNote(e.target.value)} placeholder={`What do you do with ${def.name}?`} />
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            {def.dealsDamage
-              ? 'The target gets to defend or take it.'
-              : def.role === 'insight'
-                ? 'Insight is covert. The target only finds out if their Awareness beats your Obscurity.'
-                : def.role === 'appraisal'
+            {info.attack
+              ? info.area
+                ? 'Everyone in the area gets to defend or take it.'
+                : 'The target gets to defend or take it.'
+              : info.covert
+                ? `${def.name} is covert. The target only finds out if their Awareness beats your Obscurity.`
+                : info.reveal
                   ? 'The target is asked whether to share. Obscurity is Fated either way.'
-                  : g.isSm
+                  : info.message
+                    ? 'Opens a private link you can both message through.'
+                    : info.heal && !asksSm
+                      ? 'Restores the target (or you, with no target).'
+                      : g.isSm
                     ? 'Logged for the encounter.'
                     : 'The System Master gets a pop-up to accept, decline or roll Fate.'}
           </p>

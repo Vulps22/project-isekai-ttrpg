@@ -15,20 +15,20 @@ import {
   rules,
   setSkillXp,
   setStatXp,
-  skillByRole,
   skillLevel,
   xpAtLevel,
 } from '../helpers';
 import { killXp, speed, splitByUse } from '../rules/rules';
+import { bestHook } from '../skills/engine';
 
 // ---------------------------------------------------------------------------
 // Turn order
 // ---------------------------------------------------------------------------
 
 function speedRoll(ctx: Ctx, creatureId: bigint) {
-  const reaction = skillByRole(ctx, 'reaction');
-  const level = Math.max(1, skillLevel(ctx, creatureId, reaction?.id));
-  return { roll: speed(rngOf(ctx), level), level };
+  const best = bestHook(ctx, creatureId, 'initiative');
+  const level = Math.max(1, best?.level ?? 0);
+  return { roll: speed(rngOf(ctx), level), level, name: best?.def.name ?? 'Reaction' };
 }
 
 /** Sort by Speed roll, highest first. Ties reroll between the tied creatures. */
@@ -53,7 +53,7 @@ function addParticipant(ctx: Ctx, encounterId: bigint, creatureId: bigint) {
     creatureId,
     kind: 'speed',
     description: `${c.name} rolls Speed for turn order`,
-    text: `${c.name} Speed roll: ${s.roll} (Reaction ${s.level})`,
+    text: `${c.name} Speed roll: ${s.roll} (${s.name} ${s.level})`,
     roll: s.roll,
     ceiling: s.level,
     level: s.level,

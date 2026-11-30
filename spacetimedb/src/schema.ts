@@ -56,9 +56,9 @@ export const statDef = table(
 );
 
 /**
- * A skill definition. `role` marks skills the system uses itself: luck,
- * reaction, appraisal, insight, resistance, immunity, running, or empty.
- * `element` pairs attacks with named resistances and immunities (heat, cold…).
+ * A skill definition. Its `yaml` says what it does. `role`, `element`,
+ * `usesMana`, `usesStamina`, `dealsDamage`, `damageStatId`, `item` and
+ * `noTarget` are from before skills were YAML: kept so old games can convert.
  */
 export const skillDef = table(
   { name: 'skill_def', public: true },
@@ -79,6 +79,12 @@ export const skillDef = table(
     item: t.string().default(''),
     /** Used on yourself or the world, never at another creature (Running, Cooking). */
     noTarget: t.bool().default(false),
+    /**
+     * The skill's behaviour: item, target, costs, grants, revokes, on_use and
+     * hooks (see skills/spec.ts). The older columns above are only read to
+     * write this the first time; the YAML is what the game runs.
+     */
+    yaml: t.string().default(''),
   }
 );
 
@@ -362,6 +368,43 @@ export const note = table(
   }
 );
 
+/**
+ * A link between two creatures that lets them message each other, opened by a
+ * skill's `message` step (Telepathy). Only the two ends can read it.
+ */
+export const channel = table(
+  {
+    name: 'channel',
+    indexes: [
+      { accessor: 'byA', algorithm: 'btree', columns: ['aId'] },
+      { accessor: 'byB', algorithm: 'btree', columns: ['bId'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    aId: t.u64(),
+    bId: t.u64(),
+    /** The skill that opened it. */
+    via: t.string(),
+    openedAt: t.timestamp(),
+    expiresAtMicros: t.i64(),
+  }
+);
+
+export const chatMessage = table(
+  {
+    name: 'chat_message',
+    indexes: [{ accessor: 'byChannel', algorithm: 'btree', columns: ['channelId'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    channelId: t.u64(),
+    fromId: t.u64(),
+    text: t.string(),
+    at: t.timestamp(),
+  }
+);
+
 /** Built-in skills this database has already been given (private). */
 export const seedApplied = table({ name: 'seed_applied' }, { name: t.string().primaryKey() });
 
@@ -385,6 +428,8 @@ const spacetimedb = schema({
   rollLog,
   appraisal,
   note,
+  channel,
+  chatMessage,
 });
 
 export default spacetimedb;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Check, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -9,9 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { sameId, useGame } from '@/game/GameContext';
 import type { SkillDef, StatDef } from '@/module_bindings/types';
+import { knownNames, parseSkillYaml, skillInfo } from '@/game/skills';
 
 const STAT_ROLES = ['', 'vitality', 'intelligence', 'agility', 'recovery', 'resistance', 'obscurity', 'awareness'];
-const SKILL_ROLES = ['', 'luck', 'reaction', 'appraisal', 'insight', 'resistance', 'immunity', 'running'];
 const ROLE_HELP: Record<string, string> = {
   vitality: 'drives HP',
   intelligence: 'drives MP; mana skills feed it',
@@ -20,13 +20,24 @@ const ROLE_HELP: Record<string, string> = {
   resistance: 'passive armour',
   obscurity: 'hides your window',
   awareness: 'notices Insight',
-  luck: 'used after failed rolls',
-  reaction: 'turn order and defence',
-  appraisal: 'permission-based look',
-  insight: 'covert full look',
-  immunity: 'can drop damage to zero',
-  running: 'drains Stamina',
 };
+
+/** A skill in a few words for the list: what it does, grants and answers. */
+function summary(def: SkillDef): string[] {
+  const i = skillInfo(def);
+  const out: string[] = [];
+  if (i.passive) out.push('passive');
+  if (i.attack) out.push(i.area ? `area attack${i.element ? ` (${i.element})` : ''}` : `attack${i.element ? ` (${i.element})` : ''}`);
+  if (i.reveal) out.push(i.covert ? 'covert reveal' : 'reveal');
+  if (i.heal) out.push('heal');
+  if (i.message) out.push('message');
+  if (i.spec.onUse.some(s => s.kind === 'ask_sm')) out.push('asks SM');
+  if (i.spec.grants.length) out.push(`grants ${i.spec.grants.length}`);
+  if (i.spec.revokes.length) out.push(`revokes ${i.spec.revokes.length}`);
+  out.push(...i.hooks);
+  if (def.starter) out.push('starter');
+  return out;
+}
 
 function RolePicker({ value, roles, onChange }: { value: string; roles: string[]; onChange: (v: string) => void }) {
   return (
@@ -79,33 +90,53 @@ function StatsTab() {
   );
 }
 
-const blankSkill = {
-  name: '', description: '', role: '', element: '', usesMana: false, usesStamina: false, dealsDamage: false, damageStatId: 0n, starter: false, item: '', noTarget: false,
-};
+const blankSkill = { name: '', description: '', starter: false, yaml: 'on_use:\n  - ask_sm\n' };
+
+/** A reminder of what skill YAML can say, beside the editor. */
+const YAML_HELP = `item: Fists                # shown in the actions table
+target: one                # one | self | none | any | area(1 + level/5)
+costs:                     # AP defaults to level × ap_cost_per_level
+  mana: level * setting.mana_cost_per_level
+grants:                    # or by level:  1: [...]  10: [...]
+  - table.messaging
+revokes:                   # beat grants (Paralysis)
+  - entity.self.move
+on_use:                    # what pressing it does, in order
+  - attack: { roll: "{stat.strength}d{level}", type: physical }
+  - reveal: { show: [basics, stats], ask_target: true }   # covert: true for Insight
+  - heal: { roll: "{level}d4", pool: hp }
+  - message: { minutes: level * 5 }
+  - ask_sm                 # the SM accepts, declines or rolls Fate
+hooks:                     # called by the game, not pressed
+  - luck | defend | initiative
+  - resist: heat
+  - immune: poison
+# No on_use means passive: it only grants, revokes or answers hooks.`;
 
 function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }) {
   const g = useGame();
-  const [s, setS] = useState(() => (skill ? { ...skill } : { ...blankSkill, id: 0n }));
+  const [s, setS] = useState(() =>
+    skill ? { name: skill.name, description: skill.description, starter: skill.starter, yaml: skill.yaml } : { ...blankSkill }
+  );
   const [links, setLinks] = useState(() =>
     new Map(g.links.filter(l => skill && l.skillId === skill.id).map(l => [l.statId, l.weight]))
   );
+  const [help, setHelp] = useState(false);
   const set = <K extends keyof typeof s>(k: K, v: (typeof s)[K]) => setS(p => ({ ...p, [k]: v }));
+  const names = useMemo(() => knownNames(g.stats, g.settings.keys()), [g.stats, g.settings]);
+  const check = useMemo(() => parseSkillYaml(s.yaml, names), [s.yaml, names]);
 
   const save = async () => {
-    const input = {
-      name: s.name, description: s.description, role: s.role, element: s.element, usesMana: s.usesMana,
-      usesStamina: s.usesStamina, dealsDamage: s.dealsDamage, damageStatId: s.damageStatId, starter: s.starter, item: s.item, noTarget: s.noTarget,
-    };
-    let id = skill?.id;
-    if (skill) await g.call(conn => conn.reducers.updateSkill({ id: skill.id, input }));
-    else {
-      await g.call(conn => conn.reducers.createSkill({ input }));
-      return onDone(); // links are set once the new skill exists
-    }
-    if (id !== undefined) {
+    const input = { name: s.name, description: s.description, starter: s.starter, yaml: s.yaml };
+    if (skill) {
+      const ok = await g.call(async conn => { await conn.reducers.updateSkill({ id: skill.id, input }); return true; });
+      if (!ok) return;
       await g.call(conn =>
-        conn.reducers.setSkillLinks({ skillId: id!, links: [...links].map(([statId, weight]) => ({ statId, weight })) })
+        conn.reducers.setSkillLinks({ skillId: skill.id, links: [...links].map(([statId, weight]) => ({ statId, weight })) })
       );
+    } else {
+      const ok = await g.call(async conn => { await conn.reducers.createSkill({ input }); return true; });
+      if (!ok) return; // links are set once the new skill exists
     }
     onDone();
   };
@@ -114,28 +145,48 @@ function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }
     <div className="system-panel p-4 space-y-3">
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1"><Label>Name</Label><Input value={s.name} onChange={e => set('name', e.target.value)} /></div>
-        <div className="space-y-1"><Label>Element (pairs with resistances)</Label><Input value={s.element} onChange={e => set('element', e.target.value)} placeholder="heat" /></div>
-        <div className="space-y-1"><Label>Item (shown in the actions table)</Label><Input value={s.item} onChange={e => set('item', e.target.value)} placeholder="Sword" /></div>
         <div className="space-y-1"><Label>Description</Label><Input value={s.description} onChange={e => set('description', e.target.value)} /></div>
-        <div className="space-y-1"><Label>Role</Label><RolePicker value={s.role} roles={SKILL_ROLES} onChange={v => set('role', v)} /></div>
-        <div className="space-y-1">
-          <Label>Damage dice stat</Label>
-          <Select value={String(s.damageStatId)} onValueChange={v => set('damageStatId', BigInt(v))}>
-            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="0">First stat it feeds</SelectItem>
-              {g.stats.map(st => <SelectItem key={String(st.id)} value={String(st.id)}>{st.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
       </div>
-      <div className="flex flex-wrap gap-4 text-sm">
-        {(['dealsDamage', 'usesMana', 'usesStamina', 'noTarget', 'starter'] as const).map(k => (
-          <label key={k} className="flex items-center gap-2">
-            <Checkbox checked={s[k]} onCheckedChange={v => set(k, !!v)} />
-            {{ dealsDamage: 'Deals damage', usesMana: 'Uses mana', usesStamina: 'Uses stamina', noTarget: 'No target (used on yourself)', starter: 'Every new character starts with it' }[k]}
-          </label>
-        ))}
+      <label className="flex items-center gap-2 text-sm">
+        <Checkbox checked={s.starter} onCheckedChange={v => set('starter', !!v)} />
+        Every new character starts with it
+      </label>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between">
+          <Label>What it does (YAML)</Label>
+          <Button size="xs" variant="ghost" onClick={() => setHelp(h => !h)}>{help ? 'Hide' : 'Show'} cheat sheet</Button>
+        </div>
+        <div className={help ? 'grid gap-2 lg:grid-cols-2' : ''}>
+          <textarea
+            className="min-h-64 w-full rounded-md border border-input bg-transparent p-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            spellCheck={false}
+            value={s.yaml}
+            onChange={e => set('yaml', e.target.value)}
+            onKeyDown={e => {
+              // Tab indents rather than leaving the box.
+              if (e.key !== 'Tab') return;
+              e.preventDefault();
+              const el = e.currentTarget;
+              const at = el.selectionStart;
+              const next = s.yaml.slice(0, at) + '  ' + s.yaml.slice(el.selectionEnd);
+              set('yaml', next);
+              requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = at + 2; });
+            }}
+          />
+          {help && <pre className="overflow-x-auto rounded-md bg-muted/50 p-2 text-xs leading-relaxed">{YAML_HELP}</pre>}
+        </div>
+        {check.ok ? (
+          <p className="text-xs text-emerald-400">
+            Looks good.{' '}
+            <span className="text-muted-foreground">
+              Maths can read: level, creature.level, {names.filter(n => n.startsWith('stat.')).join(', ')}, setting.…
+            </span>
+          </p>
+        ) : (
+          <ul className="list-disc pl-5 text-xs text-red-400">
+            {check.errors.map((e, i) => <li key={i}>{e}</li>)}
+          </ul>
+        )}
       </div>
       {skill && (
         <div>
@@ -158,7 +209,7 @@ function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }
         </div>
       )}
       <div className="flex gap-2">
-        <Button onClick={save} disabled={!s.name.trim()}>{skill ? 'Save skill' : 'Create skill'}</Button>
+        <Button onClick={save} disabled={!s.name.trim() || !check.ok}>{skill ? 'Save skill' : 'Create skill'}</Button>
         <Button variant="ghost" onClick={onDone}>Cancel</Button>
       </div>
     </div>
@@ -179,7 +230,7 @@ function SkillsTab() {
           <button className="flex-1 text-left" onClick={() => setEditing(s.id)}>
             <span className="font-medium">{s.name}</span>{' '}
             <span className="text-muted-foreground">
-              {[s.role, s.element, s.dealsDamage && 'damage', s.usesMana && 'mana', s.starter && 'starter'].filter(Boolean).join(' · ')}
+              {summary(s).join(' · ')}
               {' · feeds '}
               {g.links.filter(l => l.skillId === s.id).map(l => g.statById.get(l.statId)?.name).join(', ') || 'nothing'}
             </span>

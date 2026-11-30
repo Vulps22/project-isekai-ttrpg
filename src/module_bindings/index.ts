@@ -62,6 +62,7 @@ import RemovePlayerReducer from "./remove_player_reducer";
 import RemoveTokenReducer from "./remove_token_reducer";
 import RespondRequestReducer from "./respond_request_reducer";
 import ReviveWithLuckReducer from "./revive_with_luck_reducer";
+import SendMessageReducer from "./send_message_reducer";
 import SetDisadvantageReducer from "./set_disadvantage_reducer";
 import SetMapReducer from "./set_map_reducer";
 import SetPoolsReducer from "./set_pools_reducer";
@@ -85,6 +86,8 @@ import CreatureStatRow from "./creature_stat_table";
 import EncounterRow from "./encounter_table";
 import MapStateRow from "./map_state_table";
 import MyAppraisalsRow from "./my_appraisals_table";
+import MyChannelsRow from "./my_channels_table";
+import MyMessagesRow from "./my_messages_table";
 import MyNotesRow from "./my_notes_table";
 import MyNotificationsRow from "./my_notifications_table";
 import MyRequestsRow from "./my_requests_table";
@@ -275,6 +278,20 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyAppraisalsRow),
+  myChannels: __table({
+    name: 'my_channels',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyChannelsRow),
+  myMessages: __table({
+    name: 'my_messages',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyMessagesRow),
   myNotes: __table({
     name: 'my_notes',
     indexes: [
@@ -335,6 +352,7 @@ const reducersSchema = __reducers(
   __reducerSchema("remove_token", RemoveTokenReducer),
   __reducerSchema("respond_request", RespondRequestReducer),
   __reducerSchema("revive_with_luck", ReviveWithLuckReducer),
+  __reducerSchema("send_message", SendMessageReducer),
   __reducerSchema("set_disadvantage", SetDisadvantageReducer),
   __reducerSchema("set_map", SetMapReducer),
   __reducerSchema("set_pools", SetPoolsReducer),

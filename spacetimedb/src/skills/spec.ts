@@ -202,3 +202,16 @@ export function grantsAt(spec: SkillSpec, level: number): string[] {
 export function revokesAt(spec: SkillSpec, level: number): string[] {
   return spec.revokes.filter(g => level >= g.minLevel).map(g => g.permission);
 }
+
+/** The older skill_def columns, kept in step with the YAML for anything that still reads them. */
+export function summaryColumns(spec: SkillSpec) {
+  const attack = spec.onUse.find(s => s.kind === 'attack');
+  return {
+    item: spec.item,
+    noTarget: spec.target.kind === 'none' || spec.target.kind === 'self',
+    dealsDamage: !!attack,
+    element: attack?.kind === 'attack' ? attack.type : '',
+    usesMana: spec.costs.mana !== undefined,
+    usesStamina: spec.costs.stamina !== undefined,
+  };
+}

@@ -2,9 +2,10 @@ import { SenderError, t } from 'spacetimedb/server';
 import spacetimedb, { type Ctx } from '../schema';
 import { requireSm, rules, statByRole } from '../helpers';
 import { levelForXp } from '../rules/rules';
+import { parseSkillYaml, summaryColumns } from '../skills/spec';
+import { knownNames, specOf } from '../skills/engine';
 
 const STAT_ROLES = ['', 'vitality', 'intelligence', 'agility', 'recovery', 'resistance', 'obscurity', 'awareness'];
-const SKILL_ROLES = ['', 'luck', 'reaction', 'appraisal', 'insight', 'resistance', 'immunity', 'running'];
 
 export const setSetting = spacetimedb.reducer(
   { key: t.string(), value: t.f64() },
@@ -79,38 +80,40 @@ export const deleteStat = spacetimedb.reducer({ id: t.u64() }, (ctx, { id }) => 
 const SkillInput = t.object('SkillInput', {
   name: t.string(),
   description: t.string(),
-  role: t.string(),
-  element: t.string(),
-  usesMana: t.bool(),
-  usesStamina: t.bool(),
-  dealsDamage: t.bool(),
-  damageStatId: t.u64(),
   starter: t.bool(),
-  item: t.string(),
-  noTarget: t.bool(),
+  yaml: t.string(),
 });
 
 const LinkInput = t.object('LinkInput', { statId: t.u64(), weight: t.f64() });
 
-function cleanSkill(input: {
-  name: string; description: string; role: string; element: string; usesMana: boolean;
-  usesStamina: boolean; dealsDamage: boolean; damageStatId: bigint; starter: boolean; item: string; noTarget: boolean;
-}) {
+/** Check a skill before saving. Bad YAML is refused with every mistake listed. */
+function cleanSkill(ctx: Ctx, input: { name: string; description: string; starter: boolean; yaml: string }) {
   if (!input.name.trim()) throw new SenderError('Skills need a name.');
-  if (!SKILL_ROLES.includes(input.role)) throw new SenderError(`Unknown skill role "${input.role}".`);
-  return { ...input, name: input.name.trim(), element: input.element.trim().toLowerCase(), item: input.item.trim() };
+  const r = parseSkillYaml(input.yaml, knownNames(ctx));
+  if (!r.ok) throw new SenderError(r.errors.join('\n'));
+  return {
+    name: input.name.trim(),
+    description: input.description,
+    starter: input.starter,
+    yaml: input.yaml,
+    ...summaryColumns(r.spec),
+  };
 }
+
+const LEGACY = { role: '', damageStatId: 0n };
 
 export const createSkill = spacetimedb.reducer({ input: SkillInput }, (ctx, { input }) => {
   requireSm(ctx);
-  const skill = ctx.db.skillDef.insert({ id: 0n, ...cleanSkill(input) });
+  const skill = ctx.db.skillDef.insert({ id: 0n, ...LEGACY, ...cleanSkill(ctx, input) });
+  ctx.db.seedApplied.insert({ name: `yaml:${skill.id}` });
   ensureManaLink(ctx, skill.id);
 });
 
 export const updateSkill = spacetimedb.reducer({ id: t.u64(), input: SkillInput }, (ctx, { id, input }) => {
   requireSm(ctx);
-  if (!ctx.db.skillDef.id.find(id)) throw new SenderError('No such skill.');
-  ctx.db.skillDef.id.update({ id, ...cleanSkill(input) });
+  const row = ctx.db.skillDef.id.find(id);
+  if (!row) throw new SenderError('No such skill.');
+  ctx.db.skillDef.id.update({ ...row, ...cleanSkill(ctx, input) });
   ensureManaLink(ctx, id);
 });
 
@@ -142,7 +145,7 @@ export const setSkillLinks = spacetimedb.reducer(
 function ensureManaLink(ctx: Ctx, skillId: bigint) {
   const skill = ctx.db.skillDef.id.find(skillId);
   const intel = statByRole(ctx, 'intelligence');
-  if (!skill?.usesMana || !intel) return;
+  if (!skill || !intel || specOf(ctx, skill).costs.mana === undefined) return;
   const links = [...ctx.db.skillStatLink.bySkill.filter(skillId)];
   if (!links.some(l => l.statId === intel.id)) {
     ctx.db.skillStatLink.insert({ id: 0n, skillId, statId: intel.id, weight: 1 });

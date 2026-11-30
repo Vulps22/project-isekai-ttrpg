@@ -4,6 +4,7 @@ import spacetimedb, { type Ctx } from '../schema';
 import {
   apMax,
   getCreature,
+  isSm,
   getSetting,
   refreshCreatureLevel,
   requireControl,
@@ -14,6 +15,7 @@ import {
   setStatXp,
   xpAtLevel,
 } from '../helpers';
+import { creatureCan } from '../skills/engine';
 import { randomParts } from '../rules/rules';
 
 interface CreatureInfo {
@@ -183,6 +185,7 @@ export const placeToken = spacetimedb.reducer(
     const c = requireControl(ctx, creatureId);
     // Players may move their own token, but only the SM drops new ones on the map.
     if (!c.onMap) requireSm(ctx);
+    if (!isSm(ctx) && !creatureCan(ctx, creatureId, 'entity.self.move')) throw new SenderError(`${c.name} can't move.`);
     ctx.db.creature.id.update({ ...c, onMap: true, mapX: x, mapY: y });
   }
 );

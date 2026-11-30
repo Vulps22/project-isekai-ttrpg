@@ -1,3 +1,4 @@
+import { skillDoes } from '@/game/skills';
 import type { Game } from './GameContext';
 
 /**
@@ -28,7 +29,7 @@ export function ruleWords(g: Game): RuleWords {
   const set = (key: string, fallback: number) => g.settings.get(key)?.value ?? fallback;
   return {
     stat: (role, fallback) => g.stats.find(s => s.role === role)?.name ?? fallback,
-    skill: (role, fallback) => g.skills.find(s => s.role === role)?.name ?? fallback,
+    skill: (role, fallback) => g.skills.find(s => skillDoes(s, role))?.name ?? fallback,
     set,
     pct: (key, fallback) => `${Math.round(set(key, fallback) * 1000) / 10}%`,
     xpAt: level => {

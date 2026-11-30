@@ -7,8 +7,16 @@
 - Every tunable number is a row in the `setting` table (seeded in
   `spacetimedb/src/helpers.ts` `DEFAULT_SETTINGS`) so the SM can change it on the
   admin page. New setting-driven features add a setting there.
-- Stats and skills carry a `role` so the SM can rename them freely; code finds
+- Stats carry a `role` so the SM can rename them freely; code finds stat
   mechanics by role, never by name.
+- Skills are YAML (`skill_def.yaml`, parsed by `spacetimedb/src/skills/spec.ts`,
+  run by `skills/engine.ts` and `reducers/actions.ts`). Code finds skill
+  mechanics by YAML hook (`luck`, `defend`, `initiative`, `resist`, `immune`)
+  or on_use step, never by name or the old `role` column. The browser imports
+  the same parser via `src/game/skills.ts`.
+- Everything a player sees or does is a permission granted (or revoked) by
+  their creatures' skills; there is no base set. The SM has everything. The
+  catalogue is in the "Skills as modules: spec" doc.
 - Module test gotchas: never read `test.db` inside `withReducerTx` (it
   deadlocks), and multi-column index prefix scans fail in the test harness, so
   add a single-column index for prefix lookups.

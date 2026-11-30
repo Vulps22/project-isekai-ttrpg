@@ -23,4 +23,5 @@ export default __t.row({
   starter: __t.bool(),
   item: __t.string(),
   noTarget: __t.bool().name("no_target"),
+  yaml: __t.string(),
 });

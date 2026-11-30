@@ -9,7 +9,6 @@ import {
   getCreature,
   getSetting,
   isSm,
-  linksOf,
   logRoll,
   takeDisadvantage,
   notify,
@@ -17,9 +16,7 @@ import {
   responderFor,
   rules,
   rngOf,
-  skillByRole,
   skillLevel,
-  skillLevelByRole,
   smIdentities,
   statLevel,
   statLevelByRole,
@@ -27,6 +24,12 @@ import {
   requireSm,
 } from '../helpers';
 import { damageFraction, fate, luck, resolveAttack, rollDice, zeroHpTurns } from '../rules/rules';
+import { bestHook, creatureCan, evalSafe, hookSkills, specOf, varsFor } from '../skills/engine';
+import type { parseDice } from '../skills/expr';
+import type { SkillSpec } from '../skills/spec';
+
+type Creature = NonNullable<ReturnType<Ctx['db']['creature']['id']['find']>>;
+type SkillDef = NonNullable<ReturnType<Ctx['db']['skillDef']['id']['find']>>;
 
 // ---------------------------------------------------------------------------
 // Fate rolls and Luck
@@ -162,9 +165,10 @@ export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }
   const c = requireControl(ctx, r.creatureId);
   if (r.locked) throw new SenderError('The System Master has locked this roll.');
   if (!r.luckable || r.success) throw new SenderError('Luck can only be used on a failed roll.');
-  const luckSkill = skillByRole(ctx, 'luck');
-  const luckLevel = skillLevel(ctx, r.creatureId, luckSkill?.id);
-  if (!luckSkill || luckLevel < 1) throw new SenderError(`${c.name} has no Luck skill.`);
+  const best = bestHook(ctx, r.creatureId, 'luck');
+  if (!best) throw new SenderError(`${c.name} has no Luck skill.`);
+  const luckSkill = best.def;
+  const luckLevel = best.level;
 
   const res = luck(rngOf(ctx), luckLevel, { roll: r.roll, ceiling: r.ceiling, level: r.level, success: false });
   recordUse(ctx, r.creatureId, luckSkill.id);
@@ -233,101 +237,197 @@ export function recordUse(ctx: Ctx, creatureId: bigint, skillId: bigint) {
   }
 }
 
-/** Pay a skill's costs: AP in an encounter, plus MP or Stamina if it uses them. */
-function payCosts(ctx: Ctx, creatureId: bigint, skillId: bigint, level: number) {
-  const def = ctx.db.skillDef.id.find(skillId)!;
+/**
+ * Pay a skill's costs. AP only counts in an encounter and defaults to
+ * level × ap_cost_per_level; MP and Stamina are whatever the YAML says.
+ */
+function payCosts(ctx: Ctx, creatureId: bigint, def: SkillDef, spec: SkillSpec, level: number) {
   const c = getCreature(ctx, creatureId);
+  const vars = varsFor(ctx, creatureId, level);
+  const cost = (e: SkillSpec['costs']['ap']) => (e ? Math.max(0, Math.round(evalSafe(e, vars))) : 0);
   const next = { ...c };
   if (activeEncounterFor(ctx, creatureId)) {
-    const ap = level * getSetting(ctx, 'ap_cost_per_level');
+    const ap = spec.costs.ap ? cost(spec.costs.ap) : level * getSetting(ctx, 'ap_cost_per_level');
     if (c.ap < ap) throw new SenderError(`${def.name} needs ${ap} AP and ${c.name} has ${c.ap}.`);
     next.ap -= ap;
   }
-  if (def.usesMana) {
-    const mp = level * getSetting(ctx, 'mana_cost_per_level');
-    if (c.mp < mp) throw new SenderError(`${def.name} needs ${mp} MP and ${c.name} has ${c.mp}.`);
-    next.mp -= mp;
-  }
-  if (def.usesStamina) {
-    const st = level * getSetting(ctx, 'stamina_cost_per_level');
-    if (c.stamina < st) throw new SenderError(`${def.name} needs ${st} Stamina and ${c.name} has ${c.stamina}.`);
-    next.stamina -= st;
-  }
+  const mp = cost(spec.costs.mana);
+  if (c.mp < mp) throw new SenderError(`${def.name} needs ${mp} MP and ${c.name} has ${c.mp}.`);
+  next.mp -= mp;
+  const st = cost(spec.costs.stamina);
+  if (c.stamina < st) throw new SenderError(`${def.name} needs ${st} Stamina and ${c.name} has ${c.stamina}.`);
+  next.stamina -= st;
   ctx.db.creature.id.update(next);
 }
 
+/** Who a skill lands on, from its `target:` and the creature the user picked. */
+function targetsFor(ctx: Ctx, user: Creature, spec: SkillSpec, level: number, picked: Creature | undefined): Creature[] {
+  const t = spec.target;
+  if (t.kind === 'none') return [];
+  if (t.kind === 'self') return [user];
+  if (t.kind === 'any') return picked ? [picked] : [];
+  if (t.kind === 'one') {
+    const needs = spec.onUse.some(s => s.kind !== 'ask_sm' && s.kind !== 'heal');
+    if (!picked && needs) throw new SenderError('Pick a target first.');
+    return picked ? [picked] : [];
+  }
+  // An area, in grid squares, around the target (or around the user, sparing them).
+  const centre = picked ?? user;
+  const radius = Math.max(0, evalSafe(t.radius, varsFor(ctx, user.id, level)));
+  if (!centre.onMap) return picked ? [picked] : [];
+  const grid = ctx.db.mapState.id.find(0)?.gridSize ?? 50;
+  const hit: Creature[] = [];
+  for (const c of ctx.db.creature.iter()) {
+    if (!c.onMap || !c.alive) continue;
+    if (!picked && c.id === user.id) continue;
+    const squares = Math.hypot(c.mapX - centre.mapX, c.mapY - centre.mapY) / grid;
+    if (squares <= radius + 1e-9) hit.push(c);
+  }
+  if (picked && !hit.some(c => c.id === picked.id)) hit.unshift(picked);
+  return hit;
+}
+
 /**
- * The main action button. Attacks go to the defender to answer, Appraisal and
- * Insight run their own flows, and anything else a player does pops up for the
- * SM to accept, decline or roll Fate.
+ * The main action button: runs the skill's `on_use` steps against its
+ * targets. A skill with no steps is passive (it grants, revokes or answers
+ * hooks) and has nothing to press.
  */
 export const useSkill = spacetimedb.reducer(
   { creatureId: t.u64(), skillId: t.u64(), targetId: t.u64(), note: t.string() },
   (ctx, { creatureId, skillId, targetId, note }) => {
     const c = requireControl(ctx, creatureId);
     if (!c.alive || c.hp <= 0) throw new SenderError(`${c.name} can't act at zero HP. Try Luck.`);
+    if (!isSm(ctx) && !creatureCan(ctx, creatureId, 'entity.self.act')) throw new SenderError(`${c.name} can't act right now.`);
     const def = ctx.db.skillDef.id.find(skillId);
     if (!def) throw new SenderError('No such skill.');
     const level = skillLevel(ctx, creatureId, skillId);
     if (level < 1) throw new SenderError(`${c.name} doesn't have ${def.name}.`);
-    const target = targetId !== 0n ? getCreature(ctx, targetId) : undefined;
+    const spec = specOf(ctx, def);
+    if (spec.onUse.length === 0) throw new SenderError(`${def.name} is passive: there's nothing to use.`);
+    const picked = targetId !== 0n ? getCreature(ctx, targetId) : undefined;
+    const targets = targetsFor(ctx, c, spec, level, picked);
 
-    if ((def.role === 'appraisal' || def.role === 'insight') && target) {
-      if (target.id === creatureId) throw new SenderError(`${c.name} already knows ${c.name}.`);
-      recordUse(ctx, creatureId, skillId);
-      if (def.role === 'insight') resolveAppraisal(ctx, creatureId, targetId, skillId, ['basics', 'pools', 'stats', 'skills', 'xp'], [], true, ctx.sender);
-      else requestAppraisal(ctx, creatureId, targetId, skillId);
-      return;
+    // Reveals on yourself make no sense: you already know you.
+    if (spec.onUse.some(s => s.kind === 'reveal') && targets.some(x => x.id === creatureId)) {
+      throw new SenderError(`${c.name} already knows ${c.name}.`);
     }
 
-    payCosts(ctx, creatureId, skillId, level);
+    payCosts(ctx, creatureId, def, spec, level);
     recordUse(ctx, creatureId, skillId);
 
-    if (def.dealsDamage && target) {
-      const req = ctx.db.request.insert({
-        id: 0n,
-        kind: 'attack',
-        status: 'pending',
-        requester: ctx.sender,
-        responder: responderFor(ctx, target.id),
-        actorId: creatureId,
-        targetId: target.id,
-        skillId,
-        text: `${c.name} attacks ${target.name} with ${def.name} (level ${level}).`,
-        result: '',
-        createdAt: ctx.timestamp,
-        statId: 0n,
-        note: '',
-        rollId: 0n,
-      });
-      notify(ctx, req.responder, `${req.text} Defend or take it?`, 'request', req.id);
-      return;
-    }
-
-    const what = `${c.name} uses ${def.name}${target ? ` on ${target.name}` : ''}${note ? `: ${note}` : ''}`;
-    if (target) notifyCreature(ctx, target.id, `${what}.`);
-    if (!isSm(ctx)) {
-      const sm = smIdentities(ctx)[0];
-      if (sm) {
-        const req = ctx.db.request.insert({
-          id: 0n,
-          kind: 'action',
-          status: 'pending',
-          requester: ctx.sender,
-          responder: sm,
-          actorId: creatureId,
-          targetId,
-          skillId,
-          text: `${what}.`,
-          result: '',
-          createdAt: ctx.timestamp,
-          statId: 0n,
-          note: '',
-          rollId: 0n,
-        });
-        notify(ctx, sm, req.text, 'request', req.id);
+    for (const step of spec.onUse) {
+      if (step.kind === 'attack') {
+        for (const target of targets) {
+          const req = ctx.db.request.insert({
+            id: 0n,
+            kind: 'attack',
+            status: 'pending',
+            requester: ctx.sender,
+            responder: responderFor(ctx, target.id),
+            actorId: creatureId,
+            targetId: target.id,
+            skillId,
+            text: `${c.name} attacks ${target.name} with ${def.name} (level ${level}).`,
+            result: '',
+            createdAt: ctx.timestamp,
+            statId: 0n,
+            note: '',
+            rollId: 0n,
+          });
+          notify(ctx, req.responder, `${req.text} Defend or take it?`, 'request', req.id);
+        }
+      } else if (step.kind === 'reveal') {
+        for (const target of targets) {
+          if (step.askTarget) requestAppraisal(ctx, creatureId, target.id, skillId);
+          else resolveAppraisal(ctx, creatureId, target.id, skillId, step.show, [], step.covert, ctx.sender);
+        }
+      } else if (step.kind === 'heal') {
+        const vars = varsFor(ctx, creatureId, level);
+        for (const target of targets.length ? targets : [c]) {
+          const amount = Math.max(0, rollSpecDice(ctx, step.roll, vars));
+          const now = getCreature(ctx, target.id);
+          const max = step.pool === 'hp' ? now.maxHp : step.pool === 'mp' ? now.maxMp : now.maxStamina;
+          ctx.db.creature.id.update({ ...now, [step.pool]: Math.min(max, now[step.pool] + amount) });
+          const msg = `${c.name}'s ${def.name} restores ${amount} ${step.pool.toUpperCase()} to ${now.name}.`;
+          notifyCreature(ctx, creatureId, msg);
+          if (target.id !== creatureId) notifyCreature(ctx, target.id, msg);
+        }
+      } else if (step.kind === 'message') {
+        const minutes = Math.max(1, evalSafe(step.minutes, varsFor(ctx, creatureId, level)));
+        for (const target of targets) openChannel(ctx, c, target, def.name, minutes);
+      } else if (step.kind === 'ask_sm') {
+        askSm(ctx, c, def.name, skillId, targets, note);
       }
     }
+  }
+);
+
+/** The SM gets a pop-up to accept, decline or roll Fate. The SM's own actions just happen. */
+function askSm(ctx: Ctx, c: Creature, skillName: string, skillId: bigint, targets: Creature[], note: string) {
+  const on = targets.filter(x => x.id !== c.id).map(x => x.name).join(', ');
+  const what = `${c.name} uses ${skillName}${on ? ` on ${on}` : ''}${note ? `: ${note}` : ''}`;
+  for (const target of targets) if (target.id !== c.id) notifyCreature(ctx, target.id, `${what}.`);
+  if (isSm(ctx)) return;
+  const sm = smIdentities(ctx)[0];
+  if (!sm) return;
+  const req = ctx.db.request.insert({
+    id: 0n,
+    kind: 'action',
+    status: 'pending',
+    requester: ctx.sender,
+    responder: sm,
+    actorId: c.id,
+    targetId: targets[0]?.id ?? 0n,
+    skillId,
+    text: `${what}.`,
+    result: '',
+    createdAt: ctx.timestamp,
+    statId: 0n,
+    note: '',
+    rollId: 0n,
+  });
+  notify(ctx, sm, req.text, 'request', req.id);
+}
+
+/** Roll a YAML dice expression for a creature. */
+function rollSpecDice(ctx: Ctx, d: ReturnType<typeof parseDice>, vars: ReturnType<typeof varsFor>) {
+  const count = evalSafe(d.count, vars);
+  const sides = evalSafe(d.sides, vars);
+  return rollDice(rngOf(ctx), count, sides) + Math.round(evalSafe(d.bonus, vars));
+}
+
+// ---------------------------------------------------------------------------
+// Messaging (Telepathy and the like)
+// ---------------------------------------------------------------------------
+
+function openChannel(ctx: Ctx, from: Creature, to: Creature, via: string, minutes: number) {
+  const until = ctx.timestamp.microsSinceUnixEpoch + BigInt(Math.round(minutes * 60_000_000));
+  ctx.db.channel.insert({
+    id: 0n,
+    aId: from.id,
+    bId: to.id,
+    via,
+    openedAt: ctx.timestamp,
+    expiresAtMicros: until,
+  });
+  notifyCreature(ctx, to.id, `${from.name} reaches into ${to.name}'s mind (${via}, ${Math.round(minutes)} min).`);
+  notifyCreature(ctx, from.id, `${via} links ${from.name} with ${to.name} for ${Math.round(minutes)} min.`);
+}
+
+/** Say something down an open channel. */
+export const sendMessage = spacetimedb.reducer(
+  { channelId: t.u64(), fromId: t.u64(), text: t.string() },
+  (ctx, { channelId, fromId, text }) => {
+    const from = requireControl(ctx, fromId);
+    const ch = ctx.db.channel.id.find(channelId);
+    if (!ch || (ch.aId !== fromId && ch.bId !== fromId)) throw new SenderError(`${from.name} isn't in that conversation.`);
+    if (ctx.timestamp.microsSinceUnixEpoch > ch.expiresAtMicros) throw new SenderError('That link has faded.');
+    if (!isSm(ctx) && !creatureCan(ctx, fromId, 'entity.self.speak')) throw new SenderError(`${from.name} can't speak right now.`);
+    const body = text.trim();
+    if (!body) return;
+    ctx.db.chatMessage.insert({ id: 0n, channelId, fromId, text: body.slice(0, 2000), at: ctx.timestamp });
+    const other = ch.aId === fromId ? ch.bId : ch.aId;
+    notifyCreature(ctx, other, `${from.name}: ${body.slice(0, 120)}`, 'message');
   }
 );
 
@@ -335,33 +435,32 @@ export const useSkill = spacetimedb.reducer(
 // Attacks
 // ---------------------------------------------------------------------------
 
-/** Best resistance against an element: plain Resistance or a matching named resistance skill. */
+/** Best resistance against an element: plain Resistance or a skill with a matching resist hook. */
 function resistanceFor(ctx: Ctx, defenderId: bigint, element: string) {
   let level = statLevelByRole(ctx, defenderId, 'resistance');
   let skillId = 0n;
   if (element) {
-    for (const s of [...ctx.db.skillDef.iter()]) {
-      if (s.role !== 'resistance' || s.element !== element) continue;
-      const lv = skillLevel(ctx, defenderId, s.id);
-      if (lv > level) { level = lv; skillId = s.id; }
-    }
+    const best = bestHook(ctx, defenderId, 'resist', element);
+    if (best && best.level > level) { level = best.level; skillId = best.def.id; }
   }
   return { level, skillId };
 }
 
-function damageDice(ctx: Ctx, attackerId: bigint, skillId: bigint) {
-  const def = ctx.db.skillDef.id.find(skillId)!;
-  const statId = def.damageStatId !== 0n ? def.damageStatId : linksOf(ctx, skillId)[0]?.statId;
-  return statLevel(ctx, attackerId, statId);
+/** A skill's attack step, if it has one. */
+function attackStep(ctx: Ctx, skillId: bigint) {
+  const def = ctx.db.skillDef.id.find(skillId);
+  const step = def ? specOf(ctx, def).onUse.find(s => s.kind === 'attack') : undefined;
+  return step?.kind === 'attack' ? step : undefined;
 }
 
-/** Land a hit for a given attacker roll: roll dice, trim by Resistance, take HP. */
+/** Land a hit for a given attacker roll: roll the skill's dice, trim by Resistance, take HP. */
 function applyHit(ctx: Ctx, attackerId: bigint, defenderId: bigint, skillId: bigint, roll: number, resistance: number) {
   const a = getCreature(ctx, attackerId);
   const d = getCreature(ctx, defenderId);
   const def = ctx.db.skillDef.id.find(skillId);
   const level = skillLevel(ctx, attackerId, skillId);
-  const raw = rollDice(rngOf(ctx), damageDice(ctx, attackerId, skillId), level);
+  const step = attackStep(ctx, skillId);
+  const raw = step ? Math.max(0, rollSpecDice(ctx, step.roll, varsFor(ctx, attackerId, level))) : rollDice(rngOf(ctx), 1, level);
   const fraction = damageFraction(roll, resistance, rules(ctx));
   const damage = Math.max(1, Math.round(raw * fraction));
   takeDamage(ctx, d.id, damage);
@@ -390,11 +489,14 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
   const attackLevel = skillLevel(ctx, a.id, def.id);
   const rng = rngOf(ctx);
 
-  // 1. Defence: Fate Reaction against the attack, paying AP like any skill.
+  const element = attackStep(ctx, def.id)?.type ?? '';
+
+  // 1. Defence: Fate the best defend skill against the attack, paying AP like any skill.
   if (defend) {
-    const reaction = skillByRole(ctx, 'reaction');
-    const rLevel = skillLevel(ctx, d.id, reaction?.id);
-    if (!reaction || rLevel < 1) throw new SenderError(`${d.name} has no Reaction skill.`);
+    const best = bestHook(ctx, d.id, 'defend');
+    if (!best) throw new SenderError(`${d.name} has no skill to defend with.`);
+    const reaction = best.def;
+    const rLevel = best.level;
     if (activeEncounterFor(ctx, d.id)) {
       const ap = rLevel * getSetting(ctx, 'ap_cost_per_level');
       if (d.ap < ap) throw new SenderError(`${d.name} needs ${ap} AP to react and has ${d.ap}.`);
@@ -410,7 +512,7 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
       kind: 'defend',
       locked,
       description: `${d.name} tries to react to ${a.name}'s ${def.name}`,
-      text: `${d.name} defends with Reaction ${rLevel} vs ${attackLevel}: ${f.roll}`,
+      text: `${d.name} defends with ${reaction.name} ${rLevel} vs ${attackLevel}: ${f.roll}`,
       roll: f.roll,
       ceiling: f.ceiling,
       level: rLevel,
@@ -426,10 +528,7 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
   }
 
   // 2. Immunity: the only thing that goes below the damage floor.
-  for (const s of [...ctx.db.skillDef.iter()]) {
-    if (s.role !== 'immunity' || !s.element || s.element !== def.element) continue;
-    const lv = skillLevel(ctx, d.id, s.id);
-    if (lv < 1) continue;
+  for (const { def: s, level: lv } of element ? hookSkills(ctx, d.id, 'immune', element) : []) {
     const f = fate(rng, lv, attackLevel);
     recordUse(ctx, d.id, s.id);
     logRoll(ctx, {
@@ -450,9 +549,9 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
   }
 
   // 3. Passive Resistance: the attacker rolls 1..Resistance and needs their level or under.
-  const res = resistanceFor(ctx, d.id, def.element);
+  const res = resistanceFor(ctx, d.id, element);
   if (res.skillId !== 0n) recordUse(ctx, d.id, res.skillId);
-  const out = resolveAttack(rng, attackLevel, damageDice(ctx, a.id, def.id), res.level, rules(ctx));
+  const out = resolveAttack(rng, attackLevel, 0, res.level, rules(ctx));
   const bonus = takeLuckBonus(ctx, a.id, out.roll);
   const locked = takeDisadvantage(ctx, a.id);
   const landed = !locked && bonus.roll <= attackLevel;
@@ -482,8 +581,12 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
 // Appraisal and Insight
 // ---------------------------------------------------------------------------
 
-/** What an Appraisal can show; the target may share all, some or none of it. Insight sees the rest. */
-const APPRAISAL_SECTIONS = ['basics', 'stats'];
+/** What a reveal skill can show: its YAML's `show`. The target may share all, some or none of it. */
+function revealSections(ctx: Ctx, skillId: bigint): string[] {
+  const def = ctx.db.skillDef.id.find(skillId);
+  const step = def ? specOf(ctx, def).onUse.find(s => s.kind === 'reveal') : undefined;
+  return step?.kind === 'reveal' ? step.show : ['basics', 'stats'];
+}
 
 function requestAppraisal(ctx: Ctx, viewerId: bigint, targetId: bigint, skillId: bigint) {
   const v = getCreature(ctx, viewerId);
@@ -563,9 +666,9 @@ function resolveAppraisal(
   logRoll(ctx, {
     creatureId: viewerId,
     skillId,
-    kind: def.role === 'insight' ? 'insight' : 'appraisal',
+    kind: covert ? 'insight' : 'appraisal',
     locked,
-    description: `${v.name} ${def.role === 'insight' ? 'reads' : 'appraises'} ${tgt.name}, against their Obscurity`,
+    description: `${v.name} ${covert ? 'reads' : 'appraises'} ${tgt.name}, against their Obscurity`,
     text: `${v.name}'s ${def.name} ${level} vs ${tgt.name}'s Obscurity ${obscurity}: ${f.roll}`,
     roll: f.roll,
     ceiling: f.ceiling,
@@ -575,7 +678,7 @@ function resolveAppraisal(
   });
   const revealed = allowed.filter(s => shared.includes(s));
   const perceived = f.success ? allowed.filter(s => !shared.includes(s)) : [];
-  const fineGrained = def.role === 'insight' && f.success && level >= getSetting(ctx, 'fine_grained_level');
+  const fineGrained = allowed.includes('xp') && f.success && level >= getSetting(ctx, 'fine_grained_level');
   const viewer = v.owner ?? requester;
 
   ctx.db.appraisal.insert({
@@ -639,8 +742,9 @@ export const respondRequest = spacetimedb.reducer(
         notifyCreature(ctx, req.actorId, `The System Master says no roll needed: ${req.text}`);
       }
     } else if (req.kind === 'appraisal') {
-      const shared = response === 'yes' ? APPRAISAL_SECTIONS : response === 'choose' ? sections : [];
-      resolveAppraisal(ctx, req.actorId, req.targetId, req.skillId, APPRAISAL_SECTIONS, shared, false, req.requester);
+      const allowedSections = revealSections(ctx, req.skillId);
+      const shared = response === 'yes' ? allowedSections : response === 'choose' ? sections : [];
+      resolveAppraisal(ctx, req.actorId, req.targetId, req.skillId, allowedSections, shared, false, req.requester);
       result = response === 'choose' ? `shared ${shared.join(', ') || 'nothing'}` : response;
     } else if (req.kind === 'action') {
       const actor = getCreature(ctx, req.actorId);
@@ -699,7 +803,7 @@ export const reviveWithLuck = spacetimedb.reducer({ creatureId: t.u64() }, (ctx,
   if (!c.alive) throw new SenderError(`${c.name} is dead.`);
   if (c.hp > 0) throw new SenderError(`${c.name} isn't at zero HP.`);
   if (c.reviveTried) throw new SenderError('Already tried this turn.');
-  const lv = skillLevelByRole(ctx, creatureId, 'luck');
+  const lv = bestHook(ctx, creatureId, 'luck')?.level ?? 0;
   if (lv < 1) throw new SenderError(`${c.name} has no Luck skill.`);
   const f = fate(rngOf(ctx), lv, lv * 2);
   const locked = takeDisadvantage(ctx, creatureId);

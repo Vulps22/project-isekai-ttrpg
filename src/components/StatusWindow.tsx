@@ -1,3 +1,4 @@
+import { skillInfo } from '@/game/skills';
 import { useState } from 'react';
 import { Dices, Eye, Swords, Zap } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -179,15 +180,15 @@ export function StatusWindow({
                       {def!.name}
                     </button>
                     <span className="tabular-nums text-primary font-semibold">{row.level}</span>
-                    {def!.dealsDamage && <Swords className="size-3 text-red-400" />}
-                    {def!.usesMana && <Zap className="size-3 text-sky-400" />}
-                    {(def!.role === 'appraisal' || def!.role === 'insight') && <Eye className="size-3 text-violet-400" />}
+                    {skillInfo(def).attack && <Swords className="size-3 text-red-400" />}
+                    {skillInfo(def).mana && <Zap className="size-3 text-sky-400" />}
+                    {skillInfo(def).reveal && <Eye className="size-3 text-violet-400" />}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {feeds.length ? `feeds ${feeds.join(', ')}` : 'feeds no stats'} · {fmt(row.xp, 1)} XP
                   </div>
                 </div>
-                {mine && def!.role !== 'luck' && (
+                {mine && !skillInfo(def).luck && (
                   <div className="flex gap-1">
                     <Button size="xs" variant="ghost" aria-label={`Fate roll ${def!.name}`} title="Fate roll" onClick={() => setFateFor({ skillId: def!.id })}>
                       <Dices />

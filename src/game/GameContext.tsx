@@ -1,3 +1,4 @@
+import { statKey } from '@/game/skills';
 import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
 import { useSpacetimeDB, useTable } from 'spacetimedb/react';
 import type { Identity } from 'spacetimedb';
@@ -21,6 +22,8 @@ import type {
   SkillStatLink,
   StatDef,
   QueuedEvent,
+  Channel,
+  ChatMessage,
 } from '@/module_bindings/types';
 import { chime } from './chime';
 
@@ -68,6 +71,9 @@ export interface Game {
   /** My private notes (the SM gets everyone's). */
   notes: readonly Note[];
   queue: readonly QueuedEvent[];
+  /** Links (Telepathy) with one of my creatures at either end, and what's been said. */
+  channels: readonly Channel[];
+  messages: readonly ChatMessage[];
   /** Can I act for this creature? (I own it, or I'm the SM.) */
   controls: (c: Creature | undefined) => boolean;
   /** Calls a reducer and shows any error as a toast. */
@@ -97,6 +103,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [appraisals] = useTable(tables.myAppraisals);
   const [notes] = useTable(tables.myNotes);
   const [queue] = useTable(tables.smQueue);
+  const [channels] = useTable(tables.myChannels);
+  const [messages] = useTable(tables.myMessages);
 
   // Each new notification pops up with the same-pitch chime, 2 seconds apart.
   // Rows replayed when the subscription first loads are old news: no chime.
@@ -148,6 +156,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       appraisals,
       notes,
       queue,
+      channels,
+      messages,
       controls: c => !!c && (isSm || sameId(c.owner, identity)),
       call: async fn => {
         const conn = getConnection() as DbConnection | null;
@@ -166,7 +176,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [
     players, pReady, sReady, isActive, identity, settingRows, mapRows, statRows, skillRows, links, creatures,
     creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, notes, queue,
-    getConnection,
+    channels, messages, getConnection,
   ]);
 
   return <GameContext.Provider value={game}>{children}</GameContext.Provider>;
@@ -197,9 +207,15 @@ export function useCreatureSheet(creatureId: bigint) {
       .filter(s => !!s.def)
       .sort((a, b) => a.def!.name.localeCompare(b.def!.name));
     const statLevel = (role: string) => stats.find(s => s.def.role === role)?.row?.level ?? 1;
+    /** Stat levels by their skill-maths names: stat.strength, stat.vitality… */
+    const statLevels = new Map<string, number>();
+    for (const st of stats) {
+      statLevels.set(statKey(st.def.name), st.row?.level ?? 1);
+      if (st.def.role) statLevels.set(`stat.${st.def.role}`, st.row?.level ?? 1);
+    }
     const encounter = g.encounters.find(
       e => e.active && g.participants.some(p => p.encounterId === e.id && p.creatureId === creatureId)
     );
-    return { creature, stats, skills, statLevel, encounter, apMax: statLevel('agility') };
+    return { creature, stats, skills, statLevel, statLevels, encounter, apMax: statLevel('agility') };
   }, [g, creatureId]);
 }

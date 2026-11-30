@@ -36,6 +36,25 @@ export const Appraisal = __t.object("Appraisal", {
 });
 export type Appraisal = __Infer<typeof Appraisal>;
 
+export const Channel = __t.object("Channel", {
+  id: __t.u64(),
+  aId: __t.u64(),
+  bId: __t.u64(),
+  via: __t.string(),
+  openedAt: __t.timestamp(),
+  expiresAtMicros: __t.i64(),
+});
+export type Channel = __Infer<typeof Channel>;
+
+export const ChatMessage = __t.object("ChatMessage", {
+  id: __t.u64(),
+  channelId: __t.u64(),
+  fromId: __t.u64(),
+  text: __t.string(),
+  at: __t.timestamp(),
+});
+export type ChatMessage = __Infer<typeof ChatMessage>;
+
 export const Creature = __t.object("Creature", {
   id: __t.u64(),
   name: __t.string(),
@@ -107,6 +126,12 @@ export type MapState = __Infer<typeof MapState>;
 
 export const MyAppraisals = __t.object("MyAppraisals", {});
 export type MyAppraisals = __Infer<typeof MyAppraisals>;
+
+export const MyChannels = __t.object("MyChannels", {});
+export type MyChannels = __Infer<typeof MyChannels>;
+
+export const MyMessages = __t.object("MyMessages", {});
+export type MyMessages = __Infer<typeof MyMessages>;
 
 export const MyNotes = __t.object("MyNotes", {});
 export type MyNotes = __Infer<typeof MyNotes>;
@@ -231,21 +256,15 @@ export const SkillDef = __t.object("SkillDef", {
   starter: __t.bool(),
   item: __t.string(),
   noTarget: __t.bool(),
+  yaml: __t.string(),
 });
 export type SkillDef = __Infer<typeof SkillDef>;
 
 export const SkillInput = __t.object("SkillInput", {
   name: __t.string(),
   description: __t.string(),
-  role: __t.string(),
-  element: __t.string(),
-  usesMana: __t.bool(),
-  usesStamina: __t.bool(),
-  dealsDamage: __t.bool(),
-  damageStatId: __t.u64(),
   starter: __t.bool(),
-  item: __t.string(),
-  noTarget: __t.bool(),
+  yaml: __t.string(),
 });
 export type SkillInput = __Infer<typeof SkillInput>;
 

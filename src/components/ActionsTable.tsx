@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useCreatureSheet, useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
+import { costsFor, skillInfo } from '@/game/skills';
 import type { Detail } from './DetailPanel';
 import { CreaturePicker, UseSkillDialog } from './SkillDialogs';
 
@@ -30,44 +31,42 @@ export function ActionsTable({
   const target = targetId !== undefined && targetId !== creatureId ? g.creatureById.get(targetId) : undefined;
   const setting = (key: string) => g.settings.get(key)?.value ?? 1;
 
+  // Passive skills (grants, revokes, hooks) have nothing to press.
   const actions = sheet.skills
-    .filter(s => s.def!.role !== 'luck')
-    .map(({ row, def }) => {
-      const d = def!;
+    .map(({ row, def }) => ({ row, def: def!, info: skillInfo(def) }))
+    .filter(s => !s.info.passive)
+    .map(({ row, def: d, info }) => {
       const level = row.level;
-      const free = d.role === 'appraisal' || d.role === 'insight';
-      const ap = sheet.encounter && !free ? level * setting('ap_cost_per_level') : 0;
-      const mp = d.usesMana && !free ? level * setting('mana_cost_per_level') : 0;
-      const st = d.usesStamina && !free ? level * setting('stamina_cost_per_level') : 0;
+      const cost = costsFor(info.spec, level, sheet.statLevels, setting, !!sheet.encounter);
       const blocked = !c.alive
         ? `${c.name} is dead.`
         : c.hp <= 0
           ? `${c.name} can't act at zero HP.`
-          : ap > c.ap
-            ? `Needs ${ap} AP, ${c.name} has ${c.ap}.`
-            : mp > c.mp
-              ? `Needs ${mp} MP, ${c.name} has ${c.mp}.`
-              : st > c.stamina
-                ? `Needs ${st} Stamina, ${c.name} has ${c.stamina}.`
-                : d.dealsDamage && !target
+          : cost.ap > c.ap
+            ? `Needs ${cost.ap} AP, ${c.name} has ${c.ap}.`
+            : cost.mp > c.mp
+              ? `Needs ${cost.mp} MP, ${c.name} has ${c.mp}.`
+              : cost.stamina > c.stamina
+                ? `Needs ${cost.stamina} Stamina, ${c.name} has ${c.stamina}.`
+                : info.attack && info.needsTarget && !target
                   ? 'Pick a target first.'
                   : '';
       // "Sword | Sword" reads oddly, so a skill named after its item is just the attack.
-      const action = d.item && d.item.toLowerCase() === d.name.toLowerCase() ? (d.dealsDamage ? 'Attack' : 'Use') : d.name;
-      const costs = [ap && `${ap} AP`, mp && `${mp} MP`, st && `${st} ST`].filter(Boolean).join(', ') || 'free';
-      return { def: d, level, item: d.item || '—', action, costs, blocked };
+      const action = info.item && info.item.toLowerCase() === d.name.toLowerCase() ? (info.attack ? 'Attack' : 'Use') : d.name;
+      const costs = [cost.ap && `${cost.ap} AP`, cost.mp && `${cost.mp} MP`, cost.stamina && `${cost.stamina} ST`].filter(Boolean).join(', ') || 'free';
+      return { def: d, info, level, item: info.item || '—', action, costs, blocked };
     })
     // Attacks first, then by item, then by name.
     .sort(
       (a, b) =>
-        Number(b.def.dealsDamage) - Number(a.def.dealsDamage) ||
-        Number(!a.def.item) - Number(!b.def.item) ||
+        Number(b.info.attack) - Number(a.info.attack) ||
+        Number(!a.info.item) - Number(!b.info.item) ||
         a.item.localeCompare(b.item) ||
         a.action.localeCompare(b.action)
     );
 
-  const act = (skillId: bigint, dealsDamage: boolean) => {
-    if (dealsDamage && target) {
+  const act = (skillId: bigint, attack: boolean) => {
+    if (attack && target) {
       void g.call(conn => conn.reducers.useSkill({ creatureId, skillId, targetId: target.id, note: '' }));
     } else {
       setDialogFor(skillId);
@@ -104,8 +103,8 @@ export function ActionsTable({
             {actions.map(a => (
               <tr key={String(a.def.id)} className={cn('border-t border-border/50', a.blocked && 'text-muted-foreground')}>
                 <td className="py-1">
-                  {a.def.item ? (
-                    <button className="hover:text-primary hover:underline" onClick={() => onDetail?.({ kind: 'item', name: a.def.item })}>
+                  {a.info.item ? (
+                    <button className="hover:text-primary hover:underline" onClick={() => onDetail?.({ kind: 'item', name: a.info.item })}>
                       {a.item}
                     </button>
                   ) : (
@@ -119,11 +118,11 @@ export function ActionsTable({
                       <span>
                         <Button
                           size="xs"
-                          variant={a.def.dealsDamage ? 'default' : 'outline'}
+                          variant={a.info.attack ? 'default' : 'outline'}
                           disabled={!!a.blocked}
                           aria-label={`Use ${a.def.name}`}
                           className={cn(a.blocked && 'pointer-events-none')}
-                          onClick={() => act(a.def.id, a.def.dealsDamage)}
+                          onClick={() => act(a.def.id, a.info.attack)}
                         >
                           {a.action}
                         </Button>
@@ -131,8 +130,8 @@ export function ActionsTable({
                     </TooltipTrigger>
                     <TooltipContent>
                       {a.blocked ||
-                        (a.def.dealsDamage
-                          ? `${a.def.name} (level ${a.level}) on ${target?.name}. They defend or take it.`
+                        (a.info.attack && target
+                          ? `${a.def.name} (level ${a.level}) on ${target.name}${a.info.area ? ' and everyone near' : ''}. They defend or take it.`
                           : `${a.def.name} (level ${a.level}): ${a.def.description || 'use it'}`)}
                     </TooltipContent>
                   </Tooltip>
