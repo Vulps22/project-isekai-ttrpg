@@ -108,11 +108,23 @@ export type MapState = __Infer<typeof MapState>;
 export const MyAppraisals = __t.object("MyAppraisals", {});
 export type MyAppraisals = __Infer<typeof MyAppraisals>;
 
+export const MyNotes = __t.object("MyNotes", {});
+export type MyNotes = __Infer<typeof MyNotes>;
+
 export const MyNotifications = __t.object("MyNotifications", {});
 export type MyNotifications = __Infer<typeof MyNotifications>;
 
 export const MyRequests = __t.object("MyRequests", {});
 export type MyRequests = __Infer<typeof MyRequests>;
+
+export const Note = __t.object("Note", {
+  id: __t.u64(),
+  author: __t.identity(),
+  title: __t.string(),
+  body: __t.string(),
+  createdAt: __t.timestamp(),
+});
+export type Note = __Infer<typeof Note>;
 
 export const Notification = __t.object("Notification", {
   id: __t.u64(),

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { DbConnection, tables } from '@/module_bindings';
 import type {
   Appraisal,
+  Note,
   Creature,
   CreatureSkill,
   CreatureStat,
@@ -64,6 +65,8 @@ export interface Game {
   notifications: readonly Notification[];
   requests: readonly Request[];
   appraisals: readonly Appraisal[];
+  /** My private notes (the SM gets everyone's). */
+  notes: readonly Note[];
   queue: readonly QueuedEvent[];
   /** Can I act for this creature? (I own it, or I'm the SM.) */
   controls: (c: Creature | undefined) => boolean;
@@ -92,6 +95,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [rolls, rollsReady] = useTable(tables.rollLog);
   const [requests] = useTable(tables.myRequests);
   const [appraisals] = useTable(tables.myAppraisals);
+  const [notes] = useTable(tables.myNotes);
   const [queue] = useTable(tables.smQueue);
 
   // Each new notification pops up with the same-pitch chime, 2 seconds apart.
@@ -142,6 +146,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       notifications,
       requests,
       appraisals,
+      notes,
       queue,
       controls: c => !!c && (isSm || sameId(c.owner, identity)),
       call: async fn => {
@@ -160,7 +165,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     };
   }, [
     players, pReady, sReady, isActive, identity, settingRows, mapRows, statRows, skillRows, links, creatures,
-    creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, queue,
+    creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, notes, queue,
     getConnection,
   ]);
 

@@ -213,14 +213,14 @@ export function MapBoard({
       </div>
 
       {corner && (
-        <div data-map-ui className="absolute right-3 top-3 z-20 flex gap-1" onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
+        <div data-map-ui className="absolute right-3 top-3 z-20 flex flex-col items-end gap-1" onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
           {corner}
         </div>
       )}
       {panel && (
         <div
           data-map-ui
-          className="absolute bottom-16 right-3 top-14 z-10 flex w-[min(34rem,calc(100%-1.5rem))] cursor-auto flex-col justify-start"
+          className="absolute bottom-16 right-3 top-24 z-10 flex w-[min(34rem,calc(100%-1.5rem))] cursor-auto flex-col justify-start"
           onPointerDown={e => e.stopPropagation()}
           onDoubleClick={e => e.stopPropagation()}
         >

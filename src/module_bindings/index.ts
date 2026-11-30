@@ -40,9 +40,11 @@ import CancelEventReducer from "./cancel_event_reducer";
 import ClaimSmReducer from "./claim_sm_reducer";
 import ClearNotificationsReducer from "./clear_notifications_reducer";
 import CreateCharacterReducer from "./create_character_reducer";
+import CreateNoteReducer from "./create_note_reducer";
 import CreateSkillReducer from "./create_skill_reducer";
 import CreateStatReducer from "./create_stat_reducer";
 import DeleteCreatureReducer from "./delete_creature_reducer";
+import DeleteNoteReducer from "./delete_note_reducer";
 import DeleteSkillReducer from "./delete_skill_reducer";
 import DeleteStatReducer from "./delete_stat_reducer";
 import DismissNotificationReducer from "./dismiss_notification_reducer";
@@ -83,6 +85,7 @@ import CreatureStatRow from "./creature_stat_table";
 import EncounterRow from "./encounter_table";
 import MapStateRow from "./map_state_table";
 import MyAppraisalsRow from "./my_appraisals_table";
+import MyNotesRow from "./my_notes_table";
 import MyNotificationsRow from "./my_notifications_table";
 import MyRequestsRow from "./my_requests_table";
 import ParticipantRow from "./participant_table";
@@ -272,6 +275,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyAppraisalsRow),
+  myNotes: __table({
+    name: 'my_notes',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyNotesRow),
   myNotifications: __table({
     name: 'my_notifications',
     indexes: [
@@ -303,9 +313,11 @@ const reducersSchema = __reducers(
   __reducerSchema("claim_sm", ClaimSmReducer),
   __reducerSchema("clear_notifications", ClearNotificationsReducer),
   __reducerSchema("create_character", CreateCharacterReducer),
+  __reducerSchema("create_note", CreateNoteReducer),
   __reducerSchema("create_skill", CreateSkillReducer),
   __reducerSchema("create_stat", CreateStatReducer),
   __reducerSchema("delete_creature", DeleteCreatureReducer),
+  __reducerSchema("delete_note", DeleteNoteReducer),
   __reducerSchema("delete_skill", DeleteSkillReducer),
   __reducerSchema("delete_stat", DeleteStatReducer),
   __reducerSchema("dismiss_notification", DismissNotificationReducer),

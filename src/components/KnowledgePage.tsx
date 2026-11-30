@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
-import { BookOpen, Eye, Search, Sparkles, Swords } from 'lucide-react';
+import { BookOpen, Eye, NotebookPen, Search, Sparkles, Swords } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { sameId, useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
 import { DetailPanel, type Detail } from './DetailPanel';
+import { noteAuthor } from './Notes';
 
 interface Entry {
   key: string;
-  kind: 'creature' | 'skill' | 'item';
+  kind: 'note' | 'creature' | 'skill' | 'item';
   title: string;
   /** Extra words the search matches on (titles, species, descriptions). */
   words: string;
@@ -15,8 +16,8 @@ interface Entry {
   detail: Detail;
 }
 
-const KIND_ICON = { creature: Eye, skill: Sparkles, item: Swords } as const;
-const KIND_LABEL = { creature: 'Creatures', skill: 'Skills', item: 'Items' } as const;
+const KIND_ICON = { note: NotebookPen, creature: Eye, skill: Sparkles, item: Swords } as const;
+const KIND_LABEL = { note: 'Notes', creature: 'Creatures', skill: 'Skills', item: 'Items' } as const;
 
 /**
  * Everything I know: creatures I've appraised (as remembered), skills I've
@@ -96,12 +97,26 @@ export function KnowledgePage() {
       const by = known.filter(s => s.item === name).map(s => s.name);
       out.push({ key: `i${name}`, kind: 'item', title: name, words: by.join(' '), sub: by.join(', '), detail: { kind: 'item', name } });
     }
-    return out.sort((a, b) => a.title.localeCompare(b.title));
+    // Everything else A to Z, then my notes newest first (the SM sees whose they are).
+    out.sort((a, b) => a.title.localeCompare(b.title));
+    for (const n of [...g.notes].sort((a, b) => Number(b.id - a.id))) {
+      const mine = sameId(n.author, g.identity);
+      const when = n.createdAt.toDate().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+      out.push({
+        key: `n${n.id}`,
+        kind: 'note',
+        title: n.title,
+        words: `${n.body} ${mine ? '' : noteAuthor(g, n.author)}`,
+        sub: mine ? when : `${noteAuthor(g, n.author)} · ${when}`,
+        detail: { kind: 'note', id: n.id },
+      });
+    }
+    return out;
   }, [g]);
 
   const q = query.trim().toLowerCase();
   const hits = q ? entries.filter(e => `${e.title} ${e.words}`.toLowerCase().includes(q)) : entries;
-  const groups = (['creature', 'skill', 'item'] as const).map(kind => ({ kind, list: hits.filter(e => e.kind === kind) }));
+  const groups = (['note', 'creature', 'skill', 'item'] as const).map(kind => ({ kind, list: hits.filter(e => e.kind === kind) }));
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_440px]">
@@ -111,7 +126,7 @@ export function KnowledgePage() {
           <Input
             autoFocus
             className="pl-9"
-            placeholder="Search everything you know: a name, a title, a skill…"
+            placeholder="Search everything you know: a name, a title, a skill, a note…"
             value={query}
             onChange={e => setQuery(e.target.value)}
           />

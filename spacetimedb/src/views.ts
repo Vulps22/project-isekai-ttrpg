@@ -1,5 +1,5 @@
 import { t } from 'spacetimedb/server';
-import spacetimedb, { appraisal, notification, queuedEvent, request } from './schema';
+import spacetimedb, { appraisal, note, notification, queuedEvent, request } from './schema';
 
 /** Your own notifications only. */
 export const myNotifications = spacetimedb.view(
@@ -31,4 +31,11 @@ export const smQueue = spacetimedb.view(
   { name: 'sm_queue', public: true },
   t.array(queuedEvent.rowType),
   ctx => (ctx.db.player.identity.find(ctx.sender)?.isSm ? [...ctx.db.queuedEvent.iter()] : [])
+);
+
+/** Your own notes. The SM sees everyone's. */
+export const myNotes = spacetimedb.view(
+  { name: 'my_notes', public: true },
+  t.array(note.rowType),
+  ctx => (ctx.db.player.identity.find(ctx.sender)?.isSm ? [...ctx.db.note.iter()] : [...ctx.db.note.byAuthor.filter(ctx.sender)])
 );

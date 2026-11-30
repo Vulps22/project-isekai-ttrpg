@@ -47,4 +47,5 @@ export {
   cancelEvent,
   pushQueue,
 } from './reducers/encounters';
-export { myNotifications, myRequests, myAppraisals, smQueue } from './views';
+export { createNote, deleteNote } from './reducers/notes';
+export { myNotifications, myRequests, myAppraisals, smQueue, myNotes } from './views';

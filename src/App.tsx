@@ -13,6 +13,7 @@ import { DetailPanel, type Detail } from '@/components/DetailPanel';
 import { EncounterTracker } from '@/components/EncounterTracker';
 import { KnowledgePage } from '@/components/KnowledgePage';
 import { MapBoard } from '@/components/MapBoard';
+import { NoteButton } from '@/components/Notes';
 import { Requests } from '@/components/Requests';
 import { RollLog, RollLogButton } from '@/components/RollLog';
 import { SmPanel } from '@/components/SmPanel';
@@ -149,7 +150,12 @@ function TablePage() {
             selected={actor?.id}
             target={target?.id}
             onSelect={select}
-            corner={<RollLogButton open={logOpen} onClick={() => setLogOpen(o => !o)} />}
+            corner={
+              <>
+                <RollLogButton open={logOpen} onClick={() => setLogOpen(o => !o)} />
+                <NoteButton />
+              </>
+            }
             panel={logOpen && <RollLog onClose={() => setLogOpen(false)} />}
           />
           <EncounterTracker />

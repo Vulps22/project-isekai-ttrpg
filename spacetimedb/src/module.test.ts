@@ -182,6 +182,16 @@ describe('module', () => {
     expect([...test.db.queuedEvent.iter()].filter(q => q.kind === 'grant_skill').length).toBe(1);
   });
 
+  it('keeps notes private to their author and lets them delete', () => {
+    const { test, sm, pl } = setup();
+    test.withReducerTx(pl, ctx => mod.createNote(ctx, { title: '  ', body: 'Dumbledoor owes me 5 gold\nAsk later' }));
+    const n = [...test.db.note.iter()][0];
+    expect(n.title).toBe('Dumbledoor owes me 5 gold');
+    expect(() => test.withReducerTx(pl, ctx => mod.createNote(ctx, { title: '', body: '' }))).toThrow();
+    test.withReducerTx(sm, ctx => mod.deleteNote(ctx, { noteId: n.id }));
+    expect([...test.db.note.iter()].length).toBe(0);
+  });
+
   it('regenerates pools by Recovery when the round wraps', () => {
     const { test, sm, robert } = setup();
     test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 3, skillIds: [] }));

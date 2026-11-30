@@ -347,6 +347,21 @@ export const appraisal = table(
   }
 );
 
+/** A player's private note. Only its author and the SM can read it. */
+export const note = table(
+  {
+    name: 'note',
+    indexes: [{ accessor: 'byAuthor', algorithm: 'btree', columns: ['author'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    author: t.identity(),
+    title: t.string(),
+    body: t.string(),
+    createdAt: t.timestamp(),
+  }
+);
+
 /** Built-in skills this database has already been given (private). */
 export const seedApplied = table({ name: 'seed_applied' }, { name: t.string().primaryKey() });
 
@@ -369,6 +384,7 @@ const spacetimedb = schema({
   request,
   rollLog,
   appraisal,
+  note,
 });
 
 export default spacetimedb;
