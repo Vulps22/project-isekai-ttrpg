@@ -1,34 +1,115 @@
-import { useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Maximize, Minus, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
 
+/** Size used for the board when there's no map image yet. */
+const BLANK = { w: 1200, h: 800 };
+const MIN_SCALE = 0.1;
+const MAX_SCALE = 8;
+
+interface View {
+  scale: number;
+  x: number;
+  y: number;
+}
+
 /**
  * The battle map: an image from a URL (JPEG, PNG or GIF), a grid, and tokens.
- * Positions are stored in map pixels. Drag a token you control to move it.
+ * Token positions are stored in map pixels, so every viewer can pan and zoom
+ * their own view without moving anything for anyone else.
+ *
+ * - Scroll to zoom (around the cursor), drag empty space to pan.
+ * - Drag a token you control to move it; it snaps to the grid.
+ * - The map starts scaled to fit the table; "Fit" puts it back.
  */
 export function MapBoard({ selected, onSelect }: { selected?: bigint; onSelect: (id: bigint) => void }) {
   const g = useGame();
-  const boardRef = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<{ id: bigint; x: number; y: number } | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
+  const [size, setSize] = useState(BLANK);
   const [imgError, setImgError] = useState(false);
+  const [drag, setDrag] = useState<{ id: bigint; x: number; y: number } | null>(null);
+  const pan = useRef<{ startX: number; startY: number; viewX: number; viewY: number } | null>(null);
+  const fitted = useRef('');
   const grid = g.map?.gridSize ?? 50;
   const url = g.map?.imageUrl ?? '';
+  const showImage = !!url && !imgError;
   const tokens = g.creatures.filter(c => c.onMap);
 
-  const toBoard = (e: PointerEvent) => {
-    const rect = boardRef.current!.getBoundingClientRect();
-    return {
-      x: e.clientX - rect.left + boardRef.current!.scrollLeft,
-      y: e.clientY - rect.top + boardRef.current!.scrollTop,
-    };
+  /** Scale the map so the whole thing fills the table, centred. */
+  const fit = useCallback((w = size.w, h = size.h) => {
+    const box = boxRef.current;
+    if (!box) return;
+    const scale = Math.min(box.clientWidth / w, box.clientHeight / h);
+    setView({ scale, x: (box.clientWidth - w * scale) / 2, y: (box.clientHeight - h * scale) / 2 });
+  }, [size]);
+
+  // Re-fit when the map changes (not on every resize, so a player's zoom sticks).
+  useEffect(() => {
+    if (!showImage) setSize(BLANK);
+    setImgError(false);
+  }, [url]);
+  useEffect(() => {
+    const key = `${url}|${size.w}x${size.h}`;
+    if (fitted.current === key) return;
+    fitted.current = key;
+    fit(size.w, size.h);
+  }, [url, size, fit]);
+
+  /** Screen point → map pixels. */
+  const toMap = (clientX: number, clientY: number) => {
+    const rect = boxRef.current!.getBoundingClientRect();
+    return { x: (clientX - rect.left - view.x) / view.scale, y: (clientY - rect.top - view.y) / view.scale };
   };
 
-  const onUp = (e: PointerEvent) => {
+  const zoomAt = (factor: number, clientX?: number, clientY?: number) => {
+    const box = boxRef.current;
+    if (!box) return;
+    const rect = box.getBoundingClientRect();
+    const cx = clientX !== undefined ? clientX - rect.left : box.clientWidth / 2;
+    const cy = clientY !== undefined ? clientY - rect.top : box.clientHeight / 2;
+    setView(v => {
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.scale * factor));
+      const k = scale / v.scale;
+      return { scale, x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k };
+    });
+  };
+
+  // Wheel zoom needs a non-passive listener so the page doesn't scroll too.
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+    };
+    box.addEventListener('wheel', onWheel, { passive: false });
+    return () => box.removeEventListener('wheel', onWheel);
+  });
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.button !== 0 && e.button !== 1) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    pan.current = { startX: e.clientX, startY: e.clientY, viewX: view.x, viewY: view.y };
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    if (drag) {
+      setDrag({ ...drag, ...toMap(e.clientX, e.clientY) });
+    } else if (pan.current) {
+      const p = pan.current;
+      setView(v => ({ ...v, x: p.viewX + e.clientX - p.startX, y: p.viewY + e.clientY - p.startY }));
+    }
+  };
+
+  const onPointerUp = () => {
+    pan.current = null;
     if (!drag) return;
-    const p = toBoard(e);
     // Snap to the centre of a grid square.
-    const x = Math.floor(p.x / grid) * grid + grid / 2;
-    const y = Math.floor(p.y / grid) * grid + grid / 2;
+    const x = Math.floor(drag.x / grid) * grid + grid / 2;
+    const y = Math.floor(drag.y / grid) * grid + grid / 2;
     const id = drag.id;
     setDrag(null);
     void g.call(conn => conn.reducers.placeToken({ creatureId: id, x, y }));
@@ -36,17 +117,32 @@ export function MapBoard({ selected, onSelect }: { selected?: bigint; onSelect: 
 
   return (
     <div
-      ref={boardRef}
-      className="system-panel relative h-[70vh] min-h-96 overflow-auto"
-      onPointerMove={e => drag && setDrag({ ...drag, ...toBoard(e) })}
-      onPointerUp={onUp}
-      onPointerLeave={() => setDrag(null)}
+      ref={boxRef}
+      className={cn(
+        'system-panel relative h-[70vh] min-h-96 touch-none select-none overflow-hidden',
+        pan.current ? 'cursor-grabbing' : 'cursor-grab'
+      )}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onDoubleClick={() => fit()}
     >
-      <div className="relative min-h-full min-w-full" style={{ width: 'max-content' }}>
-        {url && !imgError ? (
-          <img src={url} alt="Map" className="block max-w-none select-none" draggable={false} onError={() => setImgError(true)} onLoad={() => setImgError(false)} />
+      <div
+        className="absolute left-0 top-0 origin-top-left"
+        style={{ width: size.w, height: size.h, transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+      >
+        {showImage ? (
+          <img
+            src={url}
+            alt="Map"
+            className="block max-w-none"
+            draggable={false}
+            onError={() => setImgError(true)}
+            onLoad={e => setSize({ w: e.currentTarget.naturalWidth || BLANK.w, h: e.currentTarget.naturalHeight || BLANK.h })}
+          />
         ) : (
-          <div className="grid h-[70vh] w-[1200px] place-items-center text-sm text-muted-foreground">
+          <div className="grid size-full place-items-center rounded-lg border border-dashed text-lg text-muted-foreground">
             {url ? "The map image didn't load. Check the URL on the admin page." : 'No map yet. The SM can set one on the admin page.'}
           </div>
         )}
@@ -60,38 +156,50 @@ export function MapBoard({ selected, onSelect }: { selected?: bigint; onSelect: 
         />
         {tokens.map(c => {
           const pos = drag?.id === c.id ? drag : { x: c.mapX, y: c.mapY };
-          const size = grid * 0.85;
+          const tokenSize = grid * 0.85;
           const canMove = g.controls(c);
           return (
             <button
               key={String(c.id)}
               title={c.name}
               className={cn(
-                'absolute grid place-items-center overflow-hidden rounded-full border-2 bg-secondary text-sm font-bold shadow-lg transition-[box-shadow]',
+                'absolute grid place-items-center overflow-hidden rounded-full border-2 bg-secondary font-bold shadow-lg',
                 c.owner ? 'border-primary' : 'border-red-400',
                 selected === c.id && 'ring-4 ring-primary/60',
                 !c.alive && 'grayscale opacity-60',
                 canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
               )}
-              style={{ left: pos.x - size / 2, top: pos.y - size / 2, width: size, height: size }}
+              style={{
+                left: pos.x - tokenSize / 2,
+                top: pos.y - tokenSize / 2,
+                width: tokenSize,
+                height: tokenSize,
+                fontSize: tokenSize * 0.32,
+              }}
               onPointerDown={e => {
+                e.stopPropagation();
                 onSelect(c.id);
                 if (!canMove) return;
                 e.preventDefault();
-                setDrag({ id: c.id, ...toBoard(e) });
+                boxRef.current?.setPointerCapture(e.pointerId);
+                setDrag({ id: c.id, ...toMap(e.clientX, e.clientY) });
               }}
+              onDoubleClick={e => e.stopPropagation()}
             >
-              {c.tokenUrl ? (
-                <img src={c.tokenUrl} alt="" className="size-full object-cover" draggable={false} />
-              ) : (
-                c.name.slice(0, 2)
-              )}
+              {c.tokenUrl ? <img src={c.tokenUrl} alt="" className="size-full object-cover" draggable={false} /> : c.name.slice(0, 2)}
               {g.controls(c) && c.maxHp > 0 && (
                 <span className="absolute bottom-0 left-0 h-1 bg-red-500" style={{ width: `${Math.max(0, (c.hp / c.maxHp) * 100)}%` }} />
               )}
             </button>
           );
         })}
+      </div>
+
+      <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg bg-background/80 p-1 backdrop-blur" onPointerDown={e => e.stopPropagation()}>
+        <Button size="icon-sm" variant="ghost" title="Zoom out" onClick={() => zoomAt(1 / 1.25)}><Minus /></Button>
+        <span className="w-12 text-center text-xs tabular-nums">{Math.round(view.scale * 100)}%</span>
+        <Button size="icon-sm" variant="ghost" title="Zoom in" onClick={() => zoomAt(1.25)}><Plus /></Button>
+        <Button size="icon-sm" variant="ghost" title="Fit the map to the table" onClick={() => fit()}><Maximize /></Button>
       </div>
     </div>
   );
