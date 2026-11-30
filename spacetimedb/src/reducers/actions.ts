@@ -476,7 +476,22 @@ function resolveAppraisal(
   const obscurity = statLevelByRole(ctx, targetId, 'obscurity');
   const rng = rngOf(ctx);
   const f = fate(rng, level, obscurity);
-  if (takeDisadvantage(ctx, viewerId)) f.success = false;
+  const locked = takeDisadvantage(ctx, viewerId);
+  if (locked) f.success = false;
+  // Into the Fate log (and its clip). Insight rows are only shown to the viewer's side.
+  logRoll(ctx, {
+    creatureId: viewerId,
+    skillId,
+    kind: def.role === 'insight' ? 'insight' : 'appraisal',
+    locked,
+    description: `${v.name} ${def.role === 'insight' ? 'reads' : 'appraises'} ${tgt.name}, against their Obscurity`,
+    text: `${v.name}'s ${def.name} ${level} vs ${tgt.name}'s Obscurity ${obscurity}: ${f.roll}`,
+    roll: f.roll,
+    ceiling: f.ceiling,
+    level,
+    success: f.success,
+    opponentId: targetId,
+  });
   const revealed = allowed.filter(s => shared.includes(s));
   const perceived = f.success ? allowed.filter(s => !shared.includes(s)) : [];
   const fineGrained = def.role === 'insight' && f.success && level >= getSetting(ctx, 'fine_grained_level');

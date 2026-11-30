@@ -129,7 +129,7 @@ export function FateClips() {
       seen.current = max;
       return;
     }
-    const fresh = g.rolls.filter(r => r.id > seen.current! && r.kind !== 'speed').sort((a, b) => Number(a.id - b.id));
+    const fresh = g.rolls.filter(r => r.id > seen.current! && r.kind !== 'speed' && (r.kind !== 'insight' || g.controls(g.creatureById.get(r.creatureId)))).sort((a, b) => Number(a.id - b.id));
     if (max > seen.current) seen.current = max;
     if (fresh.length) setQueue(q => [...q, ...fresh]);
   }, [g.rolls, g.rollsReady]);

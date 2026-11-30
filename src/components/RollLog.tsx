@@ -9,7 +9,8 @@ import { cn } from '@/lib/utils';
  */
 export function RollLog({ onClose }: { onClose: () => void }) {
   const g = useGame();
-  const rolls = [...g.rolls].sort((a, b) => Number(b.id - a.id)).slice(0, 100);
+  // Insight is covert: only the side using it sees the roll.
+  const rolls = [...g.rolls].filter(r => r.kind !== 'insight' || g.controls(g.creatureById.get(r.creatureId))).sort((a, b) => Number(b.id - a.id)).slice(0, 100);
   return (
     <div className="system-panel flex max-h-full flex-col bg-background/95 p-3 backdrop-blur">
       <div className="mb-2 flex items-center justify-between">
