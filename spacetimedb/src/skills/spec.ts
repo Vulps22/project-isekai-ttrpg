@@ -37,17 +37,19 @@ export interface SkillSpec {
   costs: { ap?: Expr; mana?: Expr; stamina?: Expr };
   /** Permissions, each unlocked from a skill level. */
   grants: Array<{ minLevel: number; permission: string }>;
+  /** Permissions taken away (Paralysis revokes entity.self.move). Revokes beat grants. */
+  revokes: Array<{ minLevel: number; permission: string }>;
   onUse: Step[];
   hooks: Hook[];
 }
 
 export const SHEET_SECTIONS = ['basics', 'pools', 'stats', 'skills', 'xp', 'titles', 'items'];
 const HEAL_POOLS = ['hp', 'mp', 'stamina'];
-const TOP_KEYS = ['item', 'target', 'costs', 'grants', 'on_use', 'hooks'];
+const TOP_KEYS = ['item', 'target', 'costs', 'grants', 'revokes', 'on_use', 'hooks'];
 
 export type ParseResult = { ok: true; spec: SkillSpec } | { ok: false; errors: string[] };
 
-export const EMPTY_SPEC: SkillSpec = { item: '', target: { kind: 'one' }, costs: {}, grants: [], onUse: [], hooks: [] };
+export const EMPTY_SPEC: SkillSpec = { item: '', target: { kind: 'one' }, costs: {}, grants: [], revokes: [], onUse: [], hooks: [] };
 
 /**
  * Parse and check skill YAML. `knownNames` are the names maths may read
@@ -64,7 +66,7 @@ export function parseSkillYaml(src: string, knownNames: string[] = []): ParseRes
     return { ok: false, errors: [`YAML: ${(e as Error).message.split('\n')[0]}`] };
   }
   if (doc === null || doc === undefined) return { ok: true, spec: { ...EMPTY_SPEC } };
-  if (typeof doc !== 'object' || Array.isArray(doc)) return { ok: false, errors: ['A skill is a set of keys: item, target, costs, grants, on_use, hooks.'] };
+  if (typeof doc !== 'object' || Array.isArray(doc)) return { ok: false, errors: [`A skill is a set of keys: ${TOP_KEYS.join(', ')}.`] };
   const root = doc as Record<string, unknown>;
 
   for (const k of Object.keys(root)) {
@@ -90,7 +92,7 @@ export function parseSkillYaml(src: string, knownNames: string[] = []): ParseRes
   };
   const word = (v: unknown) => (typeof v === 'string' ? v.trim().toLowerCase() : '');
 
-  const spec: SkillSpec = { ...EMPTY_SPEC, costs: {}, grants: [], onUse: [], hooks: [] };
+  const spec: SkillSpec = { ...EMPTY_SPEC, costs: {}, grants: [], revokes: [], onUse: [], hooks: [] };
 
   // item
   if (root.item !== undefined) {
@@ -124,23 +126,27 @@ export function parseSkillYaml(src: string, knownNames: string[] = []): ParseRes
     }
   }
 
-  // grants: a list (from level 1) or a map of level -> list
-  const addGrant = (minLevel: number, v: unknown) => {
-    if (typeof v !== 'string') { errors.push(`grants: "${String(v)}" isn't a permission.`); return; }
-    const p = parsePermission(v);
-    if (!p.ok) errors.push(`grants: ${p.error}`);
-    else spec.grants.push({ minLevel, permission: p.value });
-  };
-  if (root.grants !== undefined && root.grants !== null) {
-    if (Array.isArray(root.grants)) root.grants.forEach(g => addGrant(1, g));
-    else if (typeof root.grants === 'object') {
-      for (const [lv, list] of Object.entries(root.grants)) {
+  // grants and revokes: a list (from level 1) or a map of level -> list
+  const readPerms = (key: 'grants' | 'revokes') => {
+    const raw = root[key];
+    const add = (minLevel: number, v: unknown) => {
+      if (typeof v !== 'string') { errors.push(`${key}: "${String(v)}" isn't a permission.`); return; }
+      const p = parsePermission(v);
+      if (!p.ok) errors.push(`${key}: ${p.error}`);
+      else spec[key].push({ minLevel, permission: p.value });
+    };
+    if (raw === undefined || raw === null) return;
+    if (Array.isArray(raw)) raw.forEach(g => add(1, g));
+    else if (typeof raw === 'object') {
+      for (const [lv, list] of Object.entries(raw)) {
         const n = Number(lv);
-        if (!Number.isInteger(n) || n < 1) { errors.push(`grants: "${lv}" isn't a skill level.`); continue; }
-        (Array.isArray(list) ? list : [list]).forEach(g => addGrant(n, g));
+        if (!Number.isInteger(n) || n < 1) { errors.push(`${key}: "${lv}" isn't a skill level.`); continue; }
+        (Array.isArray(list) ? list : [list]).forEach(g => add(n, g));
       }
-    } else errors.push('grants: expected a list of permissions.');
-  }
+    } else errors.push(`${key}: expected a list of permissions.`);
+  };
+  readPerms('grants');
+  readPerms('revokes');
 
   // on_use
   const steps = root.on_use ?? [];
@@ -190,4 +196,9 @@ export function parseSkillYaml(src: string, knownNames: string[] = []): ParseRes
 /** Permissions a skill gives at a level. */
 export function grantsAt(spec: SkillSpec, level: number): string[] {
   return spec.grants.filter(g => level >= g.minLevel).map(g => g.permission);
+}
+
+/** Permissions a skill takes away at a level. */
+export function revokesAt(spec: SkillSpec, level: number): string[] {
+  return spec.revokes.filter(g => level >= g.minLevel).map(g => g.permission);
 }

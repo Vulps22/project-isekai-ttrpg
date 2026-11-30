@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { grantCovers, hasPermission, parsePermission } from './permissions';
+import { allowed, grantCovers, hasPermission, parsePermission } from './permissions';
 import { evalExpr, parseDice, evalNode } from './expr';
 
 describe('permissions', () => {
@@ -47,7 +47,7 @@ describe('expressions', () => {
   });
 });
 
-import { grantsAt, parseSkillYaml } from './spec';
+import { grantsAt, parseSkillYaml, revokesAt } from './spec';
 
 describe('skill YAML', () => {
   const known = ['stat.strength', 'stat.intelligence'];
@@ -102,5 +102,18 @@ hooks: [resist]
   it('reports broken YAML', () => {
     const r = parseSkillYaml('on_use: [attack: {roll: "1d4"');
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('revokes', () => {
+  it('beat grants', () => {
+    expect(allowed(['entity.self.*'], [], 'entity.self.move')).toBe(true);
+    expect(allowed(['entity.self.*'], ['entity.self.move'], 'entity.self.move')).toBe(false);
+    expect(allowed(['entity.self.*'], ['entity.self.move'], 'entity.self.act')).toBe(true);
+    expect(allowed([], [], 'table.map')).toBe(false);
+  });
+  it('parse like grants', () => {
+    const r = parseSkillYaml('revokes: [entity.self.move]');
+    expect(r.ok && revokesAt(r.spec, 1)).toEqual(['entity.self.move']);
   });
 });

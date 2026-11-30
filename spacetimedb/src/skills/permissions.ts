@@ -39,3 +39,12 @@ export function hasPermission(grants: Iterable<string>, permission: string): boo
   for (const g of grants) if (grantCovers(g, permission)) return true;
   return false;
 }
+
+/**
+ * Is a permission allowed? It must be granted, and not revoked. Revokes beat
+ * grants, so Paralysis (revokes entity.self.move) stops even a creature with
+ * a movement skill. A revoke of `entity.self.*` blocks everything under it.
+ */
+export function allowed(grants: Iterable<string>, revokes: Iterable<string>, permission: string): boolean {
+  return hasPermission(grants, permission) && !hasPermission(revokes, permission);
+}
