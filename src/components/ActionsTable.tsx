@@ -37,7 +37,9 @@ export function ActionsTable({
     .filter(s => !s.info.passive)
     .map(({ row, def: d, info }) => {
       const level = row.level;
-      const cost = costsFor(info.spec, level, sheet.statLevels, setting, !!sheet.encounter);
+      // Level hidden (no Appraisal): the System knows the cost, you don't.
+      const known = level > 0;
+      const cost = known ? costsFor(info.spec, level, sheet.statLevels, setting, !!sheet.encounter) : { ap: 0, mp: 0, stamina: 0 };
       const blocked = !c.alive
         ? `${c.name} is dead.`
         : c.hp <= 0
@@ -53,7 +55,7 @@ export function ActionsTable({
                   : '';
       // "Sword | Sword" reads oddly, so a skill named after its item is just the attack.
       const action = info.item && info.item.toLowerCase() === d.name.toLowerCase() ? (info.attack ? 'Attack' : 'Use') : d.name;
-      const costs = [cost.ap && `${cost.ap} AP`, cost.mp && `${cost.mp} MP`, cost.stamina && `${cost.stamina} ST`].filter(Boolean).join(', ') || 'free';
+      const costs = !known ? '?' : [cost.ap && `${cost.ap} AP`, cost.mp && `${cost.mp} MP`, cost.stamina && `${cost.stamina} ST`].filter(Boolean).join(', ') || 'free';
       return { def: d, info, level, item: info.item || '—', action, costs, blocked };
     })
     // Attacks first, then by item, then by name.
@@ -131,8 +133,8 @@ export function ActionsTable({
                     <TooltipContent>
                       {a.blocked ||
                         (a.info.attack && target
-                          ? `${a.def.name} (level ${a.level}) on ${target.name}${a.info.area ? ' and everyone near' : ''}. They defend or take it.`
-                          : `${a.def.name} (level ${a.level}): ${a.def.description || 'use it'}`)}
+                          ? `${a.def.name} (level ${a.level || '?'}) on ${target.name}${a.info.area ? ' and everyone near' : ''}. They defend or take it.`
+                          : `${a.def.name} (level ${a.level || '?'}): ${a.def.description || 'use it'}`)}
                     </TooltipContent>
                   </Tooltip>
                 </td>

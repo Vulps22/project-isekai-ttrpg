@@ -1,4 +1,4 @@
-import { statKey } from '@/game/skills';
+import { allowed, statKey } from '@/game/skills';
 import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
 import { useSpacetimeDB, useTable } from 'spacetimedb/react';
 import type { Identity } from 'spacetimedb';
@@ -74,6 +74,12 @@ export interface Game {
   /** Links (Telepathy) with one of my creatures at either end, and what's been said. */
   channels: readonly Channel[];
   messages: readonly ChatMessage[];
+  /** May any creature of mine do or see this? The SM may do anything. */
+  can: (permission: string) => boolean;
+  /** May this creature of mine? */
+  canSelf: (creatureId: bigint, permission: string) => boolean;
+  /** Can I read this section (basics, pools, stats, skills, xp, titles) of this creature's sheet? */
+  sees: (creatureId: bigint, section: string) => boolean;
   /** Can I act for this creature? (I own it, or I'm the SM.) */
   controls: (c: Creature | undefined) => boolean;
   /** Calls a reducer and shows any error as a toast. */
@@ -89,22 +95,23 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const { isActive, identity, getConnection } = useSpacetimeDB();
   const [players, pReady] = useTable(tables.player);
   const [settingRows] = useTable(tables.setting);
-  const [mapRows] = useTable(tables.mapState);
+  const [mapRows] = useTable(tables.visibleMap);
   const [statRows, sReady] = useTable(tables.statDef);
   const [skillRows] = useTable(tables.skillDef);
   const [links] = useTable(tables.skillStatLink);
-  const [creatures] = useTable(tables.creature);
-  const [creatureStats] = useTable(tables.creatureStat);
-  const [creatureSkills] = useTable(tables.creatureSkill);
-  const [encounters] = useTable(tables.encounter);
-  const [participants] = useTable(tables.participant);
-  const [rolls, rollsReady] = useTable(tables.rollLog);
+  const [creatures] = useTable(tables.visibleCreatures);
+  const [creatureStats] = useTable(tables.visibleCreatureStats);
+  const [creatureSkills] = useTable(tables.visibleCreatureSkills);
+  const [encounters] = useTable(tables.visibleEncounters);
+  const [participants] = useTable(tables.visibleParticipants);
+  const [rolls, rollsReady] = useTable(tables.visibleRolls);
   const [requests] = useTable(tables.myRequests);
   const [appraisals] = useTable(tables.myAppraisals);
   const [notes] = useTable(tables.myNotes);
   const [queue] = useTable(tables.smQueue);
   const [channels] = useTable(tables.myChannels);
   const [messages] = useTable(tables.myMessages);
+  const [permRows] = useTable(tables.myPermissions);
 
   // Each new notification pops up with the same-pitch chime, 2 seconds apart.
   // Rows replayed when the subscription first loads are old news: no chime.
@@ -129,6 +136,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const stats = [...statRows].sort((a, b) => Number(a.id - b.id));
     const skills = [...skillRows].sort(byName);
     const creatureById = new Map(creatures.map(c => [c.id, c]));
+    const perms = new Map(permRows.map(p => [p.creatureId, p]));
+    const can = (permission: string) => isSm || permRows.some(p => allowed(p.grants, p.revokes, permission));
+    const canSelf = (creatureId: bigint, permission: string) => {
+      if (isSm) return true;
+      const p = perms.get(creatureId);
+      return !!p && allowed(p.grants, p.revokes, permission);
+    };
     return {
       ready: pReady && sReady,
       connected: isActive,
@@ -158,6 +172,12 @@ export function GameProvider({ children }: { children: ReactNode }) {
       queue,
       channels,
       messages,
+      can,
+      canSelf,
+      sees: (creatureId, section) =>
+        perms.has(creatureId) || isSm
+          ? canSelf(creatureId, `entity.sheet.self.${section}`)
+          : can(`entity.sheet.other.${section}`),
       controls: c => !!c && (isSm || sameId(c.owner, identity)),
       call: async fn => {
         const conn = getConnection() as DbConnection | null;
@@ -176,7 +196,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [
     players, pReady, sReady, isActive, identity, settingRows, mapRows, statRows, skillRows, links, creatures,
     creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, notes, queue,
-    channels, messages, getConnection,
+    channels, messages, permRows, getConnection,
   ]);
 
   return <GameContext.Provider value={game}>{children}</GameContext.Provider>;

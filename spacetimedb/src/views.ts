@@ -1,5 +1,23 @@
 import { t } from 'spacetimedb/server';
-import spacetimedb, { appraisal, channel, chatMessage, note, notification, queuedEvent, request } from './schema';
+import spacetimedb, {
+  appraisal,
+  channel,
+  chatMessage,
+  creature,
+  creatureSkill,
+  creatureStat,
+  encounter,
+  mapState,
+  note,
+  notification,
+  participant,
+  queuedEvent,
+  request,
+  rollLog,
+  type Ctx,
+} from './schema';
+import { permissionsOf } from './skills/engine';
+import { allowed } from './skills/permissions';
 
 /** Your own notifications only. */
 export const myNotifications = spacetimedb.view(
@@ -33,11 +51,15 @@ export const smQueue = spacetimedb.view(
   ctx => (ctx.db.player.identity.find(ctx.sender)?.isSm ? [...ctx.db.queuedEvent.iter()] : [])
 );
 
-/** Your own notes. The SM sees everyone's. */
+/** Your own notes, if a creature of yours can keep them (table.notes). The SM sees everyone's. */
 export const myNotes = spacetimedb.view(
   { name: 'my_notes', public: true },
   t.array(note.rowType),
-  ctx => (ctx.db.player.identity.find(ctx.sender)?.isSm ? [...ctx.db.note.iter()] : [...ctx.db.note.byAuthor.filter(ctx.sender)])
+  ctx => {
+    const v = viewerOf(ctx);
+    if (v.isSm) return [...ctx.db.note.iter()];
+    return v.can('table.notes') ? [...ctx.db.note.byAuthor.filter(ctx.sender)] : [];
+  }
 );
 
 /** Creature ids this person speaks for: their own, or every creature for the SM. */
@@ -73,5 +95,193 @@ export const myMessages = spacetimedb.view(
       for (const ch of ctx.db.channel.byB.filter(id)) ids.add(ch.id);
     }
     return [...ids].flatMap(id => [...ctx.db.chatMessage.byChannel.filter(id)]);
+  }
+);
+
+// ---------------------------------------------------------------------------
+// What each person may see. The game tables are private; these views hand
+// each player only what their creatures' skills grant. The SM sees it all.
+// ---------------------------------------------------------------------------
+
+type ViewCtx = { db: any; sender: any };
+
+/** Who's looking, and what their creatures let them see. */
+function viewerOf(vctx: ViewCtx) {
+  const ctx = vctx as unknown as Ctx;
+  const isSm = !!ctx.db.player.identity.find(vctx.sender)?.isSm;
+  const mine = new Map<bigint, { grants: string[]; revokes: string[] }>();
+  if (!isSm) {
+    for (const c of ctx.db.creature.iter()) {
+      if (c.owner && c.owner.isEqual(vctx.sender)) mine.set(c.id, permissionsOf(ctx, c.id));
+    }
+  }
+  return {
+    isSm,
+    owns: (creatureId: bigint) => isSm || mine.has(creatureId),
+    /** Any creature of mine may (senses, and looking at others). */
+    can: (permission: string) => isSm || [...mine.values()].some(p => allowed(p.grants, p.revokes, permission)),
+    /** This creature of mine may (its own sheet). */
+    canSelf: (creatureId: bigint, permission: string) => {
+      if (isSm) return true;
+      const p = mine.get(creatureId);
+      return !!p && allowed(p.grants, p.revokes, permission);
+    },
+  };
+}
+
+type Viewer = ReturnType<typeof viewerOf>;
+
+/** Can the viewer see this section of this creature's sheet? */
+function sees(v: Viewer, creatureId: bigint, section: string) {
+  return v.owns(creatureId) ? v.canSelf(creatureId, `entity.sheet.self.${section}`) : v.can(`entity.sheet.other.${section}`);
+}
+
+function activeParticipants(ctx: Ctx): Set<bigint> {
+  const out = new Set<bigint>();
+  for (const e of ctx.db.encounter.iter()) {
+    if (!e.active) continue;
+    for (const p of ctx.db.participant.byEncounter.filter(e.id)) out.add(p.creatureId);
+  }
+  return out;
+}
+
+/**
+ * Creatures you know are there: your own, tokens on the map if you can see it
+ * (table.map), anyone in a fight if you can see the turn order, everyone if
+ * you can read other sheets. Unknown sections come back blank: '' for words,
+ * 0 for level and -1 for pools.
+ */
+export const visibleCreatures = spacetimedb.view(
+  { name: 'visible_creatures', public: true },
+  t.array(creature.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const v = viewerOf(vctx);
+    if (v.isSm) return [...ctx.db.creature.iter()];
+    const map = v.can('table.map');
+    const fighting = v.can('table.encounter') ? activeParticipants(ctx) : new Set<bigint>();
+    const everyone = v.can('entity.sheet.other.basics');
+    const out = [];
+    for (const c of ctx.db.creature.iter()) {
+      const own = v.owns(c.id);
+      if (!own && !everyone && !(map && c.onMap) && !fighting.has(c.id)) continue;
+      const basics = sees(v, c.id, 'basics');
+      const pools = sees(v, c.id, 'pools');
+      const titles = sees(v, c.id, 'titles');
+      out.push({
+        ...c,
+        species: basics ? c.species : '',
+        age: basics ? c.age : '',
+        className: basics ? c.className : '',
+        level: basics ? c.level : 0,
+        titles: titles ? c.titles : [],
+        hp: pools ? c.hp : -1,
+        maxHp: pools ? c.maxHp : -1,
+        mp: pools ? c.mp : -1,
+        maxMp: pools ? c.maxMp : -1,
+        stamina: pools ? c.stamina : -1,
+        maxStamina: pools ? c.maxStamina : -1,
+        ap: pools ? c.ap : -1,
+        onMap: map ? c.onMap : false,
+        // Private bookkeeping stays with the creature's own side.
+        luckBonus: own ? c.luckBonus : 0,
+        disadvantage: own ? c.disadvantage : false,
+        zeroHpTurns: own ? c.zeroHpTurns : 0,
+        reviveTried: own ? c.reviveTried : false,
+      });
+    }
+    return out;
+  }
+);
+
+/** Stat levels you may read (sheet .stats), with XP only if you may read that too (-1 otherwise). */
+export const visibleCreatureStats = spacetimedb.view(
+  { name: 'visible_creature_stats', public: true },
+  t.array(creatureStat.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const v = viewerOf(vctx);
+    if (v.isSm) return [...ctx.db.creatureStat.iter()];
+    return [...ctx.db.creatureStat.iter()]
+      .filter(r => sees(v, r.creatureId, 'stats'))
+      .map(r => (sees(v, r.creatureId, 'xp') ? r : { ...r, xp: -1 }));
+  }
+);
+
+/**
+ * Skills. Your own creatures always list their skills, so you can use them;
+ * levels need sheet .skills (0 otherwise) and XP needs .xp (-1 otherwise).
+ * Other creatures' skills need entity.sheet.other.skills.
+ */
+export const visibleCreatureSkills = spacetimedb.view(
+  { name: 'visible_creature_skills', public: true },
+  t.array(creatureSkill.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const v = viewerOf(vctx);
+    if (v.isSm) return [...ctx.db.creatureSkill.iter()];
+    const out = [];
+    for (const r of ctx.db.creatureSkill.iter()) {
+      const levels = sees(v, r.creatureId, 'skills');
+      if (!levels && !v.owns(r.creatureId)) continue;
+      out.push({ ...r, level: levels ? r.level : 0, xp: levels && sees(v, r.creatureId, 'xp') ? r.xp : -1 });
+    }
+    return out;
+  }
+);
+
+/** The battle map, if you can see (table.map). */
+export const visibleMap = spacetimedb.view(
+  { name: 'visible_map', public: true },
+  t.array(mapState.rowType),
+  vctx => (viewerOf(vctx).can('table.map') ? [...(vctx as unknown as Ctx).db.mapState.iter()] : [])
+);
+
+/** Encounters and turn order, if you can see them (table.encounter). */
+export const visibleEncounters = spacetimedb.view(
+  { name: 'visible_encounters', public: true },
+  t.array(encounter.rowType),
+  vctx => (viewerOf(vctx).can('table.encounter') ? [...(vctx as unknown as Ctx).db.encounter.iter()] : [])
+);
+
+export const visibleParticipants = spacetimedb.view(
+  { name: 'visible_participants', public: true },
+  t.array(participant.rowType),
+  vctx => (viewerOf(vctx).can('table.encounter') ? [...(vctx as unknown as Ctx).db.participant.iter()] : [])
+);
+
+/**
+ * The Fate log. Your own creatures' rolls always (so Luck can reach them);
+ * everyone else's with table.fate_log. Insight stays with the reader's side.
+ */
+export const visibleRolls = spacetimedb.view(
+  { name: 'visible_rolls', public: true },
+  t.array(rollLog.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const v = viewerOf(vctx);
+    if (v.isSm) return [...ctx.db.rollLog.iter()];
+    const all = v.can('table.fate_log');
+    return [...ctx.db.rollLog.iter()].filter(r => v.owns(r.creatureId) || (all && r.kind !== 'insight'));
+  }
+);
+
+const CreaturePermissions = t.object('CreaturePermissions', {
+  creatureId: t.u64(),
+  grants: t.array(t.string()),
+  revokes: t.array(t.string()),
+});
+
+/** What each of your creatures' skills grant and revoke, so the screen can show what you may use. */
+export const myPermissions = spacetimedb.view(
+  { name: 'my_permissions', public: true },
+  t.array(CreaturePermissions),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const out = [];
+    for (const c of ctx.db.creature.iter()) {
+      if (c.owner && c.owner.isEqual(vctx.sender)) out.push({ creatureId: c.id, ...permissionsOf(ctx, c.id) });
+    }
+    return out;
   }
 );

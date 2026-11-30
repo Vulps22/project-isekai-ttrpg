@@ -83,6 +83,13 @@ export const Creature = __t.object("Creature", {
 });
 export type Creature = __Infer<typeof Creature>;
 
+export const CreaturePermissions = __t.object("CreaturePermissions", {
+  creatureId: __t.u64(),
+  grants: __t.array(__t.string()),
+  revokes: __t.array(__t.string()),
+});
+export type CreaturePermissions = __Infer<typeof CreaturePermissions>;
+
 export const CreatureSkill = __t.object("CreatureSkill", {
   id: __t.u64(),
   creatureId: __t.u64(),
@@ -138,6 +145,9 @@ export type MyNotes = __Infer<typeof MyNotes>;
 
 export const MyNotifications = __t.object("MyNotifications", {});
 export type MyNotifications = __Infer<typeof MyNotifications>;
+
+export const MyPermissions = __t.object("MyPermissions", {});
+export type MyPermissions = __Infer<typeof MyPermissions>;
 
 export const MyRequests = __t.object("MyRequests", {});
 export type MyRequests = __Infer<typeof MyRequests>;
@@ -286,4 +296,25 @@ export const StatDef = __t.object("StatDef", {
   description: __t.string(),
 });
 export type StatDef = __Infer<typeof StatDef>;
+
+export const VisibleCreatureSkills = __t.object("VisibleCreatureSkills", {});
+export type VisibleCreatureSkills = __Infer<typeof VisibleCreatureSkills>;
+
+export const VisibleCreatureStats = __t.object("VisibleCreatureStats", {});
+export type VisibleCreatureStats = __Infer<typeof VisibleCreatureStats>;
+
+export const VisibleCreatures = __t.object("VisibleCreatures", {});
+export type VisibleCreatures = __Infer<typeof VisibleCreatures>;
+
+export const VisibleEncounters = __t.object("VisibleEncounters", {});
+export type VisibleEncounters = __Infer<typeof VisibleEncounters>;
+
+export const VisibleMap = __t.object("VisibleMap", {});
+export type VisibleMap = __Infer<typeof VisibleMap>;
+
+export const VisibleParticipants = __t.object("VisibleParticipants", {});
+export type VisibleParticipants = __Infer<typeof VisibleParticipants>;
+
+export const VisibleRolls = __t.object("VisibleRolls", {});
+export type VisibleRolls = __Infer<typeof VisibleRolls>;
 

@@ -28,7 +28,7 @@ export const setting = table(
 
 /** The battle map. A single row with id 0. */
 export const mapState = table(
-  { name: 'map_state', public: true },
+  { name: 'map_state' },
   {
     id: t.u32().primaryKey(),
     imageUrl: t.string(),
@@ -108,7 +108,7 @@ export const skillStatLink = table(
 // ---------------------------------------------------------------------------
 
 export const creature = table(
-  { name: 'creature', public: true },
+  { name: 'creature' },
   {
     id: t.u64().primaryKey().autoInc(),
     name: t.string(),
@@ -145,7 +145,6 @@ export const creature = table(
 export const creatureStat = table(
   {
     name: 'creature_stat',
-    public: true,
     indexes: [
       { accessor: 'byCreature', algorithm: 'btree', columns: ['creatureId'] },
       { accessor: 'byCreatureStat', algorithm: 'btree', columns: ['creatureId', 'statId'] },
@@ -163,7 +162,6 @@ export const creatureStat = table(
 export const creatureSkill = table(
   {
     name: 'creature_skill',
-    public: true,
     indexes: [
       { accessor: 'byCreature', algorithm: 'btree', columns: ['creatureId'] },
       { accessor: 'byCreatureSkill', algorithm: 'btree', columns: ['creatureId', 'skillId'] },
@@ -183,7 +181,7 @@ export const creatureSkill = table(
 // ---------------------------------------------------------------------------
 
 export const encounter = table(
-  { name: 'encounter', public: true },
+  { name: 'encounter' },
   {
     id: t.u64().primaryKey().autoInc(),
     name: t.string(),
@@ -197,7 +195,6 @@ export const encounter = table(
 export const participant = table(
   {
     name: 'participant',
-    public: true,
     indexes: [{ accessor: 'byEncounter', algorithm: 'btree', columns: ['encounterId'] }],
   },
   {
@@ -213,7 +210,6 @@ export const participant = table(
 export const actionLog = table(
   {
     name: 'action_log',
-    public: true,
     indexes: [{ accessor: 'byEncounterCreature', algorithm: 'btree', columns: ['encounterId', 'creatureId'] }],
   },
   {
@@ -304,7 +300,7 @@ export const request = table(
 
 /** Public log of rolls, so the table can see Fate at work. Covert rolls are not logged. */
 export const rollLog = table(
-  { name: 'roll_log', public: true },
+  { name: 'roll_log' },
   {
     id: t.u64().primaryKey().autoInc(),
     at: t.timestamp(),

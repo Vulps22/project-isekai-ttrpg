@@ -49,4 +49,20 @@ export {
   pushQueue,
 } from './reducers/encounters';
 export { createNote, deleteNote } from './reducers/notes';
-export { myNotifications, myRequests, myAppraisals, smQueue, myNotes, myChannels, myMessages } from './views';
+export {
+  myNotifications,
+  myRequests,
+  myAppraisals,
+  smQueue,
+  myNotes,
+  myChannels,
+  myMessages,
+  visibleCreatures,
+  visibleCreatureStats,
+  visibleCreatureSkills,
+  visibleMap,
+  visibleEncounters,
+  visibleParticipants,
+  visibleRolls,
+  myPermissions,
+} from './views';

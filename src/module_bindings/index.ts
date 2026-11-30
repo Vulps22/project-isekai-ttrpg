@@ -79,129 +79,31 @@ import UseSkillReducer from "./use_skill_reducer";
 // Import all procedure arg schemas
 
 // Import all table schema definitions
-import ActionLogRow from "./action_log_table";
-import CreatureRow from "./creature_table";
-import CreatureSkillRow from "./creature_skill_table";
-import CreatureStatRow from "./creature_stat_table";
-import EncounterRow from "./encounter_table";
-import MapStateRow from "./map_state_table";
 import MyAppraisalsRow from "./my_appraisals_table";
 import MyChannelsRow from "./my_channels_table";
 import MyMessagesRow from "./my_messages_table";
 import MyNotesRow from "./my_notes_table";
 import MyNotificationsRow from "./my_notifications_table";
+import MyPermissionsRow from "./my_permissions_table";
 import MyRequestsRow from "./my_requests_table";
-import ParticipantRow from "./participant_table";
 import PlayerRow from "./player_table";
-import RollLogRow from "./roll_log_table";
 import SettingRow from "./setting_table";
 import SkillDefRow from "./skill_def_table";
 import SkillStatLinkRow from "./skill_stat_link_table";
 import SmQueueRow from "./sm_queue_table";
 import StatDefRow from "./stat_def_table";
+import VisibleCreatureSkillsRow from "./visible_creature_skills_table";
+import VisibleCreatureStatsRow from "./visible_creature_stats_table";
+import VisibleCreaturesRow from "./visible_creatures_table";
+import VisibleEncountersRow from "./visible_encounters_table";
+import VisibleMapRow from "./visible_map_table";
+import VisibleParticipantsRow from "./visible_participants_table";
+import VisibleRollsRow from "./visible_rolls_table";
 
 /** Type-only namespace exports for generated type groups. */
 
 /** The schema information for all tables in this module. This is defined the same was as the tables would have been defined in the server. */
 const tablesSchema = __schema({
-  actionLog: __table({
-    name: 'action_log',
-    indexes: [
-      { accessor: 'byEncounterCreature', name: 'action_log_encounter_id_creature_id_idx_btree', algorithm: 'btree', columns: [
-        'encounterId',
-        'creatureId',
-      ] },
-      { accessor: 'id', name: 'action_log_id_idx_btree', algorithm: 'btree', columns: [
-        'id',
-      ] },
-    ],
-    constraints: [
-      { name: 'action_log_id_key', constraint: 'unique', columns: ['id'] },
-    ],
-  }, ActionLogRow),
-  creature: __table({
-    name: 'creature',
-    indexes: [
-      { accessor: 'id', name: 'creature_id_idx_btree', algorithm: 'btree', columns: [
-        'id',
-      ] },
-    ],
-    constraints: [
-      { name: 'creature_id_key', constraint: 'unique', columns: ['id'] },
-    ],
-  }, CreatureRow),
-  creatureSkill: __table({
-    name: 'creature_skill',
-    indexes: [
-      { accessor: 'byCreature', name: 'creature_skill_creature_id_idx_btree', algorithm: 'btree', columns: [
-        'creatureId',
-      ] },
-      { accessor: 'byCreatureSkill', name: 'creature_skill_creature_id_skill_id_idx_btree', algorithm: 'btree', columns: [
-        'creatureId',
-        'skillId',
-      ] },
-      { accessor: 'id', name: 'creature_skill_id_idx_btree', algorithm: 'btree', columns: [
-        'id',
-      ] },
-    ],
-    constraints: [
-      { name: 'creature_skill_id_key', constraint: 'unique', columns: ['id'] },
-    ],
-  }, CreatureSkillRow),
-  creatureStat: __table({
-    name: 'creature_stat',
-    indexes: [
-      { accessor: 'byCreature', name: 'creature_stat_creature_id_idx_btree', algorithm: 'btree', columns: [
-        'creatureId',
-      ] },
-      { accessor: 'byCreatureStat', name: 'creature_stat_creature_id_stat_id_idx_btree', algorithm: 'btree', columns: [
-        'creatureId',
-        'statId',
-      ] },
-      { accessor: 'id', name: 'creature_stat_id_idx_btree', algorithm: 'btree', columns: [
-        'id',
-      ] },
-    ],
-    constraints: [
-      { name: 'creature_stat_id_key', constraint: 'unique', columns: ['id'] },
-    ],
-  }, CreatureStatRow),
-  encounter: __table({
-    name: 'encounter',
-    indexes: [
-      { accessor: 'id', name: 'encounter_id_idx_btree', algorithm: 'btree', columns: [
-        'id',
-      ] },
-    ],
-    constraints: [
-      { name: 'encounter_id_key', constraint: 'unique', columns: ['id'] },
-    ],
-  }, EncounterRow),
-  mapState: __table({
-    name: 'map_state',
-    indexes: [
-      { accessor: 'id', name: 'map_state_id_idx_btree', algorithm: 'btree', columns: [
-        'id',
-      ] },
-    ],
-    constraints: [
-      { name: 'map_state_id_key', constraint: 'unique', columns: ['id'] },
-    ],
-  }, MapStateRow),
-  participant: __table({
-    name: 'participant',
-    indexes: [
-      { accessor: 'byEncounter', name: 'participant_encounter_id_idx_btree', algorithm: 'btree', columns: [
-        'encounterId',
-      ] },
-      { accessor: 'id', name: 'participant_id_idx_btree', algorithm: 'btree', columns: [
-        'id',
-      ] },
-    ],
-    constraints: [
-      { name: 'participant_id_key', constraint: 'unique', columns: ['id'] },
-    ],
-  }, ParticipantRow),
   player: __table({
     name: 'player',
     indexes: [
@@ -213,17 +115,6 @@ const tablesSchema = __schema({
       { name: 'player_identity_key', constraint: 'unique', columns: ['identity'] },
     ],
   }, PlayerRow),
-  rollLog: __table({
-    name: 'roll_log',
-    indexes: [
-      { accessor: 'id', name: 'roll_log_id_idx_btree', algorithm: 'btree', columns: [
-        'id',
-      ] },
-    ],
-    constraints: [
-      { name: 'roll_log_id_key', constraint: 'unique', columns: ['id'] },
-    ],
-  }, RollLogRow),
   setting: __table({
     name: 'setting',
     indexes: [
@@ -306,6 +197,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyNotificationsRow),
+  myPermissions: __table({
+    name: 'my_permissions',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyPermissionsRow),
   myRequests: __table({
     name: 'my_requests',
     indexes: [
@@ -320,6 +218,55 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, SmQueueRow),
+  visibleCreatureSkills: __table({
+    name: 'visible_creature_skills',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleCreatureSkillsRow),
+  visibleCreatureStats: __table({
+    name: 'visible_creature_stats',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleCreatureStatsRow),
+  visibleCreatures: __table({
+    name: 'visible_creatures',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleCreaturesRow),
+  visibleEncounters: __table({
+    name: 'visible_encounters',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleEncountersRow),
+  visibleMap: __table({
+    name: 'visible_map',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleMapRow),
+  visibleParticipants: __table({
+    name: 'visible_participants',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleParticipantsRow),
+  visibleRolls: __table({
+    name: 'visible_rolls',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleRollsRow),
 });
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */

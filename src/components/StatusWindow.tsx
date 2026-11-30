@@ -69,7 +69,7 @@ export function StatusWindow({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
             <h2 className="text-lg font-bold tracking-wide">{c.name}</h2>
-            <span className="text-primary font-semibold">Lv. {c.level}</span>
+            <span className="text-primary font-semibold">Lv. {g.sees(c.id, 'basics') ? c.level : '?'}</span>
             {!c.alive && <Badge variant="destructive">Dead</Badge>}
             {c.alive && c.hp <= 0 && <Badge variant="destructive">0 HP · {c.zeroHpTurns} turns</Badge>}
           </div>
@@ -90,10 +90,16 @@ export function StatusWindow({
       </div>
 
       <div className="space-y-1">
-        <Bar label="HP" value={c.hp} max={c.maxHp} className="bg-red-500" />
-        <Bar label="MP" value={c.mp} max={c.maxMp} className="bg-sky-500" />
-        <Bar label="STAMINA" value={c.stamina} max={c.maxStamina} className="bg-emerald-500" />
-        {sheet.encounter && <Bar label="AP" value={c.ap} max={sheet.apMax} className="bg-amber-400" />}
+        {g.sees(c.id, 'pools') ? (
+          <>
+            <Bar label="HP" value={c.hp} max={c.maxHp} className="bg-red-500" />
+            <Bar label="MP" value={c.mp} max={c.maxMp} className="bg-sky-500" />
+            <Bar label="STAMINA" value={c.stamina} max={c.maxStamina} className="bg-emerald-500" />
+            {sheet.encounter && <Bar label="AP" value={c.ap} max={sheet.apMax} className="bg-amber-400" />}
+          </>
+        ) : (
+          <p className="text-xs text-muted-foreground">HP, MP and Stamina are hidden from you.</p>
+        )}
         {(c.disadvantage || g.isSm) && (
           <div
             className={cn(
@@ -122,7 +128,8 @@ export function StatusWindow({
 
       <div>
         <h3 className="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Stats</h3>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
+        {!g.sees(c.id, 'stats') && <p className="text-xs text-muted-foreground">You can't read these stats.</p>}
+        <div className={cn('grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm', !g.sees(c.id, 'stats') && 'hidden')}>
           {sheet.stats.map(({ def, row }) => (
             <div key={String(def.id)} className="group flex items-center justify-between">
               <Tooltip>
@@ -131,7 +138,7 @@ export function StatusWindow({
                 </TooltipTrigger>
                 <TooltipContent>
                   {def.description || def.name}
-                  {row && ` · ${fmt(row.xp, 1)} XP`}
+                  {row && row.xp >= 0 && ` · ${fmt(row.xp, 1)} XP`}
                 </TooltipContent>
               </Tooltip>
               <span className="flex items-center gap-1">
@@ -179,13 +186,14 @@ export function StatusWindow({
                     <button className="font-medium hover:text-primary hover:underline" onClick={() => onDetail?.({ kind: 'skill', id: def!.id })}>
                       {def!.name}
                     </button>
-                    <span className="tabular-nums text-primary font-semibold">{row.level}</span>
+                    <span className="tabular-nums text-primary font-semibold">{row.level > 0 ? row.level : '?'}</span>
                     {skillInfo(def).attack && <Swords className="size-3 text-red-400" />}
                     {skillInfo(def).mana && <Zap className="size-3 text-sky-400" />}
                     {skillInfo(def).reveal && <Eye className="size-3 text-violet-400" />}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {feeds.length ? `feeds ${feeds.join(', ')}` : 'feeds no stats'} · {fmt(row.xp, 1)} XP
+                    {feeds.length ? `feeds ${feeds.join(', ')}` : 'feeds no stats'}
+                    {row.xp >= 0 && ` · ${fmt(row.xp, 1)} XP`}
                   </div>
                 </div>
                 {mine && !skillInfo(def).luck && (

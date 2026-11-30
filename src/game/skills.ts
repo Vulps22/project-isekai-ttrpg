@@ -17,7 +17,7 @@ export function knownNames(stats: readonly StatDef[], settingKeys: Iterable<stri
     names.push(statKey(s.name));
     if (s.role) names.push(`stat.${s.role}`);
   }
-  return names;
+  return [...new Set(names)];
 }
 
 export function statKey(name: string) {

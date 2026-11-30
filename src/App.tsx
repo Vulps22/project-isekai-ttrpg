@@ -153,13 +153,13 @@ function TablePage() {
             onSelect={select}
             corner={
               <>
-                <RollLogButton open={logOpen} onClick={() => setLogOpen(o => !o)} />
-                <NoteButton />
+                {g.can('table.fate_log') && <RollLogButton open={logOpen} onClick={() => setLogOpen(o => !o)} />}
+                {g.can('table.notes') && <NoteButton />}
               </>
             }
             panel={logOpen && <RollLog onClose={() => setLogOpen(false)} />}
           />
-          <EncounterTracker />
+          {g.can('table.encounter') && <EncounterTracker />}
         </div>
 
         {/* Not me: whatever I'm looking at that isn't my own character. */}
@@ -185,6 +185,9 @@ export default function App() {
     );
   }
   if (!g.me) return <JoinScreen />;
+  // A cheat skill granting admin.* powers opens the SM's tabs too; each button still checks its own permission.
+  const smPanel = ['admin.creatures', 'admin.encounter', 'admin.xp', 'admin.queue', 'admin.fate', 'admin.map'].some(p => g.can(`${p}.x`) || g.can(p));
+  const admin = g.can('admin.rules');
 
   return (
     <Tabs defaultValue="table" className="p-4">
@@ -192,9 +195,9 @@ export default function App() {
         <span className="text-xs uppercase tracking-[0.3em] text-primary">[ System ]</span>
         <TabsList>
           <TabsTrigger value="table">Table</TabsTrigger>
-          {g.isSm && <TabsTrigger value="sm">SM panel</TabsTrigger>}
-          {g.isSm && <TabsTrigger value="admin">Admin</TabsTrigger>}
-          <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
+          {smPanel && <TabsTrigger value="sm">SM panel</TabsTrigger>}
+          {admin && <TabsTrigger value="admin">Admin</TabsTrigger>}
+          {g.can('table.knowledge') && <TabsTrigger value="knowledge">Knowledge</TabsTrigger>}
           {(g.isSm || g.channels.length > 0) && <TabsTrigger value="messages">Messages</TabsTrigger>}
         </TabsList>
         <div className="ml-auto flex items-center gap-2">
@@ -219,21 +222,23 @@ export default function App() {
       </header>
       <Requests />
       <FateClips />
-      <TabsContent value="knowledge">
-        <KnowledgePage />
-      </TabsContent>
+      {g.can('table.knowledge') && (
+        <TabsContent value="knowledge">
+          <KnowledgePage />
+        </TabsContent>
+      )}
       <TabsContent value="messages">
         <Messages />
       </TabsContent>
       <TabsContent value="table">
         <TablePage />
       </TabsContent>
-      {g.isSm && (
+      {smPanel && (
         <TabsContent value="sm">
           <SmPanel />
         </TabsContent>
       )}
-      {g.isSm && (
+      {admin && (
         <TabsContent value="admin">
           <AdminPage />
         </TabsContent>

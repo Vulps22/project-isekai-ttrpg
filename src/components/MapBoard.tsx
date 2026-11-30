@@ -131,6 +131,17 @@ export function MapBoard({
     void g.call(conn => conn.reducers.placeToken({ creatureId: id, x, y }));
   };
 
+  // Without Sight (table.map) there's nothing to see, though the corner buttons still work.
+  if (!g.can('table.map')) {
+    return (
+      <div className="system-panel relative grid h-[70vh] min-h-96 place-items-center bg-black/60">
+        <p className="text-sm uppercase tracking-[0.3em] text-muted-foreground">[ You see nothing ]</p>
+        <div className="absolute right-3 top-3 flex flex-col items-end gap-2">{corner}</div>
+        {panel}
+      </div>
+    );
+  }
+
   return (
     <div
       ref={boxRef}

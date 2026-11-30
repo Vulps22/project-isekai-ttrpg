@@ -76,7 +76,7 @@ export function UseSkillDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {def.name} <span className="text-primary">Lv. {level}</span>
+            {def.name} <span className="text-primary">Lv. {level || "?"}</span>
           </DialogTitle>
           <DialogDescription>
             {def.description && !/[.!?]$/.test(def.description.trim()) ? `${def.description.trim()}.` : def.description}
@@ -183,7 +183,7 @@ export function FateDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            Fate roll: {name} <span className="text-primary">Lv. {level}</span>
+            Fate roll: {name} <span className="text-primary">Lv. {level || "?"}</span>
           </DialogTitle>
           <DialogDescription>
             {playerFlat

@@ -22,7 +22,7 @@ function StartEncounter() {
               checked={picked.includes(c.id)}
               onCheckedChange={v => setPicked(p => (v ? [...p, c.id] : p.filter(x => x !== c.id)))}
             />
-            {c.name} <span className="text-muted-foreground">lv {c.level}</span>
+            {c.name} {c.level > 0 && <span className="text-muted-foreground">lv {c.level}</span>}
           </label>
         ))}
       </div>

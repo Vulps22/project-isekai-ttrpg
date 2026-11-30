@@ -59,7 +59,7 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
       <div>
         <p className="text-xs uppercase tracking-widest text-muted-foreground">Skill</p>
         <h2 className="text-lg font-bold">
-          {def.name} {row && <span className="text-primary">Lv. {row.level}</span>}
+          {def.name} {row && row.level > 0 && <span className="text-primary">Lv. {row.level}</span>}
         </h2>
       </div>
       <p>{def.description || 'No description yet.'}</p>
@@ -79,7 +79,7 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Feeds</dt>
         <dd>{feeds.join(', ') || 'no stats'}</dd>
-        {row && (
+        {row && row.xp >= 0 && (
           <>
             <dt className="text-muted-foreground">XP</dt>
             <dd>{row.xp.toFixed(1)}</dd>

@@ -299,5 +299,63 @@ describe('module', () => {
       const ward = parseSkillYaml(by('Frost Ward').yaml);
       expect(ward.ok && ward.spec.hooks).toEqual([{ kind: 'immune', element: 'cold' }]);
     });
+
+    it('only shows each player what their skills let them see', () => {
+      const { test, sm, pl, robert, skill } = setup();
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 3, skillIds: [] }));
+      const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: grub.id, x: 0, y: 0 }));
+      const look = () => {
+        const v = test.viewContext(pl) as any;
+        return {
+          creatures: (mod.visibleCreatures as any)(v) as Array<{ id: bigint; hp: number; species: string }>,
+          stats: (mod.visibleCreatureStats as any)(v) as Array<{ creatureId: bigint; xp: number }>,
+          skills: (mod.visibleCreatureSkills as any)(v) as Array<{ creatureId: bigint; level: number }>,
+          map: (mod.visibleMap as any)(v) as unknown[],
+        };
+      };
+      // Starter Sight shows the map and Grub's token; Appraisal shows Robert's own sheet. Grub's HP stays hidden.
+      let seen = look();
+      expect(seen.map).toHaveLength(1);
+      const g1 = seen.creatures.find(c => c.id === grub.id)!;
+      expect(g1.hp).toBe(-1);
+      expect(g1.species).toBe('');
+      expect(seen.creatures.find(c => c.id === robert.id)!.hp).toBeGreaterThan(0);
+      expect(seen.stats.every(r => r.creatureId === robert.id)).toBe(true);
+      expect(seen.stats.length).toBeGreaterThan(0);
+      expect(seen.skills.find(r => r.creatureId === robert.id)!.level).toBeGreaterThan(0);
+
+      // Blind (no Sight) and no Appraisal: no map, no Grub, own sheet blank but skills still listed to use.
+      for (const name of ['Sight', 'Appraisal']) {
+        test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'remove_skill', creatureId: robert.id, otherId: 0n, defId: skill(name).id, amount: 0, text: '', applyNow: true }));
+      }
+      seen = look();
+      expect(seen.map).toHaveLength(0);
+      expect(seen.creatures.map(c => c.id)).toEqual([robert.id]);
+      expect(seen.creatures[0].hp).toBe(-1);
+      expect(seen.stats).toHaveLength(0);
+      expect(seen.skills.length).toBeGreaterThan(0);
+      expect(seen.skills.every(r => r.level === 0)).toBe(true);
+
+      // A cheat skill: see every sheet.
+      test.withReducerTx(sm, ctx => mod.createSkill(ctx, { input: { name: 'All-Seeing Eye', description: '', starter: false, yaml: 'grants:\n  - entity.sheet.*' } }));
+      const eye = [...test.db.skillDef.iter()].find(s => s.name === 'All-Seeing Eye')!;
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: eye.id, amount: 1, text: '', applyNow: true }));
+      seen = look();
+      expect(seen.creatures.find(c => c.id === grub.id)!.hp).toBeGreaterThan(0);
+      expect(seen.stats.some(r => r.creatureId === grub.id && r.xp >= 0)).toBe(true);
+    });
+
+    it('hands SM powers to a player through an admin cheat skill', () => {
+      const { test, sm, pl, robert } = setup();
+      expect(() => test.withReducerTx(pl, ctx => mod.generateCreature(ctx, { name: 'Pet', species: 'Slime', level: 1, skillIds: [] }))).toThrow(/System Master/);
+      test.withReducerTx(sm, ctx => mod.createSkill(ctx, { input: { name: 'Creation', description: '', starter: false, yaml: 'grants:\n  - admin.creatures.*' } }));
+      const cheat = [...test.db.skillDef.iter()].find(s => s.name === 'Creation')!;
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: cheat.id, amount: 1, text: '', applyNow: true }));
+      test.withReducerTx(pl, ctx => mod.generateCreature(ctx, { name: 'Pet', species: 'Slime', level: 1, skillIds: [] }));
+      expect([...test.db.creature.iter()].some(c => c.name === 'Pet')).toBe(true);
+      // Still not a rules editor.
+      expect(() => test.withReducerTx(pl, ctx => mod.setSetting(ctx, { key: 'use_xp', value: 5 }))).toThrow(/System Master/);
+    });
   });
 });
