@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Check, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -243,6 +244,27 @@ function MapTab() {
   const g = useGame();
   const [url, setUrl] = useState(g.map?.imageUrl ?? '');
   const [grid, setGrid] = useState(String(g.map?.gridSize ?? 50));
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const gridSize = Math.max(10, Number(grid) || 50);
+  const dirty = url.trim() !== (g.map?.imageUrl ?? '') || gridSize !== (g.map?.gridSize ?? 50);
+  useEffect(() => {
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), 2000);
+    return () => clearTimeout(t);
+  }, [saved]);
+  const save = async () => {
+    setSaving(true);
+    const ok = await g.call(async conn => {
+      await conn.reducers.setMap({ imageUrl: url, gridSize });
+      return true;
+    });
+    setSaving(false);
+    if (ok) {
+      setSaved(true);
+      toast.success('Map saved. Everyone at the table sees it now.');
+    }
+  };
   return (
     <div className="max-w-xl space-y-3">
       <div className="space-y-1">
@@ -253,7 +275,24 @@ function MapTab() {
         <Label>Grid square size (pixels)</Label>
         <Input type="number" min={10} value={grid} onChange={e => setGrid(e.target.value)} />
       </div>
-      <Button onClick={() => g.call(conn => conn.reducers.setMap({ imageUrl: url, gridSize: Math.max(10, Number(grid) || 50) }))}>Save map</Button>
+      <div className="flex items-center gap-3">
+        <Button onClick={save} disabled={saving}>
+          {saved ? <><Check /> Saved</> : saving ? 'Saving…' : 'Save map'}
+        </Button>
+        {dirty && !saving && <span className="text-xs text-amber-300">Unsaved changes</span>}
+      </div>
+      {g.map?.imageUrl && (
+        <div className="space-y-1">
+          <Label>Current map</Label>
+          <img
+            key={g.map.imageUrl}
+            src={g.map.imageUrl}
+            alt="Current map"
+            className="max-h-48 rounded-lg border object-contain"
+            onError={e => (e.currentTarget.alt = "This image didn't load. Check the URL.")}
+          />
+        </div>
+      )}
     </div>
   );
 }
