@@ -29,7 +29,7 @@ export {
 export {
   fateRoll,
   useLuck,
-  smDisadvantage,
+  setDisadvantage,
   useSkill,
   respondRequest,
   dismissNotification,

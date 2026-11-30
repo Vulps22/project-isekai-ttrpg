@@ -93,6 +93,25 @@ export function StatusWindow({
         <Bar label="MP" value={c.mp} max={c.maxMp} className="bg-sky-500" />
         <Bar label="STAMINA" value={c.stamina} max={c.maxStamina} className="bg-emerald-500" />
         {sheet.encounter && <Bar label="AP" value={c.ap} max={sheet.apMax} className="bg-amber-400" />}
+        {(c.disadvantage || g.isSm) && (
+          <div
+            className={cn(
+              'mt-1 flex items-center justify-between gap-2 rounded-md px-2 py-1 text-xs',
+              c.disadvantage ? 'bg-red-500/15 text-red-300' : 'text-muted-foreground'
+            )}
+          >
+            <span>{c.disadvantage ? 'The next roll is at disadvantage: it fails.' : 'Next roll normal.'}</span>
+            {g.isSm && (
+              <Button
+                size="xs"
+                variant={c.disadvantage ? 'secondary' : 'outline'}
+                onClick={() => g.call(conn => conn.reducers.setDisadvantage({ creatureId: c.id, on: !c.disadvantage }))}
+              >
+                {c.disadvantage ? 'Lift disadvantage' : 'Disadvantage next roll'}
+              </Button>
+            )}
+          </div>
+        )}
         {c.luckBonus > 0 && (
           <div className="text-xs text-amber-300">−{c.luckBonus} on the next roll (an enemy's Luck backfired)</div>
         )}

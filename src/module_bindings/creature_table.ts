@@ -34,4 +34,5 @@ export default __t.row({
   zeroHpTurns: __t.u32().name("zero_hp_turns"),
   reviveTried: __t.bool().name("revive_tried"),
   luckBonus: __t.u32().name("luck_bonus"),
+  disadvantage: __t.bool(),
 });

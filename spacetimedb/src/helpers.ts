@@ -137,17 +137,34 @@ export function logRoll(
     success: boolean;
     luckable?: boolean;
     opponentId?: bigint;
+    description?: string;
+    /** Failed because the SM put the creature at disadvantage. */
+    locked?: boolean;
   }
 ) {
+  const locked = row.locked ?? false;
   return ctx.db.rollLog.insert({
     id: 0n,
     at: ctx.timestamp,
     skillId: 0n,
-    luckable: false,
-    locked: false,
     opponentId: 0n,
     ...row,
+    description: (row.description ?? row.text) + (locked ? ' (at disadvantage)' : ''),
+    locked,
+    success: locked ? false : row.success,
+    luckable: locked ? false : (row.luckable ?? false),
   });
+}
+
+/**
+ * The SM's standing disadvantage: if it's set, it's used up now and this roll
+ * fails. Call it before writing any stale copy of the creature back.
+ */
+export function takeDisadvantage(ctx: Ctx, creatureId: bigint): boolean {
+  const c = ctx.db.creature.id.find(creatureId);
+  if (!c?.disadvantage) return false;
+  ctx.db.creature.id.update({ ...c, disadvantage: false });
+  return true;
 }
 
 // ---------------------------------------------------------------------------

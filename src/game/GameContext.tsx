@@ -59,6 +59,8 @@ export interface Game {
   encounters: readonly Encounter[];
   participants: readonly Participant[];
   rolls: readonly RollLog[];
+  /** The roll log has loaded (so new rows after this are fresh rolls). */
+  rollsReady: boolean;
   notifications: readonly Notification[];
   requests: readonly Request[];
   appraisals: readonly Appraisal[];
@@ -87,7 +89,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [creatureSkills] = useTable(tables.creatureSkill);
   const [encounters] = useTable(tables.encounter);
   const [participants] = useTable(tables.participant);
-  const [rolls] = useTable(tables.rollLog);
+  const [rolls, rollsReady] = useTable(tables.rollLog);
   const [requests] = useTable(tables.myRequests);
   const [appraisals] = useTable(tables.myAppraisals);
   const [queue] = useTable(tables.smQueue);
@@ -136,6 +138,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       encounters,
       participants,
       rolls,
+      rollsReady,
       notifications,
       requests,
       appraisals,
@@ -157,7 +160,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     };
   }, [
     players, pReady, sReady, isActive, identity, settingRows, mapRows, statRows, skillRows, links, creatures,
-    creatureStats, creatureSkills, encounters, participants, rolls, notifications, requests, appraisals, queue,
+    creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, queue,
     getConnection,
   ]);
 

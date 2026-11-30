@@ -24,4 +24,5 @@ export default __t.row({
   luckable: __t.bool(),
   locked: __t.bool(),
   opponentId: __t.u64().name("opponent_id"),
+  description: __t.string(),
 });

@@ -60,6 +60,7 @@ export const Creature = __t.object("Creature", {
   zeroHpTurns: __t.u32(),
   reviveTried: __t.bool(),
   luckBonus: __t.u32(),
+  disadvantage: __t.bool(),
 });
 export type Creature = __Infer<typeof Creature>;
 
@@ -185,6 +186,7 @@ export const RollLog = __t.object("RollLog", {
   luckable: __t.bool(),
   locked: __t.bool(),
   opponentId: __t.u64(),
+  description: __t.string(),
 });
 export type RollLog = __Infer<typeof RollLog>;
 

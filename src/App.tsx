@@ -8,11 +8,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
 import { AdminPage } from '@/components/AdminPage';
+import { FateClips } from '@/components/FateClip';
 import { DetailPanel, type Detail } from '@/components/DetailPanel';
 import { EncounterTracker } from '@/components/EncounterTracker';
 import { MapBoard } from '@/components/MapBoard';
 import { Requests } from '@/components/Requests';
-import { RollLog } from '@/components/RollLog';
+import { RollLog, RollLogButton } from '@/components/RollLog';
 import { SmPanel } from '@/components/SmPanel';
 import { StatusWindow } from '@/components/StatusWindow';
 
@@ -75,6 +76,7 @@ function TablePage() {
   const [actorSel, setActorSel] = useState<bigint>();
   const [targetSel, setTargetSel] = useState<bigint>();
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
 
   // Whose turn is it? If it's a creature I control, its sheet is the one up.
   const enc = g.encounters.find(e => e.active);
@@ -142,11 +144,14 @@ function TablePage() {
         </aside>
 
         <div className="min-w-0 space-y-4">
-          <MapBoard selected={actor?.id} target={target?.id} onSelect={select} />
-          <div className="grid gap-4 md:grid-cols-2">
-            <EncounterTracker />
-            <RollLog />
-          </div>
+          <MapBoard
+            selected={actor?.id}
+            target={target?.id}
+            onSelect={select}
+            corner={<RollLogButton open={logOpen} onClick={() => setLogOpen(o => !o)} />}
+            panel={logOpen && <RollLog onClose={() => setLogOpen(false)} />}
+          />
+          <EncounterTracker />
         </div>
 
         {/* Not me: whatever I'm looking at that isn't my own character. */}
@@ -198,6 +203,7 @@ export default function App() {
         </div>
       </header>
       <Requests />
+      <FateClips />
       <TabsContent value="table">
         <TablePage />
       </TabsContent>

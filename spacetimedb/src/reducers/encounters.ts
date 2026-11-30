@@ -52,6 +52,7 @@ function addParticipant(ctx: Ctx, encounterId: bigint, creatureId: bigint) {
   logRoll(ctx, {
     creatureId,
     kind: 'speed',
+    description: `${c.name} rolls Speed for turn order`,
     text: `${c.name} Speed roll: ${s.roll} (Reaction ${s.level})`,
     roll: s.roll,
     ceiling: s.level,

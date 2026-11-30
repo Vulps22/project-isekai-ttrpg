@@ -129,6 +129,8 @@ export const creature = table(
     reviveTried: t.bool(),
     /** Subtraction this creature may apply to its next roll (from an enemy's missed Luck). */
     luckBonus: t.u32(),
+    /** The SM set it: the creature's next roll fails outright. */
+    disadvantage: t.bool().default(false),
   }
 );
 
@@ -306,6 +308,8 @@ export const rollLog = table(
     locked: t.bool(),
     /** Creature that may receive a penalty subtraction if Luck misses. */
     opponentId: t.u64(),
+    /** What was tried, in words, without the numbers (the Fate log's Description). */
+    description: t.string().default(''),
   }
 );
 

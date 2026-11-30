@@ -125,7 +125,7 @@ describe('module', () => {
     expect(JSON.parse(a.snapshot).skills).toBeUndefined();
   });
 
-  it('lets Luck rescue a failed roll, and SM disadvantage lock one', () => {
+  it('lets Luck rescue a failed roll, and SM disadvantage fail the next', () => {
     for (let seed = 1; seed < 40; seed++) {
       const { test, sm, pl, robert, skill } = setup(seed);
       // Give Robert Lockpicking 5 and Luck 20 directly.
@@ -139,9 +139,14 @@ describe('module', () => {
       const after = test.db.rollLog.id.find(roll.id)!;
       if (!after.success) continue;
       expect(after.roll).toBeLessThanOrEqual(5);
-      test.withReducerTx(sm, ctx => mod.smDisadvantage(ctx, { rollId: roll.id }));
-      expect(test.db.rollLog.id.find(roll.id)!.success).toBe(false);
-      expect(() => test.withReducerTx(pl, ctx => mod.useLuck(ctx, { rollId: roll.id }))).toThrow(/locked/);
+      // Disadvantage: the next roll fails outright, can't be Lucked, and is used up.
+      test.withReducerTx(sm, ctx => mod.setDisadvantage(ctx, { creatureId: robert.id, on: true }));
+      test.withReducerTx(pl, ctx => mod.fateRoll(ctx, { creatureId: robert.id, skillId: skill('Lockpicking').id, statId: 0n, targetLevel: 1, opponentId: 0n, note: '' }));
+      const locked = [...test.db.rollLog.iter()].filter(r => r.kind === 'fate').sort((a, b) => Number(b.id - a.id))[0];
+      expect(locked.success).toBe(false);
+      expect(locked.locked).toBe(true);
+      expect(test.db.creature.id.find(robert.id)!.disadvantage).toBe(false);
+      expect(() => test.withReducerTx(pl, ctx => mod.useLuck(ctx, { rollId: locked.id }))).toThrow(/locked/);
       return;
     }
     throw new Error('No seed produced a rescued roll');

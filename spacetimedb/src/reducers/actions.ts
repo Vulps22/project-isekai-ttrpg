@@ -11,6 +11,7 @@ import {
   isSm,
   linksOf,
   logRoll,
+  takeDisadvantage,
   notify,
   notifyCreature,
   responderFor,
@@ -63,11 +64,14 @@ export const fateRoll = spacetimedb.reducer(
     }
     const f = fate(rngOf(ctx), level, targetLevel);
     const bonus = takeLuckBonus(ctx, creatureId, f.roll);
-    const success = bonus.roll <= level;
+    const locked = takeDisadvantage(ctx, creatureId);
+    const success = !locked && bonus.roll <= level;
     logRoll(ctx, {
       creatureId,
       skillId,
       kind: 'fate',
+      locked,
+      description: `${c.name} rolls ${what}${note ? `: ${note}` : ''}${bonus.note}`,
       text: `${c.name} rolled ${what} ${level} vs ${f.ceiling}: ${bonus.roll}${bonus.note}${note ? ` (${note})` : ''}`,
       roll: bonus.roll,
       ceiling: f.ceiling,
@@ -99,6 +103,7 @@ export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }
       creatureId: r.creatureId,
       skillId: luckSkill.id,
       kind: 'luck',
+      description: `${c.name} uses Luck to save a failed roll, and misses by ${res.penalty}`,
       text: `${c.name}'s Luck ${luckLevel} rolled ${res.luckRoll} of ${luckLevel * 2}: missed by ${res.penalty}`,
       roll: res.luckRoll,
       ceiling: luckLevel * 2,
@@ -122,6 +127,7 @@ export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }
     creatureId: r.creatureId,
     skillId: luckSkill.id,
     kind: 'luck',
+    description: `${c.name} uses Luck: the ${r.roll} becomes ${res.newRoll}, ${res.rescued ? 'saved!' : 'still a fail'}`,
     text: `${c.name}'s Luck rolled ${res.luckRoll}: the ${r.roll} becomes ${res.newRoll}, ${res.rescued ? 'a success!' : 'still a fail'}`,
     roll: res.luckRoll,
     ceiling: luckLevel * 2,
@@ -134,13 +140,11 @@ export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }
   }
 });
 
-/** SM disadvantage: the roll becomes a guaranteed loss and Luck can't save it. */
-export const smDisadvantage = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }) => {
+/** SM disadvantage: the creature's next roll, whatever it is, fails and Luck can't save it. */
+export const setDisadvantage = spacetimedb.reducer({ creatureId: t.u64(), on: t.bool() }, (ctx, { creatureId, on }) => {
   requireSm(ctx);
-  const r = ctx.db.rollLog.id.find(rollId);
-  if (!r) throw new SenderError('No such roll.');
-  ctx.db.rollLog.id.update({ ...r, locked: true, success: false, luckable: false, text: `${r.text} [SM: disadvantage]` });
-  notifyCreature(ctx, r.creatureId, 'The System Master pressed disadvantage. That roll fails.');
+  const c = getCreature(ctx, creatureId);
+  ctx.db.creature.id.update({ ...c, disadvantage: on });
 });
 
 // ---------------------------------------------------------------------------
@@ -320,10 +324,14 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
     }
     recordUse(ctx, d.id, reaction.id);
     const f = fate(rng, rLevel, attackLevel);
+    const locked = takeDisadvantage(ctx, d.id);
+    if (locked) f.success = false;
     logRoll(ctx, {
       creatureId: d.id,
       skillId: reaction.id,
       kind: 'defend',
+      locked,
+      description: `${d.name} tries to react to ${a.name}'s ${def.name}`,
       text: `${d.name} defends with Reaction ${rLevel} vs ${attackLevel}: ${f.roll}`,
       roll: f.roll,
       ceiling: f.ceiling,
@@ -350,6 +358,7 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
       creatureId: d.id,
       skillId: s.id,
       kind: 'immunity',
+      description: `${d.name}'s ${s.name} against ${a.name}'s ${def.name}`,
       text: `${d.name}'s ${s.name} ${lv} vs ${attackLevel}: ${f.roll}`,
       roll: f.roll,
       ceiling: f.ceiling,
@@ -367,11 +376,14 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
   if (res.skillId !== 0n) recordUse(ctx, d.id, res.skillId);
   const out = resolveAttack(rng, attackLevel, damageDice(ctx, a.id, def.id), res.level, rules(ctx));
   const bonus = takeLuckBonus(ctx, a.id, out.roll);
-  const landed = bonus.roll <= attackLevel;
+  const locked = takeDisadvantage(ctx, a.id);
+  const landed = !locked && bonus.roll <= attackLevel;
   const row = logRoll(ctx, {
     creatureId: a.id,
     skillId: def.id,
     kind: 'attack',
+    locked,
+    description: `${a.name}'s ${def.name} tries to get through ${d.name}'s Resistance${bonus.note}`,
     text: `${a.name}'s ${def.name} ${attackLevel} vs ${d.name}'s Resistance ${res.level}: ${bonus.roll}${bonus.note}`,
     roll: bonus.roll,
     ceiling: out.resistance,
@@ -460,6 +472,7 @@ function resolveAppraisal(
   const obscurity = statLevelByRole(ctx, targetId, 'obscurity');
   const rng = rngOf(ctx);
   const f = fate(rng, level, obscurity);
+  if (takeDisadvantage(ctx, viewerId)) f.success = false;
   const revealed = allowed.filter(s => shared.includes(s));
   const perceived = f.success ? allowed.filter(s => !shared.includes(s)) : [];
   const fineGrained = def.role === 'insight' && f.success && level >= getSetting(ctx, 'fine_grained_level');
@@ -527,11 +540,14 @@ export const respondRequest = spacetimedb.reducer(
         const level = skillLevel(ctx, req.actorId, req.skillId);
         const f = fate(rngOf(ctx), level, targetLevel);
         const bonus = takeLuckBonus(ctx, req.actorId, f.roll);
-        const success = bonus.roll <= level;
+        const locked = takeDisadvantage(ctx, req.actorId);
+        const success = !locked && bonus.roll <= level;
         logRoll(ctx, {
           creatureId: req.actorId,
           skillId: req.skillId,
           kind: 'fate',
+          locked,
+          description: `${req.text.replace(/\.$/, '')}${bonus.note}`,
           text: `${req.text} Fate ${level} vs ${f.ceiling}: ${bonus.roll}${bonus.note}`,
           roll: bonus.roll,
           ceiling: f.ceiling,
@@ -578,15 +594,20 @@ export const reviveWithLuck = spacetimedb.reducer({ creatureId: t.u64() }, (ctx,
   const lv = skillLevelByRole(ctx, creatureId, 'luck');
   if (lv < 1) throw new SenderError(`${c.name} has no Luck skill.`);
   const f = fate(rngOf(ctx), lv, lv * 2);
+  const locked = takeDisadvantage(ctx, creatureId);
+  if (locked) f.success = false;
   logRoll(ctx, {
     creatureId,
     kind: 'revive',
+    locked,
+    description: `${c.name} tries to Luck back from zero HP`,
     text: `${c.name} tries to Luck back from zero HP: ${f.roll} of ${lv * 2}, needs ${lv}`,
     roll: f.roll,
     ceiling: f.ceiling,
     level: lv,
     success: f.success,
   });
-  ctx.db.creature.id.update({ ...c, reviveTried: true, hp: f.success ? 1 : 0, zeroHpTurns: f.success ? 0 : c.zeroHpTurns });
+  const now = getCreature(ctx, creatureId);
+  ctx.db.creature.id.update({ ...now, reviveTried: true, hp: f.success ? 1 : 0, zeroHpTurns: f.success ? 0 : now.zeroHpTurns });
   if (f.success) notifyCreature(ctx, creatureId, `${c.name} is alive by sheer dumb luck. 1 HP.`);
 });

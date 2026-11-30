@@ -1,55 +1,86 @@
-import { Clover, Lock } from 'lucide-react';
+import { Clover, Lock, ScrollText, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
 
-/** Every public roll at the table, newest first, with Luck and disadvantage buttons. */
-export function RollLog() {
+/**
+ * The Fate log: every roll at the table, newest first.
+ * Status | Description | Challenge (SM only) | Fate.
+ */
+export function RollLog({ onClose }: { onClose: () => void }) {
   const g = useGame();
-  const rolls = [...g.rolls].sort((a, b) => Number(b.id - a.id)).slice(0, 60);
+  const rolls = [...g.rolls].sort((a, b) => Number(b.id - a.id)).slice(0, 100);
   return (
-    <div className="system-panel p-3">
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Fate log</h3>
-      <ScrollArea className="h-72 pr-2">
-        {rolls.length === 0 && <p className="text-sm text-muted-foreground">No rolls yet.</p>}
-        <ul className="space-y-1.5">
-          {rolls.map(r => {
-            const c = g.creatureById.get(r.creatureId);
-            const canLuck = r.luckable && !r.locked && !r.success && g.controls(c);
-            return (
-              <li key={String(r.id)} className="text-sm">
-                <div className="flex items-start gap-2">
-                  <span
-                    className={cn(
-                      'mt-0.5 rounded px-1.5 text-xs font-bold tabular-nums',
-                      r.kind === 'speed' ? 'bg-muted' : r.success ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+    <div className="system-panel flex max-h-full flex-col bg-background/95 p-3 backdrop-blur">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Fate log</h3>
+        <Button size="icon-sm" variant="ghost" title="Close" onClick={onClose}>
+          <X />
+        </Button>
+      </div>
+      {rolls.length === 0 ? (
+        <p className="text-sm text-muted-foreground">No rolls yet.</p>
+      ) : (
+        <div className="min-h-0 overflow-y-auto">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 bg-background">
+              <tr className="text-left text-xs text-muted-foreground">
+                <th className="pb-1 pr-2 font-medium">Status</th>
+                <th className="pb-1 pr-2 font-medium">Description</th>
+                {g.isSm && <th className="pb-1 pr-2 text-right font-medium">Challenge</th>}
+                <th className="pb-1 text-right font-medium">Fate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rolls.map(r => {
+                const c = g.creatureById.get(r.creatureId);
+                const canLuck = r.luckable && !r.locked && !r.success && g.controls(c);
+                const speed = r.kind === 'speed';
+                return (
+                  <tr key={String(r.id)} className="border-t border-border/50 align-top">
+                    <td className="py-1.5 pr-2">
+                      <span
+                        className={cn(
+                          'rounded px-1.5 text-xs font-bold',
+                          speed ? 'bg-muted' : r.success ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
+                        )}
+                      >
+                        {speed ? 'SPEED' : r.success ? 'PASS' : 'FAIL'}
+                      </span>
+                    </td>
+                    <td className="py-1.5 pr-2">
+                      <span className="flex items-start gap-1">
+                        {r.description || r.text}
+                        {r.locked && <Lock className="mt-0.5 size-3.5 shrink-0 text-amber-300" />}
+                      </span>
+                      {canLuck && (
+                        <Button size="xs" variant="secondary" className="mt-1" onClick={() => g.call(conn => conn.reducers.useLuck({ rollId: r.id }))}>
+                          <Clover /> Use Luck
+                        </Button>
+                      )}
+                    </td>
+                    {g.isSm && (
+                      <td className="py-1.5 pr-2 text-right tabular-nums text-muted-foreground" title={`Needs ${r.level} or under, rolling 1 to ${r.ceiling}`}>
+                        {speed ? '—' : `${r.level} / ${r.ceiling}`}
+                      </td>
                     )}
-                  >
-                    {r.kind === 'speed' ? r.roll : r.success ? 'PASS' : 'FAIL'}
-                  </span>
-                  <span className="flex-1">{r.text}</span>
-                  {r.locked && <Lock className="mt-0.5 size-3.5 text-amber-300" />}
-                </div>
-                {(canLuck || (g.isSm && !r.locked && (r.kind === 'fate' || r.kind === 'attack'))) && (
-                  <div className="mt-1 flex gap-2 pl-12">
-                    {canLuck && (
-                      <Button size="xs" variant="secondary" onClick={() => g.call(conn => conn.reducers.useLuck({ rollId: r.id }))}>
-                        <Clover /> Use Luck
-                      </Button>
-                    )}
-                    {g.isSm && !r.locked && (r.kind === 'fate' || r.kind === 'attack') && (
-                      <Button size="xs" variant="ghost" onClick={() => g.call(conn => conn.reducers.smDisadvantage({ rollId: r.id }))}>
-                        Disadvantage
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </ScrollArea>
+                    <td className="py-1.5 text-right font-semibold tabular-nums text-primary">{r.roll}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
+  );
+}
+
+/** The button in the map's top-right corner. */
+export function RollLogButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+  return (
+    <Button size="sm" variant={open ? 'default' : 'secondary'} className="shadow-lg" onClick={onClick}>
+      <ScrollText /> Fate log
+    </Button>
   );
 }

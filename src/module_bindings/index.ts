@@ -59,12 +59,12 @@ import RemovePlayerReducer from "./remove_player_reducer";
 import RemoveTokenReducer from "./remove_token_reducer";
 import RespondRequestReducer from "./respond_request_reducer";
 import ReviveWithLuckReducer from "./revive_with_luck_reducer";
+import SetDisadvantageReducer from "./set_disadvantage_reducer";
 import SetMapReducer from "./set_map_reducer";
 import SetPoolsReducer from "./set_pools_reducer";
 import SetSettingReducer from "./set_setting_reducer";
 import SetSkillLinksReducer from "./set_skill_links_reducer";
 import SetSmReducer from "./set_sm_reducer";
-import SmDisadvantageReducer from "./sm_disadvantage_reducer";
 import StartEncounterReducer from "./start_encounter_reducer";
 import UpdateCreatureInfoReducer from "./update_creature_info_reducer";
 import UpdateSkillReducer from "./update_skill_reducer";
@@ -321,12 +321,12 @@ const reducersSchema = __reducers(
   __reducerSchema("remove_token", RemoveTokenReducer),
   __reducerSchema("respond_request", RespondRequestReducer),
   __reducerSchema("revive_with_luck", ReviveWithLuckReducer),
+  __reducerSchema("set_disadvantage", SetDisadvantageReducer),
   __reducerSchema("set_map", SetMapReducer),
   __reducerSchema("set_pools", SetPoolsReducer),
   __reducerSchema("set_setting", SetSettingReducer),
   __reducerSchema("set_skill_links", SetSkillLinksReducer),
   __reducerSchema("set_sm", SetSmReducer),
-  __reducerSchema("sm_disadvantage", SmDisadvantageReducer),
   __reducerSchema("start_encounter", StartEncounterReducer),
   __reducerSchema("update_creature_info", UpdateCreatureInfoReducer),
   __reducerSchema("update_skill", UpdateSkillReducer),

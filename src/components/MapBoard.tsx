@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Maximize, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useGame } from '@/game/GameContext';
@@ -28,10 +28,16 @@ export function MapBoard({
   selected,
   target,
   onSelect,
+  corner,
+  panel,
 }: {
   selected?: bigint;
   target?: bigint;
   onSelect: (id: bigint) => void;
+  /** Buttons for the top-right corner. */
+  corner?: ReactNode;
+  /** A panel laid over the map (the Fate log). */
+  panel?: ReactNode;
 }) {
   const g = useGame();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -90,6 +96,8 @@ export function MapBoard({
     const box = boxRef.current;
     if (!box) return;
     const onWheel = (e: WheelEvent) => {
+      // Panels over the map scroll normally.
+      if ((e.target as Element).closest('[data-map-ui]')) return;
       e.preventDefault();
       zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
     };
@@ -203,6 +211,22 @@ export function MapBoard({
           );
         })}
       </div>
+
+      {corner && (
+        <div data-map-ui className="absolute right-3 top-3 z-20 flex gap-1" onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
+          {corner}
+        </div>
+      )}
+      {panel && (
+        <div
+          data-map-ui
+          className="absolute inset-x-3 bottom-16 top-14 z-10 flex cursor-auto flex-col justify-start"
+          onPointerDown={e => e.stopPropagation()}
+          onDoubleClick={e => e.stopPropagation()}
+        >
+          {panel}
+        </div>
+      )}
 
       <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg bg-background/80 p-1 backdrop-blur" onPointerDown={e => e.stopPropagation()}>
         <Button size="icon-sm" variant="ghost" title="Zoom out" onClick={() => zoomAt(1 / 1.25)}><Minus /></Button>
