@@ -22,7 +22,7 @@ export function RollLog({ onClose }: { onClose: () => void }) {
       {rolls.length === 0 ? (
         <p className="text-sm text-muted-foreground">No rolls yet.</p>
       ) : (
-        <div className="min-h-0 overflow-y-auto">
+        <div className="min-h-0 overflow-y-auto pr-4">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-background">
               <tr className="text-left text-xs text-muted-foreground">
