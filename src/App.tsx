@@ -11,6 +11,7 @@ import { AdminPage } from '@/components/AdminPage';
 import { FateClips } from '@/components/FateClip';
 import { DetailPanel, type Detail } from '@/components/DetailPanel';
 import { EncounterTracker } from '@/components/EncounterTracker';
+import { KnowledgePage } from '@/components/KnowledgePage';
 import { MapBoard } from '@/components/MapBoard';
 import { Requests } from '@/components/Requests';
 import { RollLog, RollLogButton } from '@/components/RollLog';
@@ -186,6 +187,7 @@ export default function App() {
           <TabsTrigger value="table">Table</TabsTrigger>
           {g.isSm && <TabsTrigger value="sm">SM panel</TabsTrigger>}
           {g.isSm && <TabsTrigger value="admin">Admin</TabsTrigger>}
+          <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
         </TabsList>
         <div className="ml-auto flex items-center gap-2">
           {!hasSm && (
@@ -209,6 +211,9 @@ export default function App() {
       </header>
       <Requests />
       <FateClips />
+      <TabsContent value="knowledge">
+        <KnowledgePage />
+      </TabsContent>
       <TabsContent value="table">
         <TablePage />
       </TabsContent>
