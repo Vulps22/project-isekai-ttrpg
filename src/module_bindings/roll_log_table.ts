@@ -25,4 +25,5 @@ export default __t.row({
   locked: __t.bool(),
   opponentId: __t.u64().name("opponent_id"),
   description: __t.string(),
+  pending: __t.bool(),
 });

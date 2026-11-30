@@ -47,40 +47,111 @@ function takeLuckBonus(ctx: Ctx, creatureId: bigint, roll: number) {
 export const fateRoll = spacetimedb.reducer(
   { creatureId: t.u64(), skillId: t.u64(), statId: t.u64(), targetLevel: t.u32(), opponentId: t.u64(), note: t.string() },
   (ctx, { creatureId, skillId, statId, targetLevel, opponentId, note }) => {
-    const c = requireControl(ctx, creatureId);
-    let level: number;
-    let what: string;
-    if (skillId !== 0n) {
-      const def = ctx.db.skillDef.id.find(skillId);
-      if (!def) throw new SenderError('No such skill.');
-      level = skillLevel(ctx, creatureId, skillId);
-      if (level < 1) throw new SenderError(`${c.name} doesn't have ${def.name}.`);
-      what = def.name;
-    } else {
-      const def = ctx.db.statDef.id.find(statId);
-      if (!def) throw new SenderError('Pick a skill or a stat to roll.');
-      level = statLevel(ctx, creatureId, statId);
-      what = def.name;
-    }
-    const f = fate(rngOf(ctx), level, targetLevel);
-    const bonus = takeLuckBonus(ctx, creatureId, f.roll);
-    const locked = takeDisadvantage(ctx, creatureId);
-    const success = !locked && bonus.roll <= level;
-    logRoll(ctx, {
+    requireControl(ctx, creatureId);
+    // Players set the challenge only by naming an opponent; otherwise the SM sets it.
+    if (!isSm(ctx) && opponentId === 0n) throw new SenderError('Ask the System Master to set the challenge.');
+    const level = opponentId !== 0n && !isSm(ctx) ? getCreature(ctx, opponentId).level : targetLevel;
+    doFateRoll(ctx, creatureId, skillId, statId, level, opponentId, note);
+  }
+);
+
+/** What a Fate roll is on, and the creature's level in it. */
+function fateSubject(ctx: Ctx, creatureId: bigint, skillId: bigint, statId: bigint) {
+  const c = getCreature(ctx, creatureId);
+  if (skillId !== 0n) {
+    const def = ctx.db.skillDef.id.find(skillId);
+    if (!def) throw new SenderError('No such skill.');
+    const level = skillLevel(ctx, creatureId, skillId);
+    if (level < 1) throw new SenderError(`${c.name} doesn't have ${def.name}.`);
+    return { c, level, what: def.name };
+  }
+  const def = ctx.db.statDef.id.find(statId);
+  if (!def) throw new SenderError('Pick a skill or a stat to roll.');
+  return { c, level: statLevel(ctx, creatureId, statId), what: def.name };
+}
+
+function doFateRoll(
+  ctx: Ctx,
+  creatureId: bigint,
+  skillId: bigint,
+  statId: bigint,
+  targetLevel: number,
+  opponentId: bigint,
+  note: string,
+  /** A pending roll_log row to fill in instead of adding a new one. */
+  pendingRollId = 0n
+) {
+  const { c, level, what } = fateSubject(ctx, creatureId, skillId, statId);
+  const f = fate(rngOf(ctx), level, Math.max(1, targetLevel));
+  const bonus = takeLuckBonus(ctx, creatureId, f.roll);
+  const locked = takeDisadvantage(ctx, creatureId);
+  const success = !locked && bonus.roll <= level;
+  const row = logRoll(ctx, {
+    creatureId,
+    skillId,
+    kind: 'fate',
+    locked,
+    description: `${c.name} rolls ${what}${note ? `: ${note}` : ''}${bonus.note}`,
+    text: `${c.name} rolled ${what} ${level} vs ${f.ceiling}: ${bonus.roll}${bonus.note}${note ? ` (${note})` : ''}`,
+    roll: bonus.roll,
+    ceiling: f.ceiling,
+    level,
+    success,
+    luckable: !success,
+    opponentId,
+  });
+  // Move the result onto the row that's been spinning, keeping its place in the log.
+  const pending = pendingRollId !== 0n ? ctx.db.rollLog.id.find(pendingRollId) : undefined;
+  if (pending) {
+    ctx.db.rollLog.id.delete(row.id);
+    ctx.db.rollLog.id.update({ ...row, id: pending.id, at: pending.at, pending: false });
+  }
+  if (skillId !== 0n) recordUse(ctx, creatureId, skillId);
+}
+
+/** A player's flat Fate roll: the SM gets a pop-up to set the challenge, then it rolls. */
+export const askFate = spacetimedb.reducer(
+  { creatureId: t.u64(), skillId: t.u64(), statId: t.u64(), note: t.string() },
+  (ctx, { creatureId, skillId, statId, note }) => {
+    requireControl(ctx, creatureId);
+    const { c, what } = fateSubject(ctx, creatureId, skillId, statId);
+    const sm = smIdentities(ctx)[0];
+    if (!sm) throw new SenderError('There is no System Master to set the challenge.');
+    // The roll goes on the table now, so everyone's clip starts spinning while the SM decides.
+    const pendingRow = ctx.db.rollLog.insert({
+      id: 0n,
+      at: ctx.timestamp,
       creatureId,
       skillId,
       kind: 'fate',
-      locked,
-      description: `${c.name} rolls ${what}${note ? `: ${note}` : ''}${bonus.note}`,
-      text: `${c.name} rolled ${what} ${level} vs ${f.ceiling}: ${bonus.roll}${bonus.note}${note ? ` (${note})` : ''}`,
-      roll: bonus.roll,
-      ceiling: f.ceiling,
-      level,
-      success,
-      luckable: !success,
-      opponentId,
+      text: `${c.name} rolls ${what}: waiting on the challenge`,
+      description: `${c.name} rolls ${what}${note.trim() ? `: ${note.trim()}` : ''}`,
+      roll: 0,
+      ceiling: 0,
+      level: 0,
+      success: false,
+      luckable: false,
+      locked: false,
+      opponentId: 0n,
+      pending: true,
     });
-    if (skillId !== 0n) recordUse(ctx, creatureId, skillId);
+    const req = ctx.db.request.insert({
+      id: 0n,
+      kind: 'fate',
+      status: 'pending',
+      requester: ctx.sender,
+      responder: sm,
+      actorId: creatureId,
+      targetId: 0n,
+      skillId,
+      statId,
+      note: note.trim(),
+      rollId: pendingRow.id,
+      text: `${c.name} wants to roll ${what}${note.trim() ? `: ${note.trim()}` : ''}.`,
+      result: '',
+      createdAt: ctx.timestamp,
+    });
+    notify(ctx, sm, `${req.text} Set the challenge.`, 'request', req.id);
   }
 );
 
@@ -224,6 +295,9 @@ export const useSkill = spacetimedb.reducer(
         text: `${c.name} attacks ${target.name} with ${def.name} (level ${level}).`,
         result: '',
         createdAt: ctx.timestamp,
+        statId: 0n,
+        note: '',
+        rollId: 0n,
       });
       notify(ctx, req.responder, `${req.text} Defend or take it?`, 'request', req.id);
       return;
@@ -246,6 +320,9 @@ export const useSkill = spacetimedb.reducer(
           text: `${what}.`,
           result: '',
           createdAt: ctx.timestamp,
+          statId: 0n,
+          note: '',
+          rollId: 0n,
         });
         notify(ctx, sm, req.text, 'request', req.id);
       }
@@ -422,6 +499,9 @@ function requestAppraisal(ctx: Ctx, viewerId: bigint, targetId: bigint, skillId:
     text: `${v.name} would like to appraise ${tgt.name}.`,
     result: '',
     createdAt: ctx.timestamp,
+    statId: 0n,
+    note: '',
+    rollId: 0n,
   });
   notify(ctx, req.responder, req.text, 'request', req.id);
 }
@@ -545,11 +625,19 @@ export const respondRequest = spacetimedb.reducer(
     const mine =
       req.responder.isEqual(ctx.sender) ||
       (isSm(ctx) && isSm(ctx, req.responder)) ||
-      (req.kind !== 'action' && canControl(ctx, req.targetId));
+      (req.kind !== 'action' && req.kind !== 'fate' && canControl(ctx, req.targetId));
     if (!mine) throw new SenderError("That request isn't yours to answer.");
 
     let result = response;
-    if (req.kind === 'appraisal') {
+    if (req.kind === 'fate') {
+      if (response === 'roll') {
+        doFateRoll(ctx, req.actorId, req.skillId, req.statId, targetLevel, 0n, req.note, req.rollId);
+        result = `challenge ${targetLevel}`;
+      } else {
+        if (req.rollId !== 0n) ctx.db.rollLog.id.delete(req.rollId);
+        notifyCreature(ctx, req.actorId, `The System Master says no roll needed: ${req.text}`);
+      }
+    } else if (req.kind === 'appraisal') {
       const shared = response === 'yes' ? APPRAISAL_SECTIONS : response === 'choose' ? sections : [];
       resolveAppraisal(ctx, req.actorId, req.targetId, req.skillId, APPRAISAL_SECTIONS, shared, false, req.requester);
       result = response === 'choose' ? `shared ${shared.join(', ') || 'nothing'}` : response;

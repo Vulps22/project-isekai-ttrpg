@@ -287,6 +287,12 @@ export const request = table(
     text: t.string(),
     result: t.string(),
     createdAt: t.timestamp(),
+    /** A Fate roll on a stat rather than a skill. */
+    statId: t.u64().default(0n),
+    /** What the player said they're trying. */
+    note: t.string().default(''),
+    /** The roll_log row waiting on this request (a flat Fate roll). */
+    rollId: t.u64().default(0n),
   }
 );
 
@@ -312,6 +318,8 @@ export const rollLog = table(
     opponentId: t.u64(),
     /** What was tried, in words, without the numbers (the Fate log's Description). */
     description: t.string().default(''),
+    /** Rolled, but the SM hasn't set the challenge yet: the dice are still spinning. */
+    pending: t.bool().default(false),
   }
 );
 

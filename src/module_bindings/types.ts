@@ -169,6 +169,9 @@ export const Request = __t.object("Request", {
   text: __t.string(),
   result: __t.string(),
   createdAt: __t.timestamp(),
+  statId: __t.u64(),
+  note: __t.string(),
+  rollId: __t.u64(),
 });
 export type Request = __Infer<typeof Request>;
 
@@ -187,6 +190,7 @@ export const RollLog = __t.object("RollLog", {
   locked: __t.bool(),
   opponentId: __t.u64(),
   description: __t.string(),
+  pending: __t.bool(),
 });
 export type RollLog = __Infer<typeof RollLog>;
 

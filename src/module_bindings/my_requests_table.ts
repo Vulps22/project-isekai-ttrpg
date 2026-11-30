@@ -22,4 +22,7 @@ export default __t.row({
   text: __t.string(),
   result: __t.string(),
   createdAt: __t.timestamp().name("created_at"),
+  statId: __t.u64().name("stat_id"),
+  note: __t.string(),
+  rollId: __t.u64().name("roll_id"),
 });

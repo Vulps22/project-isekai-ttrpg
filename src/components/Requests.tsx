@@ -59,6 +59,24 @@ function RequestCard({ req }: { req: Request }) {
           </div>
         </div>
       )}
+      {req.kind === 'fate' && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={e => {
+            e.preventDefault();
+            void answer('roll', [], Math.max(1, Number(level) || 1));
+          }}
+        >
+          <div>
+            <Label className="text-xs">Challenge level</Label>
+            <Input autoFocus className="h-8 w-24" type="number" min={1} value={level} onChange={e => setLevel(e.target.value)} />
+          </div>
+          <Button size="sm" type="submit">Roll Fate</Button>
+          <Button size="sm" type="button" variant="ghost" onClick={() => answer('decline')}>
+            No roll needed
+          </Button>
+        </form>
+      )}
       {req.kind === 'attack' && (
         <div className="flex gap-2">
           <Button size="sm" onClick={() => answer('defend')}>Defend (Reaction)</Button>
@@ -73,6 +91,7 @@ const TITLES: Record<string, string> = {
   attack: 'Incoming attack',
   appraisal: 'Appraisal request',
   action: 'Action to judge',
+  fate: 'Set the challenge',
 };
 
 /**

@@ -46,7 +46,7 @@ export function RollLog({ onClose }: { onClose: () => void }) {
                           speed ? 'bg-muted' : r.success ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'
                         )}
                       >
-                        {speed ? 'SPEED' : r.success ? 'PASS' : 'FAIL'}
+                        {speed ? 'SPEED' : r.pending ? '…' : r.success ? 'PASS' : 'FAIL'}
                       </span>
                     </td>
                     <td className="py-1.5 pr-2">
@@ -62,10 +62,10 @@ export function RollLog({ onClose }: { onClose: () => void }) {
                     </td>
                     {g.isSm && (
                       <td className="py-1.5 pr-2 text-right tabular-nums text-muted-foreground" title={`Needs ${r.level} or under, rolling 1 to ${r.ceiling}`}>
-                        {speed ? '—' : `${r.level} / ${r.ceiling}`}
+                        {speed ? '—' : r.pending ? 'waiting' : `${r.level} / ${r.ceiling}`}
                       </td>
                     )}
-                    <td className="py-1.5 text-right font-semibold tabular-nums text-primary">{r.roll}</td>
+                    <td className="py-1.5 text-right font-semibold tabular-nums text-primary">{r.pending ? '?' : r.roll}</td>
                   </tr>
                 );
               })}

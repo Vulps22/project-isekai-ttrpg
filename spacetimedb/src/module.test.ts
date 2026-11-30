@@ -132,7 +132,7 @@ describe('module', () => {
       // Give Robert Lockpicking 5 and Luck 20 directly.
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Lockpicking').id, amount: 5, text: '', applyNow: true }));
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'set_skill_level', creatureId: robert.id, otherId: 0n, defId: skill('Luck').id, amount: 20, text: '', applyNow: true }));
-      test.withReducerTx(pl, ctx => mod.fateRoll(ctx, { creatureId: robert.id, skillId: skill('Lockpicking').id, statId: 0n, targetLevel: 8, opponentId: 0n, note: '' }));
+      test.withReducerTx(sm, ctx => mod.fateRoll(ctx, { creatureId: robert.id, skillId: skill('Lockpicking').id, statId: 0n, targetLevel: 8, opponentId: 0n, note: '' }));
       const roll = [...test.db.rollLog.iter()].find(r => r.kind === 'fate')!;
       expect(roll.level).toBe(5);
       if (roll.success) continue;
@@ -142,7 +142,7 @@ describe('module', () => {
       expect(after.roll).toBeLessThanOrEqual(5);
       // Disadvantage: the next roll fails outright, can't be Lucked, and is used up.
       test.withReducerTx(sm, ctx => mod.setDisadvantage(ctx, { creatureId: robert.id, on: true }));
-      test.withReducerTx(pl, ctx => mod.fateRoll(ctx, { creatureId: robert.id, skillId: skill('Lockpicking').id, statId: 0n, targetLevel: 1, opponentId: 0n, note: '' }));
+      test.withReducerTx(sm, ctx => mod.fateRoll(ctx, { creatureId: robert.id, skillId: skill('Lockpicking').id, statId: 0n, targetLevel: 1, opponentId: 0n, note: '' }));
       const locked = [...test.db.rollLog.iter()].filter(r => r.kind === 'fate').sort((a, b) => Number(b.id - a.id))[0];
       expect(locked.success).toBe(false);
       expect(locked.locked).toBe(true);
@@ -151,6 +151,25 @@ describe('module', () => {
       return;
     }
     throw new Error('No seed produced a rescued roll');
+  });
+
+  it('flat Fate rolls wait spinning for the SM to set the challenge', () => {
+    const { test, sm, pl, robert, skill } = setup();
+    test.withReducerTx(pl, ctx => mod.askFate(ctx, { creatureId: robert.id, skillId: skill('Running').id, statId: 0n, note: 'over the wall' }));
+    const pending = [...test.db.rollLog.iter()].find(r => r.pending)!;
+    expect(pending.description).toContain('over the wall');
+    const req = [...test.db.request.iter()].find(r => r.kind === 'fate')!;
+    expect(req.rollId).toBe(pending.id);
+    // Players can't skip the SM by picking their own challenge.
+    expect(() =>
+      test.withReducerTx(pl, ctx => mod.fateRoll(ctx, { creatureId: robert.id, skillId: skill('Running').id, statId: 0n, targetLevel: 1, opponentId: 0n, note: '' }))
+    ).toThrow(/System Master/);
+    test.withReducerTx(sm, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'roll', sections: [], targetLevel: 1 }));
+    const done = test.db.rollLog.id.find(pending.id)!;
+    expect(done.pending).toBe(false);
+    expect(done.ceiling).toBe(1);
+    expect(done.success).toBe(true);
+    expect([...test.db.rollLog.iter()].length).toBe(1);
   });
 
   it('regenerates pools by Recovery when the round wraps', () => {

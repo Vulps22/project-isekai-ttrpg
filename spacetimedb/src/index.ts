@@ -28,6 +28,7 @@ export {
 } from './reducers/creatures';
 export {
   fateRoll,
+  askFate,
   useLuck,
   setDisadvantage,
   useSkill,

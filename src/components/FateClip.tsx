@@ -4,12 +4,13 @@ import { useGame } from '@/game/GameContext';
 import type { RollLog } from '@/module_bindings/types';
 import { cn } from '@/lib/utils';
 
-// The clip's timeline, in ms.
+// The clip's timeline, in ms. A roll waiting on the SM's challenge keeps
+// spinning past SPIN_UNTIL until it's set; everything after shifts with it.
 const FADE_IN = 1000;
-const SETTLE_AT = FADE_IN + 2000; // spins for ~2s after the fade-in
-const VERDICT_AT = SETTLE_AT + 1000; // then a 1s pause before PASS/FAIL
-const FADE_OUT_AT = VERDICT_AT + 1800;
-const DONE_AT = FADE_OUT_AT + 400;
+const SPIN_UNTIL = FADE_IN + 2000; // spins for ~2s after the fade-in
+const PAUSE = 1000; // then a 1s pause before PASS/FAIL
+const HOLD = 1800;
+const FADE_OUT = 400;
 
 /** Graphite scribbles behind the word FATE, like it was shaded in with a pencil. */
 function PencilScribble() {
@@ -46,10 +47,17 @@ function PencilScribble() {
   );
 }
 
-function Clip({ roll, onDone }: { roll: RollLog; onDone: () => void }) {
+function Clip({ roll, gone, onDone }: { roll: RollLog; gone: boolean; onDone: () => void }) {
   const [t, setT] = useState(0);
   const [shown, setShown] = useState(1);
   const start = useRef(performance.now());
+  // When the result arrived (straight away, unless the SM was setting the challenge).
+  const resolvedAt = useRef<number | null>(roll.pending ? null : 0);
+  if (!roll.pending && resolvedAt.current === null) resolvedAt.current = performance.now() - start.current;
+  const settleAt = resolvedAt.current === null ? Infinity : Math.max(SPIN_UNTIL, resolvedAt.current);
+  const verdictAt = settleAt + PAUSE;
+  const fadeOutAt = verdictAt + HOLD;
+  const doneAt = fadeOutAt + FADE_OUT;
   const finished = useRef(false);
   const finish = () => {
     if (finished.current) return;
@@ -61,27 +69,29 @@ function Clip({ roll, onDone }: { roll: RollLog; onDone: () => void }) {
     const tick = setInterval(() => {
       const now = performance.now() - start.current;
       setT(now);
-      if (now < SETTLE_AT) setShown(1 + Math.floor(Math.random() * Math.max(1, roll.ceiling)));
+      // Until the challenge is known, spin over 1..20 for show.
+      if (now < settleAt) setShown(1 + Math.floor(Math.random() * Math.max(1, roll.ceiling || 20)));
       else setShown(roll.roll);
-      if (now >= DONE_AT) finish();
+      if (now >= doneAt || gone) finish();
     }, 55);
     return () => clearInterval(tick);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roll.roll, roll.ceiling]);
+  }, [roll.roll, roll.ceiling, settleAt, gone]);
 
-  const opacity = t < FADE_IN ? t / FADE_IN : t > FADE_OUT_AT ? Math.max(0, 1 - (t - FADE_OUT_AT) / (DONE_AT - FADE_OUT_AT)) : 1;
-  const settled = t >= SETTLE_AT;
-  const verdict = t >= VERDICT_AT;
+  const opacity = t < FADE_IN ? t / FADE_IN : t > fadeOutAt ? Math.max(0, 1 - (t - fadeOutAt) / FADE_OUT) : 1;
+  const settled = t >= settleAt;
+  const verdict = t >= verdictAt;
 
   return (
     <div
-      className="fixed inset-0 z-[60] grid cursor-pointer place-items-center bg-black/80 backdrop-blur-sm"
+      className="fixed inset-0 z-40 grid cursor-pointer place-items-center bg-black/80 backdrop-blur-sm"
       style={{ opacity }}
       onClick={finish}
       title="Click to skip"
     >
       <div className="flex flex-col items-center gap-2 text-center">
         <p className="max-w-md px-4 text-sm text-muted-foreground">{roll.description || roll.text}</p>
+        {roll.pending && <p className="text-xs uppercase tracking-widest text-amber-300">The System Master is setting the challenge…</p>}
         <div className="relative isolate px-10 py-3">
           <PencilScribble />
           <span
@@ -136,8 +146,10 @@ export function FateClips() {
 
   const current = queue[0];
   // Luck can change a roll after the fact, so show the row as it stands now.
-  const live = current && (g.rolls.find(r => r.id === current.id) ?? current);
+  const found = current && g.rolls.find(r => r.id === current.id);
+  const live = found ?? current;
   const next = useMemo(() => () => setQueue(q => q.slice(1)), []);
   if (!live) return null;
-  return <Clip key={String(live.id)} roll={live} onDone={next} />;
+  // A roll the SM waved off ("no roll needed") disappears: end its clip.
+  return <Clip key={String(live.id)} roll={live} gone={!found} onDone={next} />;
 }

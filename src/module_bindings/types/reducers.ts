@@ -6,6 +6,7 @@
 import { type Infer as __Infer } from "spacetimedb";
 
 // Import all reducer arg schemas
+import AskFateReducer from "../ask_fate_reducer";
 import AssignCreatureReducer from "../assign_creature_reducer";
 import CancelEventReducer from "../cancel_event_reducer";
 import ClaimSmReducer from "../claim_sm_reducer";
@@ -44,6 +45,7 @@ import UpdateStatReducer from "../update_stat_reducer";
 import UseLuckReducer from "../use_luck_reducer";
 import UseSkillReducer from "../use_skill_reducer";
 
+export type AskFateParams = __Infer<typeof AskFateReducer>;
 export type AssignCreatureParams = __Infer<typeof AssignCreatureReducer>;
 export type CancelEventParams = __Infer<typeof CancelEventReducer>;
 export type ClaimSmParams = __Infer<typeof ClaimSmReducer>;

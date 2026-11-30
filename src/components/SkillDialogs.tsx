@@ -152,16 +152,23 @@ export function FateDialog({
     if (opp) setTarget(String(opp.level));
   };
 
+  const opp = opponent !== '0' ? g.creatureById.get(BigInt(opponent)) : undefined;
+  // Players don't set their own challenge: against a creature it's that creature's
+  // level, otherwise the SM sets it while the dice spin.
+  const playerFlat = !g.isSm && !opp;
+
   const submit = async () => {
     await g.call(conn =>
-      conn.reducers.fateRoll({
-        creatureId,
-        skillId: skillId ?? 0n,
-        statId: statId ?? 0n,
-        targetLevel: t,
-        opponentId: BigInt(opponent),
-        note: note.trim(),
-      })
+      playerFlat
+        ? conn.reducers.askFate({ creatureId, skillId: skillId ?? 0n, statId: statId ?? 0n, note: note.trim() })
+        : conn.reducers.fateRoll({
+            creatureId,
+            skillId: skillId ?? 0n,
+            statId: statId ?? 0n,
+            targetLevel: g.isSm ? t : (opp?.level ?? t),
+            opponentId: BigInt(opponent),
+            note: note.trim(),
+          })
     );
     onClose();
   };
@@ -173,30 +180,40 @@ export function FateDialog({
           <DialogTitle>
             Fate roll: {name} <span className="text-primary">Lv. {level}</span>
           </DialogTitle>
-          <DialogDescription>Rolls 1 to the target's level. You succeed on {level} or under.</DialogDescription>
+          <DialogDescription>
+            {playerFlat
+              ? 'Say what you are trying. The System Master sets the challenge while the dice spin.'
+              : `Rolls 1 to the challenge level. You succeed on ${level} or under.`}
+          </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1">
             <Label>Against a creature (optional)</Label>
             <CreaturePicker value={opponent} onChange={onOpponent} exclude={creatureId} />
           </div>
+          {g.isSm && (
+            <div className="space-y-1">
+              <Label>Challenge level</Label>
+              <Input type="number" min={1} value={target} onChange={e => setTarget(e.target.value)} />
+            </div>
+          )}
           <div className="space-y-1">
-            <Label>Target level</Label>
-            <Input type="number" min={1} value={target} onChange={e => setTarget(e.target.value)} />
+            <Label>What are you trying?</Label>
+            <Input value={note} onChange={e => setNote(e.target.value)} placeholder="What are you trying? e.g. climb the wall" />
           </div>
-          <div className="space-y-1">
-            <Label>Note</Label>
-            <Input value={note} onChange={e => setNote(e.target.value)} placeholder="climbing the wall" />
-          </div>
-          <p className="text-sm">
-            Chance: <span className="font-semibold text-primary">{chance}%</span>
-          </p>
+          {!playerFlat && (
+            <p className="text-sm">
+              Chance: <span className="font-semibold text-primary">{chance}%</span>
+            </p>
+          )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit}>Roll Fate</Button>
+          <Button onClick={submit}>
+            Roll Fate
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

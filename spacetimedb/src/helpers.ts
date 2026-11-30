@@ -153,6 +153,7 @@ export function logRoll(
     locked,
     success: locked ? false : row.success,
     luckable: locked ? false : (row.luckable ?? false),
+    pending: false,
   });
 }
 
