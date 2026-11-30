@@ -5,12 +5,32 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { useGame } from '@/game/GameContext';
-import { fmt } from '@/lib/utils';
+import { cn, fmt } from '@/lib/utils';
 
 interface Snapshot {
   basics?: { name: string; species: string; age: string; className: string; titles: string[]; level: number };
   stats?: Array<{ name: string; level: number; xp?: number }>;
   skills?: Array<{ name: string; level: number; xp?: number }>;
+  pools?: { hp: number; maxHp: number; mp: number; maxMp: number; stamina: number; maxStamina: number };
+}
+
+type Section = 'basics' | 'pools' | 'stats' | 'skills';
+/** Fresh from the latest look (shared or seen through), or remembered from an earlier one. */
+type Status = 'revealed' | 'perceived' | 'remembered';
+
+const STATUS_STYLE: Record<Status, { badge: string; value: string; label: string }> = {
+  revealed: { badge: 'border-emerald-400/50 text-emerald-300', value: 'text-primary', label: 'Revealed' },
+  perceived: { badge: 'border-violet-400/50 text-violet-300', value: 'text-primary', label: 'Perceived' },
+  remembered: { badge: 'border-amber-400/50 text-amber-300', value: 'text-amber-300', label: 'Remembered' },
+};
+
+function StatusBadge({ status }: { status?: Status }) {
+  if (!status) return null;
+  return (
+    <Badge variant="outline" className={STATUS_STYLE[status].badge}>
+      {STATUS_STYLE[status].label}
+    </Badge>
+  );
 }
 
 const HIDDEN = '????';
@@ -38,17 +58,27 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
   const [viewer, setViewer] = useState(() =>
     asId !== undefined && asId !== creatureId ? String(asId) : myCreatures[0] ? String(myCreatures[0].id) : ''
   );
-  const last = [...g.appraisals].filter(a => a.targetId === creatureId).sort((a, b) => Number(b.id - a.id))[0];
+  // Every look I've had at this creature, newest first. Each section shows the
+  // newest look that saw it: knowledge isn't forgotten when a later one is refused.
+  const looks = [...g.appraisals]
+    .filter(a => a.targetId === creatureId)
+    .sort((a, b) => Number(b.id - a.id))
+    .map(a => ({ row: a, snap: JSON.parse(a.snapshot) as Snapshot }));
+  const last = looks[0]?.row;
   if (!c) return null;
-  const snap: Snapshot = last ? JSON.parse(last.snapshot) : {};
-  const b = snap.basics;
-  // One badge for the whole sheet: shared by the target, or seen through them.
-  const tag = () =>
-    last?.revealed.length ? (
-      <Badge variant="outline" className="border-emerald-400/50 text-emerald-300">Revealed</Badge>
-    ) : last?.perceived.length ? (
-      <Badge variant="outline" className="border-violet-400/50 text-violet-300">Perceived</Badge>
-    ) : null;
+  const known = <K extends Section>(k: K): { value?: Snapshot[K]; status?: Status } => {
+    const i = looks.findIndex(l => l.snap[k] !== undefined);
+    if (i < 0) return {};
+    const l = looks[i];
+    const status: Status = i > 0 ? 'remembered' : l.row.revealed.includes(k) ? 'revealed' : 'perceived';
+    return { value: l.snap[k], status };
+  };
+  const basics = known('basics');
+  const pools = known('pools');
+  const stats = known('stats');
+  const skills = known('skills');
+  const b = basics.value;
+  const tone = (st?: Status) => (st ? STATUS_STYLE[st].value : 'text-primary');
 
   const viewerId = viewer ? BigInt(viewer) : undefined;
   const skillOf = (role: string) =>
@@ -69,8 +99,8 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
             <h2 className="text-lg font-bold tracking-wide">{b?.name ?? c.name}</h2>
-            <span className="font-semibold text-primary">Lv. {b ? b.level : <Hidden />}</span>
-            {tag()}
+            <span className={cn('font-semibold', tone(basics.status))}>Lv. {b ? b.level : <Hidden />}</span>
+            <StatusBadge status={basics.status} />
           </div>
           <div className="text-sm text-muted-foreground">
             {b ? [b.species, b.className, b.age && `age ${b.age}`].filter(Boolean).join(' · ') || 'Unknown' : <Hidden />}
@@ -86,12 +116,34 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
       </div>
 
       <div className="space-y-1 text-xs">
-        {['HP', 'MP', 'STAMINA'].map(p => (
-          <div key={p} className="flex items-center gap-2">
-            <span className="w-14 font-semibold tracking-wider text-muted-foreground">{p}</span>
-            <span className="flex-1"><Hidden /></span>
-          </div>
-        ))}
+        {(
+          [
+            ['HP', 'hp', 'maxHp', 'bg-red-500'],
+            ['MP', 'mp', 'maxMp', 'bg-sky-500'],
+            ['STAMINA', 'stamina', 'maxStamina', 'bg-emerald-500'],
+          ] as const
+        ).map(([label, cur, max, color]) => {
+          const p = pools.value;
+          const pct = p && p[max] > 0 ? Math.max(0, Math.min(100, (p[cur] / p[max]) * 100)) : 0;
+          return (
+            <div key={label} className="flex items-center gap-2">
+              <span className="w-14 font-semibold tracking-wider text-muted-foreground">{label}</span>
+              {p ? (
+                <>
+                  <div className="relative h-3 flex-1 overflow-hidden rounded-sm bg-muted">
+                    <div className={cn('h-full', color, pools.status === 'remembered' && 'opacity-50')} style={{ width: `${pct}%` }} />
+                  </div>
+                  <span className={cn('w-24 text-right tabular-nums', pools.status === 'remembered' && 'text-amber-300')}>
+                    {fmt(p[cur])} / {fmt(p[max])}
+                  </span>
+                </>
+              ) : (
+                <span className="flex-1"><Hidden /></span>
+              )}
+            </div>
+          );
+        })}
+        {pools.status === 'remembered' && <p className="text-amber-300/80">Remembered: may have changed since.</p>}
       </div>
 
       <p className="text-xs text-muted-foreground">
@@ -103,15 +155,15 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
       <Separator />
 
       <div>
-        <Heading>Stats</Heading>
+        <Heading tag={<StatusBadge status={stats.status} />}>Stats</Heading>
         <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
           {g.stats.map(def => {
-            const s = snap.stats?.find(x => x.name === def.name);
+            const s = stats.value?.find(x => x.name === def.name);
             return (
               <div key={String(def.id)} className="flex items-center justify-between">
                 <span>{def.name}</span>
                 {s ? (
-                  <span className="font-semibold tabular-nums text-primary">
+                  <span className={cn('font-semibold tabular-nums', tone(stats.status))}>
                     {s.level}
                     {s.xp !== undefined && <span className="ml-1 text-xs text-muted-foreground">{fmt(s.xp, 1)} XP</span>}
                   </span>
@@ -127,13 +179,13 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
       <Separator />
 
       <div>
-        <Heading>Skills</Heading>
-        {snap.skills ? (
+        <Heading tag={<StatusBadge status={skills.status} />}>Skills</Heading>
+        {skills.value ? (
           <div className="space-y-0.5 text-sm">
-            {snap.skills.map(s => (
+            {skills.value.map(s => (
               <div key={s.name} className="flex justify-between">
                 <span>{s.name}</span>
-                <span className="font-semibold tabular-nums text-primary">
+                <span className={cn('font-semibold tabular-nums', tone(skills.status))}>
                   {s.level}
                   {s.xp !== undefined && <span className="ml-1 text-xs text-muted-foreground">{fmt(s.xp, 1)} XP</span>}
                 </span>

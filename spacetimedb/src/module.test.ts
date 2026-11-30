@@ -123,6 +123,7 @@ describe('module', () => {
     expect(a.success).toBe(true);
     expect(a.perceived).toEqual(['basics', 'stats']);
     expect(JSON.parse(a.snapshot).skills).toBeUndefined();
+    expect(JSON.parse(a.snapshot).pools).toBeUndefined();
   });
 
   it('lets Luck rescue a failed roll, and SM disadvantage fail the next', () => {

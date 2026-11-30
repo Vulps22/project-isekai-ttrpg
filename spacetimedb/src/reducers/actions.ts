@@ -203,7 +203,7 @@ export const useSkill = spacetimedb.reducer(
 
     if ((def.role === 'appraisal' || def.role === 'insight') && target) {
       recordUse(ctx, creatureId, skillId);
-      if (def.role === 'insight') resolveAppraisal(ctx, creatureId, targetId, skillId, ['basics', 'stats', 'skills', 'xp'], [], true, ctx.sender);
+      if (def.role === 'insight') resolveAppraisal(ctx, creatureId, targetId, skillId, ['basics', 'pools', 'stats', 'skills', 'xp'], [], true, ctx.sender);
       else requestAppraisal(ctx, creatureId, targetId, skillId);
       return;
     }
@@ -404,6 +404,7 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
 // Appraisal and Insight
 // ---------------------------------------------------------------------------
 
+/** What an Appraisal can show; the target may share all, some or none of it. Insight sees the rest. */
 const APPRAISAL_SECTIONS = ['basics', 'stats'];
 
 function requestAppraisal(ctx: Ctx, viewerId: bigint, targetId: bigint, skillId: bigint) {
@@ -431,6 +432,9 @@ function snapshotOf(ctx: Ctx, targetId: bigint, sections: Set<string>, fineGrain
   const snap: Record<string, unknown> = {};
   if (sections.has('basics')) {
     snap.basics = { name: c.name, species: c.species, age: c.age, className: c.className, titles: c.titles, level: c.level };
+  }
+  if (sections.has('pools')) {
+    snap.pools = { hp: c.hp, maxHp: c.maxHp, mp: c.mp, maxMp: c.maxMp, stamina: c.stamina, maxStamina: c.maxStamina };
   }
   if (sections.has('stats')) {
     snap.stats = [...ctx.db.creatureStat.byCreature.filter(targetId)].map(r => ({

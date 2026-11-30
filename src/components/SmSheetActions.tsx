@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useGame } from '@/game/GameContext';
-import { CreaturePicker } from './SkillDialogs';
 
 export const EVENT_KINDS: Record<string, { label: string; def?: 'stat' | 'skill'; amount?: string; text?: string }> = {
   award_skill_xp: { label: 'Award skill XP', def: 'skill', amount: 'XP' },
@@ -27,7 +26,6 @@ export function SmSheetActions({ creatureId }: { creatureId: bigint }) {
   const [defId, setDefId] = useState('');
   const [amount, setAmount] = useState('100');
   const [text, setText] = useState('');
-  const [killer, setKiller] = useState('0');
   if (!c) return null;
   const meta = EVENT_KINDS[kind];
   const defs = meta.def === 'stat' ? g.stats : meta.def === 'skill' ? g.skills : [];
@@ -110,20 +108,6 @@ export function SmSheetActions({ creatureId }: { creatureId: bigint }) {
         </Button>
       </div>
 
-      <div className="flex items-center gap-2 pt-1">
-        <div className="flex-1">
-          <CreaturePicker value={killer} onChange={setKiller} exclude={creatureId} allowNone={false} />
-        </div>
-        <Button
-          size="sm"
-          variant="destructive"
-          disabled={killer === '0'}
-          onClick={() => g.call(conn => conn.reducers.recordKill({ killerId: BigInt(killer), victimId: creatureId }))}
-        >
-          Killed by
-        </Button>
-      </div>
-
       <div className="flex flex-wrap gap-2 pt-1">
         {c.onMap ? (
           <Button size="sm" variant="ghost" onClick={() => g.call(conn => conn.reducers.removeToken({ creatureId }))}>
@@ -145,6 +129,29 @@ export function SmSheetActions({ creatureId }: { creatureId: bigint }) {
             }}
           >
             Drop on map
+          </Button>
+        )}
+        {(!c.alive || c.hp <= 0) && (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() =>
+              g.call(conn =>
+                conn.reducers.setPools({
+                  creatureId,
+                  hp: Math.max(1, c.hp),
+                  maxHp: c.maxHp,
+                  mp: c.mp,
+                  maxMp: c.maxMp,
+                  stamina: c.stamina,
+                  maxStamina: c.maxStamina,
+                  ap: c.ap,
+                  alive: true,
+                })
+              )
+            }
+          >
+            Revive (1 HP)
           </Button>
         )}
         <Button

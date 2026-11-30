@@ -8,7 +8,7 @@ import { sameId, useGame } from '@/game/GameContext';
 import type { Request } from '@/module_bindings/types';
 
 const SECTIONS = [
-  { key: 'basics', label: 'Name, age and titles' },
+  { key: 'basics', label: 'Name, level, age and titles' },
   { key: 'stats', label: 'Stats' },
 ];
 
