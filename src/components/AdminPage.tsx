@@ -80,7 +80,7 @@ function StatsTab() {
 }
 
 const blankSkill = {
-  name: '', description: '', role: '', element: '', usesMana: false, usesStamina: false, dealsDamage: false, damageStatId: 0n, starter: false,
+  name: '', description: '', role: '', element: '', usesMana: false, usesStamina: false, dealsDamage: false, damageStatId: 0n, starter: false, item: '',
 };
 
 function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }) {
@@ -94,7 +94,7 @@ function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }
   const save = async () => {
     const input = {
       name: s.name, description: s.description, role: s.role, element: s.element, usesMana: s.usesMana,
-      usesStamina: s.usesStamina, dealsDamage: s.dealsDamage, damageStatId: s.damageStatId, starter: s.starter,
+      usesStamina: s.usesStamina, dealsDamage: s.dealsDamage, damageStatId: s.damageStatId, starter: s.starter, item: s.item,
     };
     let id = skill?.id;
     if (skill) await g.call(conn => conn.reducers.updateSkill({ id: skill.id, input }));
@@ -115,7 +115,8 @@ function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1"><Label>Name</Label><Input value={s.name} onChange={e => set('name', e.target.value)} /></div>
         <div className="space-y-1"><Label>Element (pairs with resistances)</Label><Input value={s.element} onChange={e => set('element', e.target.value)} placeholder="heat" /></div>
-        <div className="col-span-2 space-y-1"><Label>Description</Label><Input value={s.description} onChange={e => set('description', e.target.value)} /></div>
+        <div className="space-y-1"><Label>Item (shown in the actions table)</Label><Input value={s.item} onChange={e => set('item', e.target.value)} placeholder="Sword" /></div>
+        <div className="space-y-1"><Label>Description</Label><Input value={s.description} onChange={e => set('description', e.target.value)} /></div>
         <div className="space-y-1"><Label>Role</Label><RolePicker value={s.role} roles={SKILL_ROLES} onChange={v => set('role', v)} /></div>
         <div className="space-y-1">
           <Label>Damage dice stat</Label>

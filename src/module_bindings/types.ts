@@ -211,6 +211,7 @@ export const SkillDef = __t.object("SkillDef", {
   dealsDamage: __t.bool(),
   damageStatId: __t.u64(),
   starter: __t.bool(),
+  item: __t.string(),
 });
 export type SkillDef = __Infer<typeof SkillDef>;
 
@@ -224,6 +225,7 @@ export const SkillInput = __t.object("SkillInput", {
   dealsDamage: __t.bool(),
   damageStatId: __t.u64(),
   starter: __t.bool(),
+  item: __t.string(),
 });
 export type SkillInput = __Infer<typeof SkillInput>;
 

@@ -86,17 +86,18 @@ const SkillInput = t.object('SkillInput', {
   dealsDamage: t.bool(),
   damageStatId: t.u64(),
   starter: t.bool(),
+  item: t.string(),
 });
 
 const LinkInput = t.object('LinkInput', { statId: t.u64(), weight: t.f64() });
 
 function cleanSkill(input: {
   name: string; description: string; role: string; element: string; usesMana: boolean;
-  usesStamina: boolean; dealsDamage: boolean; damageStatId: bigint; starter: boolean;
+  usesStamina: boolean; dealsDamage: boolean; damageStatId: bigint; starter: boolean; item: string;
 }) {
   if (!input.name.trim()) throw new SenderError('Skills need a name.');
   if (!SKILL_ROLES.includes(input.role)) throw new SenderError(`Unknown skill role "${input.role}".`);
-  return { ...input, name: input.name.trim(), element: input.element.trim().toLowerCase() };
+  return { ...input, name: input.name.trim(), element: input.element.trim().toLowerCase(), item: input.item.trim() };
 }
 
 export const createSkill = spacetimedb.reducer({ input: SkillInput }, (ctx, { input }) => {

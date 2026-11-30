@@ -21,4 +21,5 @@ export default __t.row({
   dealsDamage: __t.bool().name("deals_damage"),
   damageStatId: __t.u64().name("damage_stat_id"),
   starter: __t.bool(),
+  item: __t.string(),
 });

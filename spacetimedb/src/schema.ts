@@ -75,6 +75,8 @@ export const skillDef = table(
     damageStatId: t.u64(),
     /** Every new character starts with this skill at level 1. */
     starter: t.bool(),
+    /** What the creature uses for it, shown in the actions table: Fists, Sword, Shield. */
+    item: t.string().default(''),
   }
 );
 

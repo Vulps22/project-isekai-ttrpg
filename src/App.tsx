@@ -9,7 +9,6 @@ import { useGame } from '@/game/GameContext';
 import { AdminPage } from '@/components/AdminPage';
 import { AppraisalView } from '@/components/AppraisalView';
 import { EncounterTracker } from '@/components/EncounterTracker';
-import { ActionBar } from '@/components/ActionBar';
 import { MapBoard } from '@/components/MapBoard';
 import { Requests } from '@/components/Requests';
 import { RollLog } from '@/components/RollLog';
@@ -72,24 +71,21 @@ function NewCharacter() {
 function TablePage() {
   const g = useGame();
   const mine = g.creatures.filter(c => c.owner && c.owner.toHexString() === g.identity?.toHexString());
-  const [selected, setSelected] = useState<bigint>();
   const [actorSel, setActorSel] = useState<bigint>();
   const [targetSel, setTargetSel] = useState<bigint>();
-  const focus = selected !== undefined && g.creatureById.has(selected) ? selected : mine[0]?.id;
-  const focused = focus !== undefined ? g.creatureById.get(focus) : undefined;
 
-  // Whose turn is it? If it's a creature I control, I'm acting as it.
+  // Whose turn is it? If it's a creature I control, its sheet is the one up.
   const enc = g.encounters.find(e => e.active);
   const order = enc ? g.participants.filter(p => p.encounterId === enc.id).sort((a, b) => a.order - b.order) : [];
   const turnId = enc && order.length ? order[enc.turnIndex % order.length].creatureId : undefined;
   const turnCreature = turnId !== undefined ? g.creatureById.get(turnId) : undefined;
   const onTurn = g.controls(turnCreature) ? turnCreature : undefined;
-  const chosenActor = actorSel !== undefined ? g.creatureById.get(actorSel) : undefined;
-  const actor = onTurn ?? (g.controls(chosenActor) ? chosenActor : undefined) ?? mine[0];
+  const chosen = actorSel !== undefined ? g.creatureById.get(actorSel) : undefined;
+  const actor = onTurn ?? (g.controls(chosen) ? chosen : undefined) ?? mine[0];
+  const target = targetSel !== undefined && targetSel !== actor?.id ? g.creatureById.get(targetSel) : undefined;
 
-  /** A click picks who you look at; it also picks who acts, or who gets targeted. */
+  /** Clicking a token you control opens its sheet; clicking anyone else targets them. */
   const select = (id: bigint) => {
-    setSelected(id);
     const c = g.creatureById.get(id);
     if (onTurn || !g.controls(c)) {
       if (id !== actor?.id) setTargetSel(id);
@@ -101,8 +97,7 @@ function TablePage() {
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="min-w-0 space-y-4">
-        {actor && <ActionBar actorId={actor.id} targetId={targetSel} onTarget={setTargetSel} />}
-        <MapBoard selected={focus} target={targetSel !== actor?.id ? targetSel : undefined} onSelect={select} />
+        <MapBoard selected={actor?.id} target={target?.id} onSelect={select} />
         <div className="grid gap-4 md:grid-cols-2">
           <EncounterTracker />
           <RollLog />
@@ -113,17 +108,16 @@ function TablePage() {
         {mine.length > 1 && (
           <div className="flex flex-wrap gap-1">
             {mine.map(c => (
-              <Button key={String(c.id)} size="sm" variant={c.id === focus ? 'default' : 'outline'} onClick={() => select(c.id)}>
+              <Button key={String(c.id)} size="sm" variant={c.id === actor?.id ? 'default' : 'outline'} onClick={() => setActorSel(c.id)}>
                 {c.name}
               </Button>
             ))}
           </div>
         )}
-        {focused && (g.controls(focused) ? <StatusWindow creatureId={focused.id} /> : <AppraisalView creatureId={focused.id} />)}
-        {focused && !g.controls(focused) && mine[0] && (
-          <Button size="sm" variant="ghost" onClick={() => setSelected(mine[0].id)}>
-            Back to {mine[0].name}
-          </Button>
+        {actor && <StatusWindow creatureId={actor.id} targetId={target?.id} onTarget={setTargetSel} />}
+        {target && !g.controls(target) && <AppraisalView creatureId={target.id} />}
+        {g.isSm && !actor && (
+          <p className="system-panel p-4 text-sm text-muted-foreground">Click a token to open its status window and act as it.</p>
         )}
         {mine.length === 0 && !g.isSm && <NewCharacter />}
       </div>

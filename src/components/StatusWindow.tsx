@@ -6,7 +6,8 @@ import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useCreatureSheet, useGame } from '@/game/GameContext';
 import { cn, fmt } from '@/lib/utils';
-import { FateDialog, UseSkillDialog } from './SkillDialogs';
+import { ActionsTable } from './ActionsTable';
+import { FateDialog } from './SkillDialogs';
 import { SmSheetActions } from './SmSheetActions';
 
 function Bar({ label, value, max, className }: { label: string; value: number; max: number; className: string }) {
@@ -25,10 +26,19 @@ function Bar({ label, value, max, className }: { label: string; value: number; m
 }
 
 /** The status window: the System's replacement for a character sheet. */
-export function StatusWindow({ creatureId }: { creatureId: bigint }) {
+export function StatusWindow({
+  creatureId,
+  targetId,
+  onTarget,
+}: {
+  creatureId: bigint;
+  targetId?: bigint;
+  onTarget?: (id: bigint | undefined) => void;
+}) {
+  // The SM panel has no map to click, so it keeps its own target.
+  const [ownTarget, setOwnTarget] = useState<bigint>();
   const g = useGame();
   const sheet = useCreatureSheet(creatureId);
-  const [useSkill, setUseSkill] = useState<bigint | null>(null);
   const [fateFor, setFateFor] = useState<{ skillId?: bigint; statId?: bigint } | null>(null);
   const c = sheet.creature;
   if (!c) return null;
@@ -77,6 +87,17 @@ export function StatusWindow({ creatureId }: { creatureId: bigint }) {
           <div className="text-xs text-amber-300">−{c.luckBonus} on the next roll (an enemy's Luck backfired)</div>
         )}
       </div>
+
+      {mine && (
+        <>
+          <Separator />
+          <ActionsTable
+            creatureId={c.id}
+            targetId={onTarget ? targetId : ownTarget}
+            onTarget={onTarget ?? setOwnTarget}
+          />
+        </>
+      )}
 
       <Separator />
 
@@ -133,9 +154,6 @@ export function StatusWindow({ creatureId }: { creatureId: bigint }) {
               </div>
               {mine && def!.role !== 'luck' && (
                 <div className="flex gap-1">
-                  <Button size="xs" variant="outline" aria-label={`Use ${def!.name}`} onClick={() => setUseSkill(def!.id)}>
-                    Use
-                  </Button>
                   <Button size="xs" variant="ghost" aria-label={`Fate roll ${def!.name}`} title="Fate roll" onClick={() => setFateFor({ skillId: def!.id })}>
                     <Dices />
                   </Button>
@@ -159,9 +177,6 @@ export function StatusWindow({ creatureId }: { creatureId: bigint }) {
 
       {g.isSm && <SmSheetActions creatureId={c.id} />}
 
-      {useSkill !== null && (
-        <UseSkillDialog creatureId={c.id} skillId={useSkill} onClose={() => setUseSkill(null)} />
-      )}
       {fateFor && (
         <FateDialog creatureId={c.id} skillId={fateFor.skillId} statId={fateFor.statId} onClose={() => setFateFor(null)} />
       )}
