@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { NotebookPen, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -26,10 +26,9 @@ export function NoteButton() {
         <NotebookPen /> Note
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>New note</DialogTitle>
-            <DialogDescription>Private to you{g.isSm ? '' : ' (and the System Master)'}. It goes in your Knowledge tab.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
