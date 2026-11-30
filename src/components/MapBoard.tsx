@@ -220,7 +220,7 @@ export function MapBoard({
       {panel && (
         <div
           data-map-ui
-          className="absolute inset-x-3 bottom-16 top-14 z-10 flex cursor-auto flex-col justify-start"
+          className="absolute bottom-16 right-3 top-14 z-10 flex w-[min(34rem,calc(100%-1.5rem))] cursor-auto flex-col justify-start"
           onPointerDown={e => e.stopPropagation()}
           onDoubleClick={e => e.stopPropagation()}
         >
