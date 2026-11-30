@@ -1,0 +1,49 @@
+/**
+ * Module entry. Every reducer, lifecycle hook and view must be exported from
+ * here so SpacetimeDB registers it. Plain helpers stay unexported.
+ */
+export { default } from './schema';
+
+export { init, onConnect, onDisconnect, join, claimSm, setSm, removePlayer } from './reducers/players';
+export {
+  setSetting,
+  setMap,
+  createStat,
+  updateStat,
+  deleteStat,
+  createSkill,
+  updateSkill,
+  deleteSkill,
+  setSkillLinks,
+} from './reducers/admin';
+export {
+  createCharacter,
+  generateCreature,
+  updateCreatureInfo,
+  assignCreature,
+  setPools,
+  deleteCreature,
+  placeToken,
+  removeToken,
+} from './reducers/creatures';
+export {
+  fateRoll,
+  useLuck,
+  smDisadvantage,
+  useSkill,
+  respondRequest,
+  dismissNotification,
+  clearNotifications,
+  reviveWithLuck,
+} from './reducers/actions';
+export {
+  startEncounter,
+  joinEncounter,
+  nextTurn,
+  endEncounter,
+  queueEvent,
+  recordKill,
+  cancelEvent,
+  pushQueue,
+} from './reducers/encounters';
+export { myNotifications, myRequests, myAppraisals, smQueue } from './views';

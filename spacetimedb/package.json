@@ -1,0 +1,22 @@
+{
+  "name": "isekai",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "spacetime build",
+    "publish": "spacetime publish",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "spacetimedb": "2.16.*"
+  },
+  "devDependencies": {
+    "typescript": "~5.6.2",
+    "vitest": "^3.2.7"
+  },
+  "type": "module"
+}

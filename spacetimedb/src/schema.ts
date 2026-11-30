@@ -1,0 +1,356 @@
+import { schema, table, t, type InferSchema, type ReducerCtx } from 'spacetimedb/server';
+
+// ---------------------------------------------------------------------------
+// People and settings
+// ---------------------------------------------------------------------------
+
+/** Someone connected to the table: a player or the System Master. */
+export const player = table(
+  { name: 'player', public: true },
+  {
+    identity: t.identity().primaryKey(),
+    name: t.string(),
+    isSm: t.bool(),
+    online: t.bool(),
+    joinedAt: t.timestamp(),
+  }
+);
+
+/** Every tunable number, editable on the admin page. */
+export const setting = table(
+  { name: 'setting', public: true },
+  {
+    key: t.string().primaryKey(),
+    value: t.f64(),
+    label: t.string(),
+  }
+);
+
+/** The battle map. A single row with id 0. */
+export const mapState = table(
+  { name: 'map_state', public: true },
+  {
+    id: t.u32().primaryKey(),
+    imageUrl: t.string(),
+    gridSize: t.u32(),
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Definitions the SM can create, rename and rewire
+// ---------------------------------------------------------------------------
+
+/**
+ * A stat definition. `role` ties a stat to a mechanic so it can be renamed
+ * freely: vitality (HP), intelligence (MP, mana skills), agility (Stamina, AP),
+ * recovery, resistance, obscurity, awareness, or empty for none.
+ */
+export const statDef = table(
+  { name: 'stat_def', public: true },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    name: t.string(),
+    role: t.string(),
+    description: t.string(),
+  }
+);
+
+/**
+ * A skill definition. `role` marks skills the system uses itself: luck,
+ * reaction, appraisal, insight, resistance, immunity, running, or empty.
+ * `element` pairs attacks with named resistances and immunities (heat, cold…).
+ */
+export const skillDef = table(
+  { name: 'skill_def', public: true },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    name: t.string(),
+    description: t.string(),
+    role: t.string(),
+    element: t.string(),
+    usesMana: t.bool(),
+    usesStamina: t.bool(),
+    dealsDamage: t.bool(),
+    /** Stat whose level is the number of damage dice (0 = first linked stat). */
+    damageStatId: t.u64(),
+    /** Every new character starts with this skill at level 1. */
+    starter: t.bool(),
+  }
+);
+
+/** Which stats a skill feeds, and how its XP splits between them. */
+export const skillStatLink = table(
+  {
+    name: 'skill_stat_link',
+    public: true,
+    indexes: [{ accessor: 'bySkill', algorithm: 'btree', columns: ['skillId'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    skillId: t.u64(),
+    statId: t.u64(),
+    weight: t.f64(),
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Creatures: players and monsters are the same thing
+// ---------------------------------------------------------------------------
+
+export const creature = table(
+  { name: 'creature', public: true },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    name: t.string(),
+    species: t.string(),
+    age: t.string(),
+    className: t.string(),
+    titles: t.array(t.string()),
+    /** The player who controls it. None means the SM controls it. */
+    owner: t.option(t.identity()),
+    tokenUrl: t.string(),
+    level: t.u32(),
+    hp: t.f64(),
+    maxHp: t.f64(),
+    mp: t.f64(),
+    maxMp: t.f64(),
+    stamina: t.f64(),
+    maxStamina: t.f64(),
+    ap: t.f64(),
+    onMap: t.bool(),
+    mapX: t.f64(),
+    mapY: t.f64(),
+    alive: t.bool(),
+    /** Turns left to Luck back from zero HP. */
+    zeroHpTurns: t.u32(),
+    /** A Luck attempt was made this turn while at zero HP. */
+    reviveTried: t.bool(),
+    /** Subtraction this creature may apply to its next roll (from an enemy's missed Luck). */
+    luckBonus: t.u32(),
+  }
+);
+
+export const creatureStat = table(
+  {
+    name: 'creature_stat',
+    public: true,
+    indexes: [
+      { accessor: 'byCreature', algorithm: 'btree', columns: ['creatureId'] },
+      { accessor: 'byCreatureStat', algorithm: 'btree', columns: ['creatureId', 'statId'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    creatureId: t.u64(),
+    statId: t.u64(),
+    xp: t.f64(),
+    level: t.u32(),
+  }
+);
+
+export const creatureSkill = table(
+  {
+    name: 'creature_skill',
+    public: true,
+    indexes: [
+      { accessor: 'byCreature', algorithm: 'btree', columns: ['creatureId'] },
+      { accessor: 'byCreatureSkill', algorithm: 'btree', columns: ['creatureId', 'skillId'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    creatureId: t.u64(),
+    skillId: t.u64(),
+    xp: t.f64(),
+    level: t.u32(),
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Encounters and the event queue
+// ---------------------------------------------------------------------------
+
+export const encounter = table(
+  { name: 'encounter', public: true },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    name: t.string(),
+    active: t.bool(),
+    round: t.u32(),
+    turnIndex: t.u32(),
+    startedAt: t.timestamp(),
+  }
+);
+
+export const participant = table(
+  {
+    name: 'participant',
+    public: true,
+    indexes: [{ accessor: 'byEncounter', algorithm: 'btree', columns: ['encounterId'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    encounterId: t.u64(),
+    creatureId: t.u64(),
+    speedRoll: t.u32(),
+    order: t.u32(),
+  }
+);
+
+/** Every action button pressed during an encounter, for splitting kill XP. */
+export const actionLog = table(
+  {
+    name: 'action_log',
+    public: true,
+    indexes: [{ accessor: 'byEncounterCreature', algorithm: 'btree', columns: ['encounterId', 'creatureId'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    encounterId: t.u64(),
+    creatureId: t.u64(),
+    skillId: t.u64(),
+    at: t.timestamp(),
+  }
+);
+
+/**
+ * The SM's queue. It holds events, not changes: each event becomes its changes
+ * when the SM ends combat or pushes. Kinds: kill, award_skill_xp, award_stat_xp,
+ * set_stat_level, set_skill_level, grant_skill, remove_skill, grant_title,
+ * remove_title, heal, message.
+ */
+export const queuedEvent = table(
+  { name: 'queued_event' },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    seq: t.u64(),
+    kind: t.string(),
+    creatureId: t.u64(),
+    otherId: t.u64(),
+    defId: t.u64(),
+    amount: t.f64(),
+    text: t.string(),
+    encounterId: t.u64(),
+    queuedAt: t.timestamp(),
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Notifications, requests, rolls and appraisals
+// ---------------------------------------------------------------------------
+
+export const notification = table(
+  {
+    name: 'notification',
+    indexes: [{ accessor: 'byRecipient', algorithm: 'btree', columns: ['recipient'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    recipient: t.identity(),
+    kind: t.string(),
+    text: t.string(),
+    requestId: t.u64(),
+    read: t.bool(),
+    createdAt: t.timestamp(),
+  }
+);
+
+/**
+ * Something waiting on someone's answer. Kinds: appraisal (target chooses what
+ * to share), action (SM accepts, declines or rolls Fate), attack (defender
+ * chooses to defend or take it).
+ */
+export const request = table(
+  {
+    name: 'request',
+    indexes: [
+      { accessor: 'byResponder', algorithm: 'btree', columns: ['responder'] },
+      { accessor: 'byRequester', algorithm: 'btree', columns: ['requester'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    kind: t.string(),
+    status: t.string(),
+    requester: t.identity(),
+    /** Who must answer. For monsters and unowned creatures this is an SM. */
+    responder: t.identity(),
+    actorId: t.u64(),
+    targetId: t.u64(),
+    skillId: t.u64(),
+    text: t.string(),
+    result: t.string(),
+    createdAt: t.timestamp(),
+  }
+);
+
+/** Public log of rolls, so the table can see Fate at work. Covert rolls are not logged. */
+export const rollLog = table(
+  { name: 'roll_log', public: true },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    at: t.timestamp(),
+    creatureId: t.u64(),
+    skillId: t.u64(),
+    kind: t.string(),
+    text: t.string(),
+    roll: t.u32(),
+    ceiling: t.u32(),
+    level: t.u32(),
+    success: t.bool(),
+    /** A failed Fate roll that Luck can still be used on. */
+    luckable: t.bool(),
+    /** The SM pressed disadvantage: this roll is a guaranteed loss. */
+    locked: t.bool(),
+    /** Creature that may receive a penalty subtraction if Luck misses. */
+    opponentId: t.u64(),
+  }
+);
+
+/** What one Appraisal or Insight showed its viewer. Snapshot taken at the time. */
+export const appraisal = table(
+  {
+    name: 'appraisal',
+    indexes: [{ accessor: 'byViewer', algorithm: 'btree', columns: ['viewer'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    viewer: t.identity(),
+    viewerCreatureId: t.u64(),
+    targetId: t.u64(),
+    skillName: t.string(),
+    roll: t.u32(),
+    ceiling: t.u32(),
+    success: t.bool(),
+    revealed: t.array(t.string()),
+    perceived: t.array(t.string()),
+    fineGrained: t.bool(),
+    /** JSON snapshot of the sections the viewer can see. */
+    snapshot: t.string(),
+    createdAt: t.timestamp(),
+  }
+);
+
+const spacetimedb = schema({
+  player,
+  setting,
+  mapState,
+  statDef,
+  skillDef,
+  skillStatLink,
+  creature,
+  creatureStat,
+  creatureSkill,
+  encounter,
+  participant,
+  actionLog,
+  queuedEvent,
+  notification,
+  request,
+  rollLog,
+  appraisal,
+});
+
+export default spacetimedb;
+
+export type Ctx = ReducerCtx<InferSchema<typeof spacetimedb>>;

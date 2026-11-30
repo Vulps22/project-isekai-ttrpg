@@ -1,0 +1,170 @@
+import { useState } from 'react';
+import { Dices, Eye, Swords, Zap } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useCreatureSheet, useGame } from '@/game/GameContext';
+import { cn, fmt } from '@/lib/utils';
+import { FateDialog, UseSkillDialog } from './SkillDialogs';
+import { SmSheetActions } from './SmSheetActions';
+
+function Bar({ label, value, max, className }: { label: string; value: number; max: number; className: string }) {
+  const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+  return (
+    <div className="flex items-center gap-2 text-xs">
+      <span className="w-14 font-semibold tracking-wider text-muted-foreground">{label}</span>
+      <div className="relative h-3 flex-1 overflow-hidden rounded-sm bg-muted">
+        <div className={cn('h-full transition-all', className)} style={{ width: `${pct}%` }} />
+      </div>
+      <span className="w-24 text-right tabular-nums">
+        {fmt(value)} / {fmt(max)}
+      </span>
+    </div>
+  );
+}
+
+/** The status window: the System's replacement for a character sheet. */
+export function StatusWindow({ creatureId }: { creatureId: bigint }) {
+  const g = useGame();
+  const sheet = useCreatureSheet(creatureId);
+  const [useSkill, setUseSkill] = useState<bigint | null>(null);
+  const [fateFor, setFateFor] = useState<{ skillId?: bigint; statId?: bigint } | null>(null);
+  const c = sheet.creature;
+  if (!c) return null;
+  const mine = g.controls(c);
+  const ownerName = c.owner ? g.players.find(p => p.identity.toHexString() === c.owner!.toHexString())?.name : undefined;
+
+  return (
+    <div className="system-panel p-4 space-y-3">
+      <div className="flex items-start gap-3">
+        {c.tokenUrl ? (
+          <img src={c.tokenUrl} alt="" className="size-14 rounded-lg object-cover ring-1 ring-primary/40" />
+        ) : (
+          <div className="grid size-14 place-items-center rounded-lg bg-muted text-xl font-bold text-primary">
+            {c.name.slice(0, 1)}
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h2 className="text-lg font-bold tracking-wide">{c.name}</h2>
+            <span className="text-primary font-semibold">Lv. {c.level}</span>
+            {!c.alive && <Badge variant="destructive">Dead</Badge>}
+            {c.alive && c.hp <= 0 && <Badge variant="destructive">0 HP · {c.zeroHpTurns} turns</Badge>}
+          </div>
+          <div className="text-sm text-muted-foreground">
+            {[c.species, c.className, c.age && `age ${c.age}`].filter(Boolean).join(' · ') || 'Unknown'}
+            {g.isSm && <span> · {ownerName ? `played by ${ownerName}` : 'SM controlled'}</span>}
+          </div>
+          {c.titles.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {c.titles.map(t => (
+                <Badge key={t} variant="outline" className="border-primary/40 text-primary">
+                  {t}
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <Bar label="HP" value={c.hp} max={c.maxHp} className="bg-red-500" />
+        <Bar label="MP" value={c.mp} max={c.maxMp} className="bg-sky-500" />
+        <Bar label="STAMINA" value={c.stamina} max={c.maxStamina} className="bg-emerald-500" />
+        {sheet.encounter && <Bar label="AP" value={c.ap} max={sheet.apMax} className="bg-amber-400" />}
+        {c.luckBonus > 0 && (
+          <div className="text-xs text-amber-300">−{c.luckBonus} on the next roll (an enemy's Luck backfired)</div>
+        )}
+      </div>
+
+      <Separator />
+
+      <div>
+        <h3 className="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Stats</h3>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
+          {sheet.stats.map(({ def, row }) => (
+            <div key={String(def.id)} className="group flex items-center justify-between">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span>{def.name}</span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {def.description || def.name}
+                  {row && ` · ${fmt(row.xp, 1)} XP`}
+                </TooltipContent>
+              </Tooltip>
+              <span className="flex items-center gap-1">
+                {mine && (
+                  <button
+                    title={`Fate roll on ${def.name}`}
+                    className="opacity-0 transition group-hover:opacity-100 text-muted-foreground hover:text-primary"
+                    onClick={() => setFateFor({ statId: def.id })}
+                  >
+                    <Dices className="size-3.5" />
+                  </button>
+                )}
+                <span className="font-semibold tabular-nums text-primary">{row?.level ?? 1}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <Separator />
+
+      <div>
+        <h3 className="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Skills</h3>
+        {sheet.skills.length === 0 && <p className="text-sm text-muted-foreground">No skills yet.</p>}
+        <div className="space-y-1">
+          {sheet.skills.map(({ row, def, feeds }) => (
+            <div key={String(row.id)} className="flex items-center gap-2 text-sm">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-medium">{def!.name}</span>
+                  <span className="tabular-nums text-primary font-semibold">{row.level}</span>
+                  {def!.dealsDamage && <Swords className="size-3 text-red-400" />}
+                  {def!.usesMana && <Zap className="size-3 text-sky-400" />}
+                  {(def!.role === 'appraisal' || def!.role === 'insight') && <Eye className="size-3 text-violet-400" />}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {feeds.length ? `feeds ${feeds.join(', ')}` : 'feeds no stats'} · {fmt(row.xp, 1)} XP
+                </div>
+              </div>
+              {mine && def!.role !== 'luck' && (
+                <div className="flex gap-1">
+                  <Button size="xs" variant="outline" aria-label={`Use ${def!.name}`} onClick={() => setUseSkill(def!.id)}>
+                    Use
+                  </Button>
+                  <Button size="xs" variant="ghost" aria-label={`Fate roll ${def!.name}`} title="Fate roll" onClick={() => setFateFor({ skillId: def!.id })}>
+                    <Dices />
+                  </Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {mine && c.alive && c.hp <= 0 && (
+        <Button
+          className="w-full"
+          variant="secondary"
+          disabled={c.reviveTried}
+          onClick={() => g.call(conn => conn.reducers.reviveWithLuck({ creatureId: c.id }))}
+        >
+          {c.reviveTried ? 'Luck tried this turn' : 'Use Luck to cling to life'}
+        </Button>
+      )}
+
+      {g.isSm && <SmSheetActions creatureId={c.id} />}
+
+      {useSkill !== null && (
+        <UseSkillDialog creatureId={c.id} skillId={useSkill} onClose={() => setUseSkill(null)} />
+      )}
+      {fateFor && (
+        <FateDialog creatureId={c.id} skillId={fateFor.skillId} statId={fateFor.statId} onClose={() => setFateFor(null)} />
+      )}
+    </div>
+  );
+}

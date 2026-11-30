@@ -1,0 +1,192 @@
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useCreatureSheet, useGame } from '@/game/GameContext';
+
+/** Pick a creature: everyone on the map or in your encounter, plus anyone you control. */
+export function CreaturePicker({
+  value,
+  onChange,
+  exclude,
+  allowNone = true,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  exclude?: bigint;
+  allowNone?: boolean;
+}) {
+  const g = useGame();
+  const options = g.creatures.filter(c => c.id !== exclude && (c.onMap || g.controls(c) || g.isSm));
+  return (
+    <Select value={value} onValueChange={onChange}>
+      <SelectTrigger className="w-full">
+        <SelectValue placeholder="No target" />
+      </SelectTrigger>
+      <SelectContent>
+        {allowNone && <SelectItem value="0">No target</SelectItem>}
+        {options.map(c => (
+          <SelectItem key={String(c.id)} value={String(c.id)}>
+            {c.name}
+            {g.isSm ? ` (lv ${c.level})` : ''}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Press a skill's action button: choose a target and say what you're trying. */
+export function UseSkillDialog({ creatureId, skillId, onClose }: { creatureId: bigint; skillId: bigint; onClose: () => void }) {
+  const g = useGame();
+  const sheet = useCreatureSheet(creatureId);
+  const def = g.skillById.get(skillId);
+  const level = sheet.skills.find(s => s.row.skillId === skillId)?.row.level ?? 0;
+  const [target, setTarget] = useState('0');
+  const [note, setNote] = useState('');
+  if (!def) return null;
+  const apCost = level * (g.settings.get('ap_cost_per_level')?.value ?? 1);
+  const needsTarget = def.dealsDamage || def.role === 'appraisal' || def.role === 'insight';
+  const costs = [
+    sheet.encounter && `${apCost} AP`,
+    def.usesMana && `${level * (g.settings.get('mana_cost_per_level')?.value ?? 1)} MP`,
+    def.usesStamina && `${level * (g.settings.get('stamina_cost_per_level')?.value ?? 1)} Stamina`,
+  ].filter(Boolean);
+
+  const submit = async () => {
+    await g.call(conn =>
+      conn.reducers.useSkill({ creatureId, skillId, targetId: BigInt(target), note: note.trim() })
+    );
+    onClose();
+  };
+
+  return (
+    <Dialog open onOpenChange={o => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            {def.name} <span className="text-primary">Lv. {level}</span>
+          </DialogTitle>
+          <DialogDescription>
+            {def.description}
+            {costs.length > 0 && ` Costs ${costs.join(', ')}.`}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label>Target{needsTarget ? '' : ' (optional)'}</Label>
+            <CreaturePicker value={target} onChange={setTarget} exclude={creatureId} />
+          </div>
+          {!def.dealsDamage && def.role !== 'insight' && def.role !== 'appraisal' && (
+            <div className="space-y-1">
+              <Label>What are you trying to do?</Label>
+              <Input value={note} onChange={e => setNote(e.target.value)} placeholder="pick the lock on the cellar door" />
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {def.dealsDamage
+              ? 'The target gets to defend or take it.'
+              : def.role === 'insight'
+                ? 'Insight is covert. The target only finds out if their Awareness beats your Obscurity.'
+                : def.role === 'appraisal'
+                  ? 'The target is asked whether to share. Obscurity is Fated either way.'
+                  : g.isSm
+                    ? 'Logged for the encounter.'
+                    : 'The System Master gets a pop-up to accept, decline or roll Fate.'}
+          </p>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={submit} disabled={needsTarget && target === '0'}>
+            Use {def.name}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** A Fate roll on a skill or stat: 1..target level, succeed at or under your level. */
+export function FateDialog({
+  creatureId,
+  skillId,
+  statId,
+  onClose,
+}: {
+  creatureId: bigint;
+  skillId?: bigint;
+  statId?: bigint;
+  onClose: () => void;
+}) {
+  const g = useGame();
+  const sheet = useCreatureSheet(creatureId);
+  const [target, setTarget] = useState('10');
+  const [opponent, setOpponent] = useState('0');
+  const [note, setNote] = useState('');
+  const name = skillId ? g.skillById.get(skillId)?.name : statId ? g.statById.get(statId)?.name : '?';
+  const level = skillId
+    ? (sheet.skills.find(s => s.row.skillId === skillId)?.row.level ?? 0)
+    : (sheet.stats.find(s => s.def.id === statId)?.row?.level ?? 1);
+  const t = Math.max(1, Number(target) || 1);
+  const chance = Math.min(100, Math.round((level / t) * 100));
+
+  const onOpponent = (v: string) => {
+    setOpponent(v);
+    const opp = g.creatureById.get(BigInt(v));
+    if (opp) setTarget(String(opp.level));
+  };
+
+  const submit = async () => {
+    await g.call(conn =>
+      conn.reducers.fateRoll({
+        creatureId,
+        skillId: skillId ?? 0n,
+        statId: statId ?? 0n,
+        targetLevel: t,
+        opponentId: BigInt(opponent),
+        note: note.trim(),
+      })
+    );
+    onClose();
+  };
+
+  return (
+    <Dialog open onOpenChange={o => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>
+            Fate roll: {name} <span className="text-primary">Lv. {level}</span>
+          </DialogTitle>
+          <DialogDescription>Rolls 1 to the target's level. You succeed on {level} or under.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label>Against a creature (optional)</Label>
+            <CreaturePicker value={opponent} onChange={onOpponent} exclude={creatureId} />
+          </div>
+          <div className="space-y-1">
+            <Label>Target level</Label>
+            <Input type="number" min={1} value={target} onChange={e => setTarget(e.target.value)} />
+          </div>
+          <div className="space-y-1">
+            <Label>Note</Label>
+            <Input value={note} onChange={e => setNote(e.target.value)} placeholder="climbing the wall" />
+          </div>
+          <p className="text-sm">
+            Chance: <span className="font-semibold text-primary">{chance}%</span>
+          </p>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={submit}>Roll Fate</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

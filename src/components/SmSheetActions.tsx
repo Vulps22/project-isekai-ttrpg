@@ -1,0 +1,174 @@
+import { useState } from 'react';
+import { Crown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useGame } from '@/game/GameContext';
+import { CreaturePicker } from './SkillDialogs';
+
+export const EVENT_KINDS: Record<string, { label: string; def?: 'stat' | 'skill'; amount?: string; text?: string }> = {
+  award_skill_xp: { label: 'Award skill XP', def: 'skill', amount: 'XP' },
+  award_stat_xp: { label: 'Award stat XP', def: 'stat', amount: 'XP' },
+  set_skill_level: { label: 'Set skill level', def: 'skill', amount: 'Level' },
+  set_stat_level: { label: 'Set stat level', def: 'stat', amount: 'Level' },
+  grant_skill: { label: 'Grant skill', def: 'skill', amount: 'At level' },
+  remove_skill: { label: 'Remove skill', def: 'skill' },
+  grant_title: { label: 'Grant title', text: 'Title' },
+  remove_title: { label: 'Remove title', text: 'Title' },
+  heal: { label: 'Heal', amount: 'HP' },
+  message: { label: 'Send a message', text: 'Message' },
+};
+
+/** SM-only buttons on every status window. Changes queue until the SM pushes. */
+export function SmSheetActions({ creatureId }: { creatureId: bigint }) {
+  const g = useGame();
+  const c = g.creatureById.get(creatureId);
+  const [kind, setKind] = useState('award_skill_xp');
+  const [defId, setDefId] = useState('');
+  const [amount, setAmount] = useState('100');
+  const [text, setText] = useState('');
+  const [killer, setKiller] = useState('0');
+  if (!c) return null;
+  const meta = EVENT_KINDS[kind];
+  const defs = meta.def === 'stat' ? g.stats : meta.def === 'skill' ? g.skills : [];
+
+  const send = (applyNow: boolean) =>
+    g.call(conn =>
+      conn.reducers.queueEvent({
+        kind,
+        creatureId,
+        otherId: 0n,
+        defId: meta.def && defId ? BigInt(defId) : 0n,
+        amount: meta.amount ? Number(amount) || 0 : 0,
+        text,
+        applyNow,
+      })
+    );
+
+  return (
+    <div className="space-y-2 rounded-lg border border-amber-400/30 bg-amber-400/5 p-3">
+      <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-amber-300">
+        <Crown className="size-3.5" /> System Master
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Select value={kind} onValueChange={k => { setKind(k); setDefId(''); }}>
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Object.entries(EVENT_KINDS).map(([k, v]) => (
+              <SelectItem key={k} value={k}>
+                {v.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {meta.def ? (
+          <Select value={defId} onValueChange={setDefId}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder={`Pick a ${meta.def}`} />
+            </SelectTrigger>
+            <SelectContent>
+              {defs.map(d => (
+                <SelectItem key={String(d.id)} value={String(d.id)}>
+                  {d.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : meta.text ? (
+          kind === 'remove_title' && c.titles.length ? (
+            <Select value={text} onValueChange={setText}>
+              <SelectTrigger className="w-full">
+                <SelectValue placeholder="Pick a title" />
+              </SelectTrigger>
+              <SelectContent>
+                {c.titles.map(t => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            <Input placeholder={meta.text} value={text} onChange={e => setText(e.target.value)} />
+          )
+        ) : (
+          <div />
+        )}
+        {meta.amount && (
+          <Input type="number" placeholder={meta.amount} value={amount} onChange={e => setAmount(e.target.value)} />
+        )}
+        {meta.amount && meta.def && <Input placeholder="Reason (optional)" value={text} onChange={e => setText(e.target.value)} />}
+      </div>
+      <div className="flex gap-2">
+        <Button size="sm" onClick={() => send(false)} disabled={!!meta.def && !defId}>
+          Queue
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => send(true)} disabled={!!meta.def && !defId}>
+          Apply now
+        </Button>
+      </div>
+
+      <div className="flex items-center gap-2 pt-1">
+        <div className="flex-1">
+          <CreaturePicker value={killer} onChange={setKiller} exclude={creatureId} allowNone={false} />
+        </div>
+        <Button
+          size="sm"
+          variant="destructive"
+          disabled={killer === '0'}
+          onClick={() => g.call(conn => conn.reducers.recordKill({ killerId: BigInt(killer), victimId: creatureId }))}
+        >
+          Killed by
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-2 pt-1">
+        {c.onMap ? (
+          <Button size="sm" variant="ghost" onClick={() => g.call(conn => conn.reducers.removeToken({ creatureId }))}>
+            Remove token
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              // Drop it on the first free square along the top rows.
+              const grid = g.map?.gridSize ?? 50;
+              const taken = new Set(g.creatures.filter(o => o.onMap).map(o => `${Math.floor(o.mapX / grid)},${Math.floor(o.mapY / grid)}`));
+              let i = 0;
+              while (taken.has(`${(i % 12) + 1},${Math.floor(i / 12) + 1}`)) i++;
+              const x = ((i % 12) + 1) * grid + grid / 2;
+              const y = (Math.floor(i / 12) + 1) * grid + grid / 2;
+              void g.call(conn => conn.reducers.placeToken({ creatureId, x, y }));
+            }}
+          >
+            Drop on map
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() =>
+            g.call(conn =>
+              conn.reducers.setPools({
+                creatureId,
+                hp: c.maxHp,
+                maxHp: c.maxHp,
+                mp: c.maxMp,
+                maxMp: c.maxMp,
+                stamina: c.maxStamina,
+                maxStamina: c.maxStamina,
+                ap: c.ap,
+                alive: true,
+              })
+            )
+          }
+        >
+          Full restore
+        </Button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,589 @@
+import { SenderError, t } from 'spacetimedb/server';
+import spacetimedb, { type Ctx } from '../schema';
+import {
+  activeEncounterFor,
+  addSkillXp,
+  canControl,
+  creatureSkillRow,
+  getCreature,
+  getSetting,
+  isSm,
+  linksOf,
+  logRoll,
+  notify,
+  notifyCreature,
+  responderFor,
+  rules,
+  rngOf,
+  skillByRole,
+  skillLevel,
+  skillLevelByRole,
+  smIdentities,
+  statLevel,
+  statLevelByRole,
+  requireControl,
+  requireSm,
+} from '../helpers';
+import { damageFraction, fate, luck, resolveAttack, rollDice, zeroHpTurns } from '../rules/rules';
+
+// ---------------------------------------------------------------------------
+// Fate rolls and Luck
+// ---------------------------------------------------------------------------
+
+/** Apply (and use up) any subtraction the creature earned from an enemy's missed Luck. */
+function takeLuckBonus(ctx: Ctx, creatureId: bigint, roll: number) {
+  const c = getCreature(ctx, creatureId);
+  if (c.luckBonus <= 0) return { roll, note: '' };
+  ctx.db.creature.id.update({ ...c, luckBonus: 0 });
+  return { roll: Math.max(1, roll - c.luckBonus), note: ` (−${c.luckBonus} from an enemy's missed Luck)` };
+}
+
+/**
+ * A Fate roll: the VTT rolls 1..target level and succeeds at or under the
+ * creature's level in the chosen skill (or stat).
+ */
+export const fateRoll = spacetimedb.reducer(
+  { creatureId: t.u64(), skillId: t.u64(), statId: t.u64(), targetLevel: t.u32(), opponentId: t.u64(), note: t.string() },
+  (ctx, { creatureId, skillId, statId, targetLevel, opponentId, note }) => {
+    const c = requireControl(ctx, creatureId);
+    let level: number;
+    let what: string;
+    if (skillId !== 0n) {
+      const def = ctx.db.skillDef.id.find(skillId);
+      if (!def) throw new SenderError('No such skill.');
+      level = skillLevel(ctx, creatureId, skillId);
+      if (level < 1) throw new SenderError(`${c.name} doesn't have ${def.name}.`);
+      what = def.name;
+    } else {
+      const def = ctx.db.statDef.id.find(statId);
+      if (!def) throw new SenderError('Pick a skill or a stat to roll.');
+      level = statLevel(ctx, creatureId, statId);
+      what = def.name;
+    }
+    const f = fate(rngOf(ctx), level, targetLevel);
+    const bonus = takeLuckBonus(ctx, creatureId, f.roll);
+    const success = bonus.roll <= level;
+    logRoll(ctx, {
+      creatureId,
+      skillId,
+      kind: 'fate',
+      text: `${c.name} rolled ${what} ${level} vs ${f.ceiling}: ${bonus.roll}${bonus.note}${note ? ` (${note})` : ''}`,
+      roll: bonus.roll,
+      ceiling: f.ceiling,
+      level,
+      success,
+      luckable: !success,
+      opponentId,
+    });
+    if (skillId !== 0n) recordUse(ctx, creatureId, skillId);
+  }
+);
+
+/** Use Luck on a failed Fate roll. No cooldown: a miss costs a penalty instead. */
+export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }) => {
+  const r = ctx.db.rollLog.id.find(rollId);
+  if (!r) throw new SenderError('No such roll.');
+  const c = requireControl(ctx, r.creatureId);
+  if (r.locked) throw new SenderError('The System Master has locked this roll.');
+  if (!r.luckable || r.success) throw new SenderError('Luck can only be used on a failed roll.');
+  const luckSkill = skillByRole(ctx, 'luck');
+  const luckLevel = skillLevel(ctx, r.creatureId, luckSkill?.id);
+  if (!luckSkill || luckLevel < 1) throw new SenderError(`${c.name} has no Luck skill.`);
+
+  const res = luck(rngOf(ctx), luckLevel, { roll: r.roll, ceiling: r.ceiling, level: r.level, success: false });
+  recordUse(ctx, r.creatureId, luckSkill.id);
+
+  if (!res.luckSuccess) {
+    logRoll(ctx, {
+      creatureId: r.creatureId,
+      skillId: luckSkill.id,
+      kind: 'luck',
+      text: `${c.name}'s Luck ${luckLevel} rolled ${res.luckRoll} of ${luckLevel * 2}: missed by ${res.penalty}`,
+      roll: res.luckRoll,
+      ceiling: luckLevel * 2,
+      level: luckLevel,
+      success: false,
+    });
+    const opp = r.opponentId !== 0n ? ctx.db.creature.id.find(r.opponentId) : undefined;
+    if (opp) {
+      ctx.db.creature.id.update({ ...opp, luckBonus: opp.luckBonus + res.penalty });
+      notifyCreature(ctx, opp.id, `${c.name}'s Luck backfired: ${opp.name} gets −${res.penalty} on their next roll.`);
+    } else {
+      for (const sm of smIdentities(ctx)) {
+        notify(ctx, sm, `${c.name}'s Luck missed by ${res.penalty}. Turn that into a consequence.`, 'request');
+      }
+    }
+    return;
+  }
+
+  ctx.db.rollLog.id.update({ ...r, roll: Math.max(0, res.newRoll), success: res.rescued, luckable: !res.rescued });
+  logRoll(ctx, {
+    creatureId: r.creatureId,
+    skillId: luckSkill.id,
+    kind: 'luck',
+    text: `${c.name}'s Luck rolled ${res.luckRoll}: the ${r.roll} becomes ${res.newRoll}, ${res.rescued ? 'a success!' : 'still a fail'}`,
+    roll: res.luckRoll,
+    ceiling: luckLevel * 2,
+    level: luckLevel,
+    success: res.rescued,
+  });
+  // A rescued attack lands, with the new roll setting the damage.
+  if (res.rescued && r.kind === 'attack' && r.opponentId !== 0n) {
+    applyHit(ctx, r.creatureId, r.opponentId, r.skillId, Math.max(1, res.newRoll), r.ceiling);
+  }
+});
+
+/** SM disadvantage: the roll becomes a guaranteed loss and Luck can't save it. */
+export const smDisadvantage = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }) => {
+  requireSm(ctx);
+  const r = ctx.db.rollLog.id.find(rollId);
+  if (!r) throw new SenderError('No such roll.');
+  ctx.db.rollLog.id.update({ ...r, locked: true, success: false, luckable: false, text: `${r.text} [SM: disadvantage]` });
+  notifyCreature(ctx, r.creatureId, 'The System Master pressed disadvantage. That roll fails.');
+});
+
+// ---------------------------------------------------------------------------
+// Using a skill
+// ---------------------------------------------------------------------------
+
+/** Log a skill press: counts towards the kill XP split in an encounter, or earns use XP outside one. */
+export function recordUse(ctx: Ctx, creatureId: bigint, skillId: bigint) {
+  const enc = activeEncounterFor(ctx, creatureId);
+  if (enc) {
+    ctx.db.actionLog.insert({ id: 0n, encounterId: enc.id, creatureId, skillId, at: ctx.timestamp });
+  } else {
+    const xp = getSetting(ctx, 'use_xp');
+    if (xp > 0 && creatureSkillRow(ctx, creatureId, skillId)) addSkillXp(ctx, creatureId, skillId, xp);
+  }
+}
+
+/** Pay a skill's costs: AP in an encounter, plus MP or Stamina if it uses them. */
+function payCosts(ctx: Ctx, creatureId: bigint, skillId: bigint, level: number) {
+  const def = ctx.db.skillDef.id.find(skillId)!;
+  const c = getCreature(ctx, creatureId);
+  const next = { ...c };
+  if (activeEncounterFor(ctx, creatureId)) {
+    const ap = level * getSetting(ctx, 'ap_cost_per_level');
+    if (c.ap < ap) throw new SenderError(`${def.name} needs ${ap} AP and ${c.name} has ${c.ap}.`);
+    next.ap -= ap;
+  }
+  if (def.usesMana) {
+    const mp = level * getSetting(ctx, 'mana_cost_per_level');
+    if (c.mp < mp) throw new SenderError(`${def.name} needs ${mp} MP and ${c.name} has ${c.mp}.`);
+    next.mp -= mp;
+  }
+  if (def.usesStamina) {
+    const st = level * getSetting(ctx, 'stamina_cost_per_level');
+    if (c.stamina < st) throw new SenderError(`${def.name} needs ${st} Stamina and ${c.name} has ${c.stamina}.`);
+    next.stamina -= st;
+  }
+  ctx.db.creature.id.update(next);
+}
+
+/**
+ * The main action button. Attacks go to the defender to answer, Appraisal and
+ * Insight run their own flows, and anything else a player does pops up for the
+ * SM to accept, decline or roll Fate.
+ */
+export const useSkill = spacetimedb.reducer(
+  { creatureId: t.u64(), skillId: t.u64(), targetId: t.u64(), note: t.string() },
+  (ctx, { creatureId, skillId, targetId, note }) => {
+    const c = requireControl(ctx, creatureId);
+    if (!c.alive || c.hp <= 0) throw new SenderError(`${c.name} can't act at zero HP. Try Luck.`);
+    const def = ctx.db.skillDef.id.find(skillId);
+    if (!def) throw new SenderError('No such skill.');
+    const level = skillLevel(ctx, creatureId, skillId);
+    if (level < 1) throw new SenderError(`${c.name} doesn't have ${def.name}.`);
+    const target = targetId !== 0n ? getCreature(ctx, targetId) : undefined;
+
+    if ((def.role === 'appraisal' || def.role === 'insight') && target) {
+      recordUse(ctx, creatureId, skillId);
+      if (def.role === 'insight') resolveAppraisal(ctx, creatureId, targetId, skillId, ['basics', 'stats', 'skills', 'xp'], [], true);
+      else requestAppraisal(ctx, creatureId, targetId, skillId);
+      return;
+    }
+
+    payCosts(ctx, creatureId, skillId, level);
+    recordUse(ctx, creatureId, skillId);
+
+    if (def.dealsDamage && target) {
+      const req = ctx.db.request.insert({
+        id: 0n,
+        kind: 'attack',
+        status: 'pending',
+        requester: ctx.sender,
+        responder: responderFor(ctx, target.id),
+        actorId: creatureId,
+        targetId: target.id,
+        skillId,
+        text: `${c.name} attacks ${target.name} with ${def.name} (level ${level}).`,
+        result: '',
+        createdAt: ctx.timestamp,
+      });
+      notify(ctx, req.responder, `${req.text} Defend or take it?`, 'request', req.id);
+      return;
+    }
+
+    const what = `${c.name} uses ${def.name}${target ? ` on ${target.name}` : ''}${note ? `: ${note}` : ''}`;
+    if (target) notifyCreature(ctx, target.id, `${what}.`);
+    if (!isSm(ctx)) {
+      const sm = smIdentities(ctx)[0];
+      if (sm) {
+        const req = ctx.db.request.insert({
+          id: 0n,
+          kind: 'action',
+          status: 'pending',
+          requester: ctx.sender,
+          responder: sm,
+          actorId: creatureId,
+          targetId,
+          skillId,
+          text: `${what}.`,
+          result: '',
+          createdAt: ctx.timestamp,
+        });
+        notify(ctx, sm, req.text, 'request', req.id);
+      }
+    }
+  }
+);
+
+// ---------------------------------------------------------------------------
+// Attacks
+// ---------------------------------------------------------------------------
+
+/** Best resistance against an element: plain Resistance or a matching named resistance skill. */
+function resistanceFor(ctx: Ctx, defenderId: bigint, element: string) {
+  let level = statLevelByRole(ctx, defenderId, 'resistance');
+  let skillId = 0n;
+  if (element) {
+    for (const s of [...ctx.db.skillDef.iter()]) {
+      if (s.role !== 'resistance' || s.element !== element) continue;
+      const lv = skillLevel(ctx, defenderId, s.id);
+      if (lv > level) { level = lv; skillId = s.id; }
+    }
+  }
+  return { level, skillId };
+}
+
+function damageDice(ctx: Ctx, attackerId: bigint, skillId: bigint) {
+  const def = ctx.db.skillDef.id.find(skillId)!;
+  const statId = def.damageStatId !== 0n ? def.damageStatId : linksOf(ctx, skillId)[0]?.statId;
+  return statLevel(ctx, attackerId, statId);
+}
+
+/** Land a hit for a given attacker roll: roll dice, trim by Resistance, take HP. */
+function applyHit(ctx: Ctx, attackerId: bigint, defenderId: bigint, skillId: bigint, roll: number, resistance: number) {
+  const a = getCreature(ctx, attackerId);
+  const d = getCreature(ctx, defenderId);
+  const def = ctx.db.skillDef.id.find(skillId);
+  const level = skillLevel(ctx, attackerId, skillId);
+  const raw = rollDice(rngOf(ctx), damageDice(ctx, attackerId, skillId), level);
+  const fraction = damageFraction(roll, resistance, rules(ctx));
+  const damage = Math.max(1, Math.round(raw * fraction));
+  takeDamage(ctx, d.id, damage);
+  const msg = `${a.name}'s ${def?.name ?? 'attack'} hits ${d.name} for ${damage} (${raw} rolled, ${Math.round(fraction * 100)}% through).`;
+  notifyCreature(ctx, a.id, msg);
+  notifyCreature(ctx, d.id, msg);
+}
+
+export function takeDamage(ctx: Ctx, creatureId: bigint, damage: number) {
+  const d = getCreature(ctx, creatureId);
+  const hp = d.hp - damage;
+  if (hp <= 0 && d.hp > 0) {
+    const turns = zeroHpTurns(d.level);
+    ctx.db.creature.id.update({ ...d, hp: 0, zeroHpTurns: turns, reviveTried: false });
+    notifyCreature(ctx, d.id, `${d.name} is at zero HP. ${turns} turn${turns === 1 ? '' : 's'} to Luck back, or die.`);
+  } else {
+    ctx.db.creature.id.update({ ...d, hp: Math.max(0, hp) });
+  }
+}
+
+function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint; skillId: bigint }, defend: boolean) {
+  const a = getCreature(ctx, req.actorId);
+  const d = getCreature(ctx, req.targetId);
+  const def = ctx.db.skillDef.id.find(req.skillId);
+  if (!def) throw new SenderError('That skill no longer exists.');
+  const attackLevel = skillLevel(ctx, a.id, def.id);
+  const rng = rngOf(ctx);
+
+  // 1. Defence: Fate Reaction against the attack, paying AP like any skill.
+  if (defend) {
+    const reaction = skillByRole(ctx, 'reaction');
+    const rLevel = skillLevel(ctx, d.id, reaction?.id);
+    if (!reaction || rLevel < 1) throw new SenderError(`${d.name} has no Reaction skill.`);
+    if (activeEncounterFor(ctx, d.id)) {
+      const ap = rLevel * getSetting(ctx, 'ap_cost_per_level');
+      if (d.ap < ap) throw new SenderError(`${d.name} needs ${ap} AP to react and has ${d.ap}.`);
+      ctx.db.creature.id.update({ ...d, ap: d.ap - ap });
+    }
+    recordUse(ctx, d.id, reaction.id);
+    const f = fate(rng, rLevel, attackLevel);
+    logRoll(ctx, {
+      creatureId: d.id,
+      skillId: reaction.id,
+      kind: 'defend',
+      text: `${d.name} defends with Reaction ${rLevel} vs ${attackLevel}: ${f.roll}`,
+      roll: f.roll,
+      ceiling: f.ceiling,
+      level: rLevel,
+      success: f.success,
+      // The hit resolves straight after, so Luck can't undo a failed defence yet.
+      luckable: false,
+      opponentId: a.id,
+    });
+    if (f.success) {
+      notifyCreature(ctx, a.id, `${d.name} reacted in time. ${def.name} misses.`);
+      return 'defended';
+    }
+  }
+
+  // 2. Immunity: the only thing that goes below the damage floor.
+  for (const s of [...ctx.db.skillDef.iter()]) {
+    if (s.role !== 'immunity' || !s.element || s.element !== def.element) continue;
+    const lv = skillLevel(ctx, d.id, s.id);
+    if (lv < 1) continue;
+    const f = fate(rng, lv, attackLevel);
+    recordUse(ctx, d.id, s.id);
+    logRoll(ctx, {
+      creatureId: d.id,
+      skillId: s.id,
+      kind: 'immunity',
+      text: `${d.name}'s ${s.name} ${lv} vs ${attackLevel}: ${f.roll}`,
+      roll: f.roll,
+      ceiling: f.ceiling,
+      level: lv,
+      success: f.success,
+    });
+    if (f.success) {
+      notifyCreature(ctx, a.id, `${d.name} is immune. ${def.name} does nothing.`);
+      return 'immune';
+    }
+  }
+
+  // 3. Passive Resistance: the attacker rolls 1..Resistance and needs their level or under.
+  const res = resistanceFor(ctx, d.id, def.element);
+  if (res.skillId !== 0n) recordUse(ctx, d.id, res.skillId);
+  const out = resolveAttack(rng, attackLevel, damageDice(ctx, a.id, def.id), res.level, rules(ctx));
+  const bonus = takeLuckBonus(ctx, a.id, out.roll);
+  const landed = bonus.roll <= attackLevel;
+  const row = logRoll(ctx, {
+    creatureId: a.id,
+    skillId: def.id,
+    kind: 'attack',
+    text: `${a.name}'s ${def.name} ${attackLevel} vs ${d.name}'s Resistance ${res.level}: ${bonus.roll}${bonus.note}`,
+    roll: bonus.roll,
+    ceiling: out.resistance,
+    level: attackLevel,
+    success: landed,
+    luckable: !landed,
+    opponentId: d.id,
+  });
+  if (!landed) {
+    notifyCreature(ctx, a.id, `${def.name} failed to get through ${d.name}'s Resistance. Luck may still save it.`);
+    return 'resisted';
+  }
+  applyHit(ctx, a.id, d.id, def.id, row.roll, out.resistance);
+  return 'hit';
+}
+
+// ---------------------------------------------------------------------------
+// Appraisal and Insight
+// ---------------------------------------------------------------------------
+
+const APPRAISAL_SECTIONS = ['basics', 'stats'];
+
+function requestAppraisal(ctx: Ctx, viewerId: bigint, targetId: bigint, skillId: bigint) {
+  const v = getCreature(ctx, viewerId);
+  const tgt = getCreature(ctx, targetId);
+  const req = ctx.db.request.insert({
+    id: 0n,
+    kind: 'appraisal',
+    status: 'pending',
+    requester: ctx.sender,
+    responder: responderFor(ctx, targetId),
+    actorId: viewerId,
+    targetId,
+    skillId,
+    text: `${v.name} would like to appraise ${tgt.name}.`,
+    result: '',
+    createdAt: ctx.timestamp,
+  });
+  notify(ctx, req.responder, req.text, 'request', req.id);
+}
+
+function snapshotOf(ctx: Ctx, targetId: bigint, sections: Set<string>, fineGrained: boolean) {
+  const c = getCreature(ctx, targetId);
+  const round = (xp: number) => (fineGrained ? Math.round(xp * 1000) / 1000 : Math.round(xp));
+  const snap: Record<string, unknown> = {};
+  if (sections.has('basics')) {
+    snap.basics = { name: c.name, species: c.species, age: c.age, className: c.className, titles: c.titles, level: c.level };
+  }
+  if (sections.has('stats')) {
+    snap.stats = [...ctx.db.creatureStat.byCreature.filter(targetId)].map(r => ({
+      name: ctx.db.statDef.id.find(r.statId)?.name ?? '?',
+      level: r.level,
+      ...(sections.has('xp') ? { xp: round(r.xp) } : {}),
+    }));
+  }
+  if (sections.has('skills')) {
+    snap.skills = [...ctx.db.creatureSkill.byCreature.filter(targetId)].map(r => ({
+      name: ctx.db.skillDef.id.find(r.skillId)?.name ?? '?',
+      level: r.level,
+      ...(sections.has('xp') ? { xp: round(r.xp) } : {}),
+    }));
+  }
+  return JSON.stringify(snap);
+}
+
+/**
+ * Fate the viewer's Appraisal or Insight against the target's Obscurity.
+ * Revealed is what the target chose to share; Perceived is what Obscurity
+ * failed to hide.
+ */
+function resolveAppraisal(
+  ctx: Ctx,
+  viewerId: bigint,
+  targetId: bigint,
+  skillId: bigint,
+  allowed: string[],
+  shared: string[],
+  covert: boolean
+) {
+  const v = getCreature(ctx, viewerId);
+  const tgt = getCreature(ctx, targetId);
+  const def = ctx.db.skillDef.id.find(skillId)!;
+  const level = skillLevel(ctx, viewerId, skillId);
+  const obscurity = statLevelByRole(ctx, targetId, 'obscurity');
+  const rng = rngOf(ctx);
+  const f = fate(rng, level, obscurity);
+  const revealed = allowed.filter(s => shared.includes(s));
+  const perceived = f.success ? allowed.filter(s => !shared.includes(s)) : [];
+  const fineGrained = def.role === 'insight' && f.success && level >= getSetting(ctx, 'fine_grained_level');
+  const viewer = v.owner ?? ctx.sender;
+
+  ctx.db.appraisal.insert({
+    id: 0n,
+    viewer,
+    viewerCreatureId: viewerId,
+    targetId,
+    skillName: def.name,
+    roll: f.roll,
+    ceiling: f.ceiling,
+    success: f.success,
+    revealed,
+    perceived,
+    fineGrained,
+    snapshot: snapshotOf(ctx, targetId, new Set([...revealed, ...perceived]), fineGrained),
+    createdAt: ctx.timestamp,
+  });
+  notify(
+    ctx,
+    viewer,
+    `${def.name} on ${tgt.name}: ${f.success ? 'you see through' : "Obscurity holds"} (${f.roll} vs your ${level}).`
+  );
+
+  // Insight is covert, unless the target is more observant than the user is hidden.
+  if (covert) {
+    const awareness = statLevelByRole(ctx, targetId, 'awareness');
+    const myObscurity = statLevelByRole(ctx, viewerId, 'obscurity');
+    if (fate(rng, awareness, myObscurity).success) {
+      notifyCreature(ctx, targetId, `You feel ${v.name} using Insight on ${tgt.name}.`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Answering requests
+// ---------------------------------------------------------------------------
+
+/**
+ * Answer a pop-up. Appraisal: yes, no or choose (with sections). Action:
+ * accept, decline or fate (with a target level). Attack: defend or take.
+ */
+export const respondRequest = spacetimedb.reducer(
+  { requestId: t.u64(), response: t.string(), sections: t.array(t.string()), targetLevel: t.u32() },
+  (ctx, { requestId, response, sections, targetLevel }) => {
+    const req = ctx.db.request.id.find(requestId);
+    if (!req) throw new SenderError('No such request.');
+    if (req.status !== 'pending') throw new SenderError('That has already been answered.');
+    const mine =
+      req.responder.isEqual(ctx.sender) ||
+      (isSm(ctx) && isSm(ctx, req.responder)) ||
+      (req.kind !== 'action' && canControl(ctx, req.targetId));
+    if (!mine) throw new SenderError("That request isn't yours to answer.");
+
+    let result = response;
+    if (req.kind === 'appraisal') {
+      const shared = response === 'yes' ? APPRAISAL_SECTIONS : response === 'choose' ? sections : [];
+      resolveAppraisal(ctx, req.actorId, req.targetId, req.skillId, APPRAISAL_SECTIONS, shared, false);
+      result = response === 'choose' ? `shared ${shared.join(', ') || 'nothing'}` : response;
+    } else if (req.kind === 'action') {
+      const actor = getCreature(ctx, req.actorId);
+      if (response === 'fate') {
+        const level = skillLevel(ctx, req.actorId, req.skillId);
+        const f = fate(rngOf(ctx), level, targetLevel);
+        const bonus = takeLuckBonus(ctx, req.actorId, f.roll);
+        const success = bonus.roll <= level;
+        logRoll(ctx, {
+          creatureId: req.actorId,
+          skillId: req.skillId,
+          kind: 'fate',
+          text: `${req.text} Fate ${level} vs ${f.ceiling}: ${bonus.roll}${bonus.note}`,
+          roll: bonus.roll,
+          ceiling: f.ceiling,
+          level,
+          success,
+          luckable: !success,
+          opponentId: req.targetId,
+        });
+        result = success ? 'fate: success' : 'fate: fail';
+        notifyCreature(ctx, actor.id, `System Master rolled Fate: ${success ? 'success' : 'fail'} (${bonus.roll} vs ${level}).`);
+      } else {
+        notifyCreature(ctx, actor.id, `System Master ${response === 'accept' ? 'accepted' : 'declined'}: ${req.text}`);
+      }
+    } else if (req.kind === 'attack') {
+      result = resolveAttackRequest(ctx, req, response === 'defend');
+    }
+    ctx.db.request.id.update({ ...req, status: 'done', result });
+    // Clear the pop-up notification now it's answered.
+    for (const n of [...ctx.db.notification.iter()]) if (n.requestId === requestId) ctx.db.notification.id.delete(n.id);
+  }
+);
+
+export const dismissNotification = spacetimedb.reducer({ id: t.u64() }, (ctx, { id }) => {
+  const n = ctx.db.notification.id.find(id);
+  if (n && n.recipient.isEqual(ctx.sender)) ctx.db.notification.id.delete(id);
+});
+
+export const clearNotifications = spacetimedb.reducer(ctx => {
+  for (const n of [...ctx.db.notification.byRecipient.filter(ctx.sender)]) {
+    if (n.requestId === 0n) ctx.db.notification.id.delete(n.id);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Zero HP
+// ---------------------------------------------------------------------------
+
+/** At zero HP, each turn you may Luck your way back to 1 HP. */
+export const reviveWithLuck = spacetimedb.reducer({ creatureId: t.u64() }, (ctx, { creatureId }) => {
+  const c = requireControl(ctx, creatureId);
+  if (!c.alive) throw new SenderError(`${c.name} is dead.`);
+  if (c.hp > 0) throw new SenderError(`${c.name} isn't at zero HP.`);
+  if (c.reviveTried) throw new SenderError('Already tried this turn.');
+  const lv = skillLevelByRole(ctx, creatureId, 'luck');
+  if (lv < 1) throw new SenderError(`${c.name} has no Luck skill.`);
+  const f = fate(rngOf(ctx), lv, lv * 2);
+  logRoll(ctx, {
+    creatureId,
+    kind: 'revive',
+    text: `${c.name} tries to Luck back from zero HP: ${f.roll} of ${lv * 2}, needs ${lv}`,
+    roll: f.roll,
+    ceiling: f.ceiling,
+    level: lv,
+    success: f.success,
+  });
+  ctx.db.creature.id.update({ ...c, reviveTried: true, hp: f.success ? 1 : 0, zeroHpTurns: f.success ? 0 : c.zeroHpTurns });
+  if (f.success) notifyCreature(ctx, creatureId, `${c.name} is alive by sheer dumb luck. 1 HP.`);
+});
