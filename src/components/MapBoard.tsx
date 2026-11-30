@@ -24,7 +24,15 @@ interface View {
  * - Drag a token you control to move it; it snaps to the grid.
  * - The map starts scaled to fit the table; "Fit" puts it back.
  */
-export function MapBoard({ selected, onSelect }: { selected?: bigint; onSelect: (id: bigint) => void }) {
+export function MapBoard({
+  selected,
+  target,
+  onSelect,
+}: {
+  selected?: bigint;
+  target?: bigint;
+  onSelect: (id: bigint) => void;
+}) {
   const g = useGame();
   const boxRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
@@ -166,6 +174,7 @@ export function MapBoard({ selected, onSelect }: { selected?: bigint; onSelect: 
                 'absolute grid place-items-center overflow-hidden rounded-full border-2 bg-secondary font-bold shadow-lg',
                 c.owner ? 'border-primary' : 'border-red-400',
                 selected === c.id && 'ring-4 ring-primary/60',
+                target === c.id && 'outline-dashed outline-3 outline-offset-4 outline-red-400',
                 !c.alive && 'grayscale opacity-60',
                 canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
               )}

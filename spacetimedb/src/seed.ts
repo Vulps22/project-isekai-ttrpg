@@ -36,6 +36,7 @@ const SKILLS: SeedSkill[] = [
   { name: 'Sneak', description: 'Slip past unseen', feeds: ['Obscurity'] },
   { name: 'Invisibility', description: 'Vanish outright', usesMana: true, feeds: ['Obscurity', 'Intelligence'] },
   { name: 'Shield Block', description: 'Take the hit on a shield', feeds: ['Resistance', 'Strength'] },
+  { name: 'Punch', description: 'Throw a punch. Everyone can', element: 'physical', dealsDamage: true, damageStat: 'Strength', starter: true, feeds: ['Strength'] },
   { name: 'Sword', description: 'Swing a sword', dealsDamage: true, damageStat: 'Strength', feeds: ['Strength', 'Agility'] },
   { name: 'Fireball', description: 'Hurl a ball of fire', element: 'heat', usesMana: true, dealsDamage: true, damageStat: 'Intelligence', feeds: ['Intelligence'] },
   { name: 'Cooking', description: 'Make food worth eating', feeds: ['Intelligence', 'Agility'] },
@@ -54,13 +55,27 @@ export function seedDefaults(ctx: Ctx) {
     if (!ctx.db.setting.key.find(key)) ctx.db.setting.insert({ key, value, label });
   }
   if (!ctx.db.mapState.id.find(0)) ctx.db.mapState.insert({ id: 0, imageUrl: '', gridSize: 50 });
-  if (ctx.db.statDef.count() > 0n) return;
 
-  const statIds = new Map<string, bigint>();
-  for (const [name, role, description] of STATS) {
-    statIds.set(name, ctx.db.statDef.insert({ id: 0n, name, role, description }).id);
+  const fresh = ctx.db.statDef.count() === 0n;
+  if (fresh) {
+    for (const [name, role, description] of STATS) ctx.db.statDef.insert({ id: 0n, name, role, description });
   }
+  addMissingSeedSkills(ctx, fresh);
+}
+
+/**
+ * Add any seed skill this database hasn't had yet, so new built-in skills reach
+ * existing games. Each seed skill is offered once: if the SM later deletes or
+ * renames it, it stays gone. New starter skills are granted to every creature.
+ */
+function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
+  const statIds = new Map([...ctx.db.statDef.iter()].map(s => [s.name, s.id]));
+  const existing = new Set([...ctx.db.skillDef.iter()].map(s => s.name));
+  const creatures = [...ctx.db.creature.iter()];
   for (const s of SKILLS) {
+    if (ctx.db.seedApplied.name.find(s.name)) continue;
+    ctx.db.seedApplied.insert({ name: s.name });
+    if (existing.has(s.name)) continue;
     const skill = ctx.db.skillDef.insert({
       id: 0n,
       name: s.name,
@@ -70,11 +85,15 @@ export function seedDefaults(ctx: Ctx) {
       usesMana: s.usesMana ?? false,
       usesStamina: s.usesStamina ?? false,
       dealsDamage: s.dealsDamage ?? false,
-      damageStatId: s.damageStat ? statIds.get(s.damageStat)! : 0n,
+      damageStatId: (s.damageStat && statIds.get(s.damageStat)) || 0n,
       starter: s.starter ?? false,
     });
     for (const stat of s.feeds) {
-      ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId: statIds.get(stat)!, weight: 1 });
+      const statId = statIds.get(stat);
+      if (statId !== undefined) ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId, weight: 1 });
+    }
+    if (!fresh && skill.starter) {
+      for (const c of creatures) ctx.db.creatureSkill.insert({ id: 0n, creatureId: c.id, skillId: skill.id, xp: 0, level: 1 });
     }
   }
 }

@@ -1,15 +1,15 @@
 import { useState } from 'react';
-import { Bell, Crown } from 'lucide-react';
+import { Crown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useGame } from '@/game/GameContext';
 import { AdminPage } from '@/components/AdminPage';
 import { AppraisalView } from '@/components/AppraisalView';
 import { EncounterTracker } from '@/components/EncounterTracker';
+import { ActionBar } from '@/components/ActionBar';
 import { MapBoard } from '@/components/MapBoard';
 import { Requests } from '@/components/Requests';
 import { RollLog } from '@/components/RollLog';
@@ -69,60 +69,40 @@ function NewCharacter() {
   );
 }
 
-function NotificationBell() {
-  const g = useGame();
-  const [open, setOpen] = useState(false);
-  const list = [...g.notifications].sort((a, b) => Number(b.id - a.id));
-  return (
-    <div className="relative">
-      <Button variant="ghost" size="icon" onClick={() => setOpen(o => !o)} title="Notifications">
-        <Bell />
-        {list.length > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
-            {list.length > 99 ? '99' : list.length}
-          </span>
-        )}
-      </Button>
-      {open && (
-        <div className="system-panel absolute right-0 z-50 mt-2 w-96 bg-popover p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Notifications</span>
-            <Button size="xs" variant="ghost" onClick={() => g.call(conn => conn.reducers.clearNotifications({}))}>
-              Clear
-            </Button>
-          </div>
-          <ScrollArea className="h-80">
-            {list.length === 0 && <p className="text-sm text-muted-foreground">Nothing yet.</p>}
-            <ul className="space-y-1 pr-2">
-              {list.map(n => (
-                <li key={String(n.id)} className="flex gap-2 rounded bg-muted/40 px-2 py-1 text-sm">
-                  <span className="flex-1">{n.text}</span>
-                  {n.requestId === 0n && (
-                    <button className="text-muted-foreground hover:text-foreground" onClick={() => g.call(conn => conn.reducers.dismissNotification({ id: n.id }))}>
-                      ×
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </ScrollArea>
-        </div>
-      )}
-    </div>
-  );
-}
-
 function TablePage() {
   const g = useGame();
   const mine = g.creatures.filter(c => c.owner && c.owner.toHexString() === g.identity?.toHexString());
   const [selected, setSelected] = useState<bigint>();
+  const [actorSel, setActorSel] = useState<bigint>();
+  const [targetSel, setTargetSel] = useState<bigint>();
   const focus = selected !== undefined && g.creatureById.has(selected) ? selected : mine[0]?.id;
   const focused = focus !== undefined ? g.creatureById.get(focus) : undefined;
+
+  // Whose turn is it? If it's a creature I control, I'm acting as it.
+  const enc = g.encounters.find(e => e.active);
+  const order = enc ? g.participants.filter(p => p.encounterId === enc.id).sort((a, b) => a.order - b.order) : [];
+  const turnId = enc && order.length ? order[enc.turnIndex % order.length].creatureId : undefined;
+  const turnCreature = turnId !== undefined ? g.creatureById.get(turnId) : undefined;
+  const onTurn = g.controls(turnCreature) ? turnCreature : undefined;
+  const chosenActor = actorSel !== undefined ? g.creatureById.get(actorSel) : undefined;
+  const actor = onTurn ?? (g.controls(chosenActor) ? chosenActor : undefined) ?? mine[0];
+
+  /** A click picks who you look at; it also picks who acts, or who gets targeted. */
+  const select = (id: bigint) => {
+    setSelected(id);
+    const c = g.creatureById.get(id);
+    if (onTurn || !g.controls(c)) {
+      if (id !== actor?.id) setTargetSel(id);
+    } else {
+      setActorSel(id);
+    }
+  };
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_420px]">
       <div className="min-w-0 space-y-4">
-        <MapBoard selected={focus} onSelect={setSelected} />
+        {actor && <ActionBar actorId={actor.id} targetId={targetSel} onTarget={setTargetSel} />}
+        <MapBoard selected={focus} target={targetSel !== actor?.id ? targetSel : undefined} onSelect={select} />
         <div className="grid gap-4 md:grid-cols-2">
           <EncounterTracker />
           <RollLog />
@@ -133,7 +113,7 @@ function TablePage() {
         {mine.length > 1 && (
           <div className="flex flex-wrap gap-1">
             {mine.map(c => (
-              <Button key={String(c.id)} size="sm" variant={c.id === focus ? 'default' : 'outline'} onClick={() => setSelected(c.id)}>
+              <Button key={String(c.id)} size="sm" variant={c.id === focus ? 'default' : 'outline'} onClick={() => select(c.id)}>
                 {c.name}
               </Button>
             ))}
@@ -186,7 +166,6 @@ export default function App() {
             </Badge>
           )}
           {!g.connected && <Badge variant="destructive">Reconnecting</Badge>}
-          <NotificationBell />
         </div>
       </header>
       <TabsContent value="table">

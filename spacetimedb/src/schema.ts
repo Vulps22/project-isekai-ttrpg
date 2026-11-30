@@ -331,7 +331,11 @@ export const appraisal = table(
   }
 );
 
+/** Built-in skills this database has already been given (private). */
+export const seedApplied = table({ name: 'seed_applied' }, { name: t.string().primaryKey() });
+
 const spacetimedb = schema({
+  seedApplied,
   player,
   setting,
   mapState,

@@ -39,12 +39,22 @@ export function CreaturePicker({
 }
 
 /** Press a skill's action button: choose a target and say what you're trying. */
-export function UseSkillDialog({ creatureId, skillId, onClose }: { creatureId: bigint; skillId: bigint; onClose: () => void }) {
+export function UseSkillDialog({
+  creatureId,
+  skillId,
+  initialTarget,
+  onClose,
+}: {
+  creatureId: bigint;
+  skillId: bigint;
+  initialTarget?: bigint;
+  onClose: () => void;
+}) {
   const g = useGame();
   const sheet = useCreatureSheet(creatureId);
   const def = g.skillById.get(skillId);
   const level = sheet.skills.find(s => s.row.skillId === skillId)?.row.level ?? 0;
-  const [target, setTarget] = useState('0');
+  const [target, setTarget] = useState(initialTarget !== undefined ? String(initialTarget) : '0');
   const [note, setNote] = useState('');
   if (!def) return null;
   const apCost = level * (g.settings.get('ap_cost_per_level')?.value ?? 1);

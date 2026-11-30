@@ -188,6 +188,11 @@ export const RollLog = __t.object("RollLog", {
 });
 export type RollLog = __Infer<typeof RollLog>;
 
+export const SeedApplied = __t.object("SeedApplied", {
+  name: __t.string(),
+});
+export type SeedApplied = __Infer<typeof SeedApplied>;
+
 export const Setting = __t.object("Setting", {
   key: __t.string(),
   value: __t.f64(),

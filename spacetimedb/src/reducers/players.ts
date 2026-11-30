@@ -8,6 +8,8 @@ export const init = spacetimedb.init(ctx => {
 });
 
 export const onConnect = spacetimedb.clientConnected(ctx => {
+  // Picks up built-in skills and settings added since this database was created.
+  seedDefaults(ctx);
   const p = ctx.db.player.identity.find(ctx.sender);
   if (p) ctx.db.player.identity.update({ ...p, online: true });
 });

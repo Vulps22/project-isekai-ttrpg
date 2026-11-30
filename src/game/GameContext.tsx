@@ -23,6 +23,21 @@ import type {
 } from '@/module_bindings/types';
 import { chime } from './chime';
 
+/** Pop-ups that arrive together (say, the SM applying the queue) show one at a time. */
+const POPUP_SPACING_MS = 2000;
+let nextPopupAt = 0;
+function popup(n: Notification) {
+  const now = Date.now();
+  const at = Math.max(now, nextPopupAt);
+  nextPopupAt = at + POPUP_SPACING_MS;
+  setTimeout(() => {
+    chime();
+    if (n.kind === 'levelup') toast.success(n.text);
+    else if (n.kind === 'request') toast.warning(n.text);
+    else toast(n.text);
+  }, at - now);
+}
+
 export interface Game {
   ready: boolean;
   connected: boolean;
@@ -77,7 +92,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [appraisals] = useTable(tables.myAppraisals);
   const [queue] = useTable(tables.smQueue);
 
-  // Each new notification pops up with the same-pitch chime.
+  // Each new notification pops up with the same-pitch chime, 2 seconds apart.
   // Rows replayed when the subscription first loads are old news: no chime.
   const seen = useRef(new Set<string>());
   const readyRef = useRef(false);
@@ -87,10 +102,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (seen.current.has(key)) return;
       seen.current.add(key);
       if (!readyRef.current) return;
-      chime();
-      if (n.kind === 'levelup') toast.success(n.text);
-      else if (n.kind === 'request') toast.warning(n.text);
-      else toast(n.text);
+      popup(n);
     },
   });
 
