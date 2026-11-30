@@ -4,13 +4,15 @@ import { Button } from '@/components/ui/button';
 import { useGame } from '@/game/GameContext';
 import { AppraisalView } from './AppraisalView';
 import { NoteDetail } from './Notes';
+import { RuleDetail } from './RuleDetail';
 
 /** Something that isn't me, opened in the panel right of the map. */
 export type Detail =
   | { kind: 'creature'; id: bigint }
   | { kind: 'skill'; id: bigint }
   | { kind: 'item'; name: string }
-  | { kind: 'note'; id: bigint };
+  | { kind: 'note'; id: bigint }
+  | { kind: 'rule'; id: string };
 
 /**
  * The "not me" side of the table: an appraised creature, an ability or an
@@ -38,6 +40,7 @@ export function DetailPanel({
       {detail.kind === 'skill' && <SkillDetail skillId={detail.id} actorId={actorId} onOpen={onOpen} />}
       {detail.kind === 'item' && <ItemDetail name={detail.name} actorId={actorId} onOpen={onOpen} />}
       {detail.kind === 'note' && <NoteDetail noteId={detail.id} onGone={onClose} />}
+      {detail.kind === 'rule' && <RuleDetail ruleId={detail.id} />}
     </div>
   );
 }
