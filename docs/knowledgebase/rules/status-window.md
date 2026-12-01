@@ -19,7 +19,7 @@ Players and monsters use exactly the same window. There is no mechanical differe
 
 ## Reading it
 
-You need **Appraisal** to read a status window at all, your own included. It opens every part of every window in view. Without it, the window shows **????** where the numbers should be, though you can still see and press your own skills.
+You need **Appraisal** to read a status window at all, your own included. It sets which parts of a window you're able to take in. Your own shows them straight away; someone else's shows only what your look gets past their Obscurity. Without it, the window shows **????** where the numbers should be, though you can still see and press your own skills.
 
 Formally appraising someone (or using Insight) adds them to your Knowledge, marked **Revealed**, **Perceived** or **Remembered** depending on how you came to know it.
 

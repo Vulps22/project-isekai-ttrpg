@@ -17,7 +17,7 @@ Every new creature starts with skills that cover the basics:
 | **Sight** | The map, the turn order, and the Fate log |
 | **Body** | Moving, acting (using skills), and speaking |
 | **Memory** | Your notes and the Knowledge tab |
-| **Appraisal** | Reading status windows: every part of every window in view |
+| **Appraisal** | Reading status windows: which parts of a window you can take in (another creature's still needs a look to beat their Obscurity) |
 
 ## Who you can see
 

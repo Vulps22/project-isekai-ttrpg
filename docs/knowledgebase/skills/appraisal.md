@@ -12,7 +12,7 @@
 
 ## What it lets you do
 
-- **Read status windows.** Appraisal is what lets you read a status window at all, your own included. Without it, your own sheet is a row of question marks. It opens every field (basics, pools, stats, skills, titles and items, plus XP) on every creature you can currently see.
+- **Read status windows.** Appraisal is what lets you read a status window at all, your own included. Without it, your own sheet is a row of question marks. It sets which parts of a window you're able to take in: basics, pools, stats, skills, titles, items and XP. Your own window shows them straight away. Another creature's only shows what a successful look gets past their Obscurity.
 - **Appraise a creature.** Press it with a target picked to formally look them over. You'll get their **basics** (name, species, age, class, level and titles) and their **stats**.
 
 ## How a look works
