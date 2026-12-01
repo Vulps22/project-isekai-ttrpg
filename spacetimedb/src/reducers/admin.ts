@@ -1,8 +1,10 @@
 import { SenderError, t } from 'spacetimedb/server';
 import spacetimedb, { type Ctx } from '../schema';
-import { rules, statByRole } from '../helpers';
+import { rules, statByRole, syncTitles } from '../helpers';
 import { levelForXp } from '../rules/rules';
 import { parseSkillYaml, summaryColumns } from '../skills/spec';
+import { parseTitleYaml } from '../skills/titles';
+import { isMap, isPair, isScalar, isSeq, parseDocument } from 'yaml';
 import { knownNames, specOf, requirePerm } from '../skills/engine';
 
 const STAT_ROLES = ['', 'vitality', 'intelligence', 'agility', 'recovery', 'resistance', 'obscurity', 'awareness'];
@@ -113,13 +115,23 @@ export const updateSkill = spacetimedb.reducer({ id: t.u64(), input: SkillInput 
   requirePerm(ctx, 'admin.rules');
   const row = ctx.db.skillDef.id.find(id);
   if (!row) throw new SenderError('No such skill.');
+  const name = row.name;
   ctx.db.skillDef.id.update({ ...row, ...cleanSkill(ctx, input) });
   ensureManaLink(ctx, id);
+  // Titles name their skills: follow a rename.
+  const now = ctx.db.skillDef.id.find(id)!.name;
+  if (now !== name) {
+    for (const t of [...ctx.db.titleDef.iter()]) {
+      const yaml = renameSkillInYaml(t.yaml, name, now);
+      if (yaml !== t.yaml) ctx.db.titleDef.id.update({ ...t, yaml });
+    }
+  }
 });
 
 export const deleteSkill = spacetimedb.reducer({ id: t.u64() }, (ctx, { id }) => {
   requirePerm(ctx, 'admin.rules');
   for (const r of [...ctx.db.creatureSkill.iter()]) if (r.skillId === id) ctx.db.creatureSkill.id.delete(r.id);
+  for (const r of [...ctx.db.titleSkill.iter()]) if (r.skillId === id) ctx.db.titleSkill.id.delete(r.id);
   for (const l of [...ctx.db.skillStatLink.bySkill.filter(id)]) ctx.db.skillStatLink.id.delete(l.id);
   ctx.db.skillDef.id.delete(id);
 });
@@ -150,4 +162,76 @@ function ensureManaLink(ctx: Ctx, skillId: bigint) {
   if (!links.some(l => l.statId === intel.id)) {
     ctx.db.skillStatLink.insert({ id: 0n, skillId, statId: intel.id, weight: 1 });
   }
+}
+
+// --- Titles -----------------------------------------------------------------
+
+const TitleInput = t.object('TitleInput', { name: t.string(), description: t.string(), yaml: t.string() });
+
+function cleanTitle(ctx: Ctx, input: { name: string; description: string; yaml: string }, selfId: bigint) {
+  const name = input.name.trim();
+  if (!name) throw new SenderError('Titles need a name.');
+  for (const d of ctx.db.titleDef.iter()) {
+    if (d.id !== selfId && d.name.trim().toLowerCase() === name.toLowerCase()) throw new SenderError(`There is already a title called ${d.name}.`);
+  }
+  const r = parseTitleYaml(input.yaml, [...ctx.db.skillDef.iter()].map(s => s.name));
+  if (!r.ok) throw new SenderError(r.errors.join('\n'));
+  return { name, description: input.description, yaml: input.yaml };
+}
+
+/** Creatures holding a title, by name. */
+function holders(ctx: Ctx, name: string) {
+  const key = name.trim().toLowerCase();
+  return [...ctx.db.creature.iter()].filter(c => c.titles.some(t => t.trim().toLowerCase() === key));
+}
+
+export const createTitle = spacetimedb.reducer({ input: TitleInput }, (ctx, { input }) => {
+  requirePerm(ctx, 'admin.rules');
+  const row = ctx.db.titleDef.insert({ id: 0n, ...cleanTitle(ctx, input, 0n) });
+  for (const c of holders(ctx, row.name)) syncTitles(ctx, c.id);
+});
+
+export const updateTitle = spacetimedb.reducer({ id: t.u64(), input: TitleInput }, (ctx, { id, input }) => {
+  requirePerm(ctx, 'admin.rules');
+  const row = ctx.db.titleDef.id.find(id);
+  if (!row) throw new SenderError('No such title.');
+  const next = cleanTitle(ctx, input, id);
+  const affected = holders(ctx, row.name);
+  ctx.db.titleDef.id.update({ ...row, ...next });
+  for (const c of affected) {
+    if (next.name !== row.name) {
+      const old = row.name.trim().toLowerCase();
+      const cur = ctx.db.creature.id.find(c.id)!;
+      ctx.db.creature.id.update({ ...cur, titles: cur.titles.map(t => (t.trim().toLowerCase() === old ? next.name : t)) });
+    }
+    syncTitles(ctx, c.id);
+  }
+});
+
+export const deleteTitle = spacetimedb.reducer({ id: t.u64() }, (ctx, { id }) => {
+  requirePerm(ctx, 'admin.rules');
+  const row = ctx.db.titleDef.id.find(id);
+  if (!row) return;
+  const key = row.name.trim().toLowerCase();
+  ctx.db.titleDef.id.delete(id);
+  for (const c of holders(ctx, row.name)) {
+    ctx.db.creature.id.update({ ...c, titles: c.titles.filter(t => t.trim().toLowerCase() !== key) });
+    syncTitles(ctx, c.id);
+  }
+});
+
+/** Swap one skill name for another in a title's skills list. */
+function renameSkillInYaml(yaml: string, from: string, to: string): string {
+  const doc = parseDocument(yaml);
+  const skills = doc.get('skills');
+  if (!isMap(skills) && !isSeq(skills)) return yaml;
+  let changed = false;
+  for (const item of skills.items) {
+    const node = isPair(item) ? item.key : item;
+    if (isScalar(node) && typeof node.value === 'string' && node.value.trim().toLowerCase() === from.trim().toLowerCase()) {
+      node.value = to;
+      changed = true;
+    }
+  }
+  return changed ? doc.toString() : yaml;
 }

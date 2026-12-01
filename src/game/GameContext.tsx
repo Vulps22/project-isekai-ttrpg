@@ -18,7 +18,7 @@ import type {
   Request,
   RollLog,
   Setting,
-  SkillDef,
+  SkillDef, TitleDef,
   SkillStatLink,
   StatDef,
   QueuedEvent,
@@ -53,6 +53,7 @@ export interface Game {
   map?: MapState;
   stats: StatDef[];
   skills: SkillDef[];
+  titles: TitleDef[];
   statById: Map<bigint, StatDef>;
   skillById: Map<bigint, SkillDef>;
   links: readonly SkillStatLink[];
@@ -101,6 +102,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [mapRows] = useTable(tables.visibleMap);
   const [statRows, sReady] = useTable(tables.statDef);
   const [skillRows] = useTable(tables.skillDef);
+  const [titleRows] = useTable(tables.titleDef);
   const [links] = useTable(tables.skillStatLink);
   const [creatures] = useTable(tables.visibleCreatures);
   const [creatureStats] = useTable(tables.visibleCreatureStats);
@@ -157,6 +159,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       map: mapRows[0],
       stats,
       skills,
+      titles: [...titleRows].sort(byName),
       statById: new Map(stats.map(s => [s.id, s])),
       skillById: new Map(skills.map(s => [s.id, s])),
       links,
@@ -194,7 +197,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
     };
   }, [
-    players, pReady, sReady, isActive, identity, settingRows, mapRows, statRows, skillRows, links, creatures,
+    players, pReady, sReady, isActive, identity, settingRows, mapRows, statRows, skillRows, titleRows, links, creatures,
     creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, notes, queue,
     channels, messages, permRows, getConnection,
   ]);

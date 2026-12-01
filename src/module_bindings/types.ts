@@ -286,6 +286,21 @@ export const SkillStatLink = __t.object("SkillStatLink", {
 });
 export type SkillStatLink = __Infer<typeof SkillStatLink>;
 
+export const TitleDef = __t.object("TitleDef", {
+  id: __t.u64(),
+  name: __t.string(),
+  description: __t.string(),
+  yaml: __t.string(),
+});
+export type TitleDef = __Infer<typeof TitleDef>;
+
+export const TitleInput = __t.object("TitleInput", {
+  name: __t.string(),
+  description: __t.string(),
+  yaml: __t.string(),
+});
+export type TitleInput = __Infer<typeof TitleInput>;
+
 export const SmQueue = __t.object("SmQueue", {});
 export type SmQueue = __Infer<typeof SmQueue>;
 

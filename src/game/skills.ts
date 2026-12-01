@@ -9,6 +9,7 @@ import { allowed, sheetPerm } from '../../spacetimedb/src/skills/permissions';
 import type { SkillDef, StatDef } from '@/module_bindings/types';
 
 export { parseSkillYaml, allowed, sheetPerm, type SkillSpec };
+export { parseTitleYaml } from '../../spacetimedb/src/skills/titles';
 
 /** The settings every skill's maths may read (`setting.<key>`). Mirrors DEFAULT_SETTINGS on the server. */
 export function knownNames(stats: readonly StatDef[], settingKeys: Iterable<string>): string[] {

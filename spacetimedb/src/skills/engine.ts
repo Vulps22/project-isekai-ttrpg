@@ -5,7 +5,7 @@
 import type { Identity } from 'spacetimedb';
 import { SenderError } from 'spacetimedb/server';
 import type { Ctx } from '../schema';
-import { DEFAULT_SETTINGS, getSetting } from '../helpers';
+import { DEFAULT_SETTINGS, getSetting, titlesOf } from '../helpers';
 import { evalNode, type Vars } from './expr';
 import { allowed } from './permissions';
 import { cachedSpec, grantsAt, revokesAt, type Hook, type SkillSpec } from './spec';
@@ -70,13 +70,17 @@ export function skillsOf(ctx: Ctx, creatureId: bigint) {
   return out;
 }
 
-/** What a creature's skills grant and revoke. */
+/** What a creature's skills and titles grant and revoke. */
 export function permissionsOf(ctx: Ctx, creatureId: bigint) {
   const grants: string[] = [];
   const revokes: string[] = [];
   for (const s of skillsOf(ctx, creatureId)) {
     grants.push(...grantsAt(s.spec, s.level));
     revokes.push(...revokesAt(s.spec, s.level));
+  }
+  for (const t of titlesOf(ctx, creatureId)) {
+    grants.push(...t.spec.grants);
+    revokes.push(...t.spec.revokes);
   }
   return { grants, revokes };
 }

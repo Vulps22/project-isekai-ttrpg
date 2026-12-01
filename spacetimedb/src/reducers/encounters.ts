@@ -16,6 +16,7 @@ import {
   setSkillXp,
   setStatXp,
   skillLevel,
+  syncTitles,
   xpAtLevel,
 } from '../helpers';
 import { killXp, speed, splitByUse } from '../rules/rules';
@@ -339,12 +340,14 @@ function applyEvent(ctx: Ctx, e: EventInput) {
       if (!title || c.titles.includes(title)) return;
       ctx.db.creature.id.update({ ...c, titles: [...c.titles, title] });
       notifyCreature(ctx, c.id, `Title earned: ${title}!`, 'levelup');
+      syncTitles(ctx, c.id);
       return;
     }
     case 'remove_title': {
       if (!c.titles.includes(e.text)) return;
       ctx.db.creature.id.update({ ...c, titles: c.titles.filter(x => x !== e.text) });
       notifyCreature(ctx, c.id, `Title removed: ${e.text}.`);
+      syncTitles(ctx, c.id);
       return;
     }
     case 'heal': {

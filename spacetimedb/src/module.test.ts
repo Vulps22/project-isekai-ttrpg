@@ -436,5 +436,51 @@ describe('module', () => {
       // Still not a rules editor.
       expect(() => test.withReducerTx(pl, ctx => mod.setSetting(ctx, { key: 'use_xp', value: 5 }))).toThrow(/System Master/);
     });
+
+    it('gives a title its levels, skills and permissions, and takes them back with it', () => {
+      const { test, sm, pl, robert, skill } = setup();
+      const title = (kind: string, text: string) =>
+        test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind, creatureId: robert.id, otherId: 0n, defId: 0n, amount: 0, text, applyNow: true }));
+      test.withReducerTx(sm, ctx => mod.createTitle(ctx, { input: { name: 'Dragon Slayer', description: '', yaml: 'levels: 2\nskills:\n  Fireball: 3\ngrants:\n  - admin.creatures.*' } }));
+      expect(() => test.withReducerTx(sm, ctx => mod.createTitle(ctx, { input: { name: 'Bad', description: '', yaml: 'skills: [Nope]' } }))).toThrow(/no skill called/);
+      const level = test.db.creature.id.find(robert.id)!.level;
+      const fireball = () => [...test.db.creatureSkill.byCreature.filter(robert.id)].find(r => r.skillId === skill('Fireball').id);
+
+      title('grant_title', 'Dragon Slayer');
+      expect(test.db.creature.id.find(robert.id)!.level).toBe(level + 2);
+      expect(fireball()?.level).toBe(3);
+      test.withReducerTx(pl, ctx => mod.generateCreature(ctx, { name: 'Pet', species: 'Slime', level: 1, skillIds: [] }));
+
+      title('remove_title', 'Dragon Slayer');
+      expect(test.db.creature.id.find(robert.id)!.level).toBe(level);
+      expect(fireball()).toBeUndefined();
+      expect(() => test.withReducerTx(pl, ctx => mod.generateCreature(ctx, { name: 'Pet2', species: 'Slime', level: 1, skillIds: [] }))).toThrow(/System Master/);
+    });
+
+    it('keeps a skill the creature already had when a title granting it goes', () => {
+      const { test, sm, robert, skill } = setup();
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Sword').id, amount: 4, text: '', applyNow: true }));
+      test.withReducerTx(sm, ctx => mod.createTitle(ctx, { input: { name: 'Knight', description: '', yaml: 'skills: [Sword]' } }));
+      const ev = (kind: string) => test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind, creatureId: robert.id, otherId: 0n, defId: 0n, amount: 0, text: 'Knight', applyNow: true }));
+      ev('grant_title');
+      ev('remove_title');
+      expect([...test.db.creatureSkill.byCreature.filter(robert.id)].find(r => r.skillId === skill('Sword').id)?.level).toBe(4);
+    });
+
+    it('follows title edits, renames and deletes on creatures holding it', () => {
+      const { test, sm, robert, skill } = setup();
+      test.withReducerTx(sm, ctx => mod.createTitle(ctx, { input: { name: 'Hero', description: '', yaml: '' } }));
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_title', creatureId: robert.id, otherId: 0n, defId: 0n, amount: 0, text: 'Hero', applyNow: true }));
+      const hero = [...test.db.titleDef.iter()].find(t => t.name === 'Hero')!;
+      const has = (name: string) => [...test.db.creatureSkill.byCreature.filter(robert.id)].some(r => r.skillId === skill(name).id);
+      test.withReducerTx(sm, ctx => mod.updateTitle(ctx, { id: hero.id, input: { name: 'Great Hero', description: '', yaml: 'skills: [Telepathy]' } }));
+      expect(has('Telepathy')).toBe(true);
+      expect(test.db.creature.id.find(robert.id)!.titles).toEqual(['Great Hero']);
+      test.withReducerTx(sm, ctx => mod.updateSkill(ctx, { id: skill('Telepathy').id, input: { name: 'Mind Link', description: skill('Telepathy').description, starter: false, yaml: skill('Telepathy').yaml } }));
+      expect(test.db.titleDef.id.find(hero.id)!.yaml).toContain('Mind Link');
+      test.withReducerTx(sm, ctx => mod.deleteTitle(ctx, { id: hero.id }));
+      expect(has('Telepathy')).toBe(false);
+      expect(test.db.creature.id.find(robert.id)!.titles).toEqual([]);
+    });
   });
 });

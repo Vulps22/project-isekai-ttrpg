@@ -72,6 +72,9 @@ import SetSmReducer from "./set_sm_reducer";
 import StartEncounterReducer from "./start_encounter_reducer";
 import UpdateCreatureInfoReducer from "./update_creature_info_reducer";
 import UpdateSkillReducer from "./update_skill_reducer";
+import CreateTitleReducer from "./create_title_reducer";
+import UpdateTitleReducer from "./update_title_reducer";
+import DeleteTitleReducer from "./delete_title_reducer";
 import UpdateStatReducer from "./update_stat_reducer";
 import UseLuckReducer from "./use_luck_reducer";
 import UseSkillReducer from "./use_skill_reducer";
@@ -90,6 +93,7 @@ import PlayerRow from "./player_table";
 import SettingRow from "./setting_table";
 import SkillDefRow from "./skill_def_table";
 import SkillStatLinkRow from "./skill_stat_link_table";
+import TitleDefRow from "./title_def_table";
 import SmQueueRow from "./sm_queue_table";
 import StatDefRow from "./stat_def_table";
 import VisibleCreatureSkillsRow from "./visible_creature_skills_table";
@@ -151,6 +155,17 @@ const tablesSchema = __schema({
       { name: 'skill_stat_link_id_key', constraint: 'unique', columns: ['id'] },
     ],
   }, SkillStatLinkRow),
+  titleDef: __table({
+    name: 'title_def',
+    indexes: [
+      { accessor: 'id', name: 'title_def_id_idx_btree', algorithm: 'btree', columns: [
+        'id',
+      ] },
+    ],
+    constraints: [
+      { name: 'title_def_id_key', constraint: 'unique', columns: ['id'] },
+    ],
+  }, TitleDefRow),
   statDef: __table({
     name: 'stat_def',
     indexes: [
@@ -280,10 +295,12 @@ const reducersSchema = __reducers(
   __reducerSchema("create_note", CreateNoteReducer),
   __reducerSchema("create_skill", CreateSkillReducer),
   __reducerSchema("create_stat", CreateStatReducer),
+  __reducerSchema("create_title", CreateTitleReducer),
   __reducerSchema("delete_creature", DeleteCreatureReducer),
   __reducerSchema("delete_note", DeleteNoteReducer),
   __reducerSchema("delete_skill", DeleteSkillReducer),
   __reducerSchema("delete_stat", DeleteStatReducer),
+  __reducerSchema("delete_title", DeleteTitleReducer),
   __reducerSchema("dismiss_notification", DismissNotificationReducer),
   __reducerSchema("end_encounter", EndEncounterReducer),
   __reducerSchema("fate_roll", FateRollReducer),
@@ -310,6 +327,7 @@ const reducersSchema = __reducers(
   __reducerSchema("update_creature_info", UpdateCreatureInfoReducer),
   __reducerSchema("update_skill", UpdateSkillReducer),
   __reducerSchema("update_stat", UpdateStatReducer),
+  __reducerSchema("update_title", UpdateTitleReducer),
   __reducerSchema("use_luck", UseLuckReducer),
   __reducerSchema("use_skill", UseSkillReducer),
 );

@@ -172,6 +172,7 @@ export const deleteCreature = spacetimedb.reducer({ creatureId: t.u64() }, (ctx,
   requirePerm(ctx, 'admin.creatures.spawn');
   for (const r of [...ctx.db.creatureStat.byCreature.filter(creatureId)]) ctx.db.creatureStat.id.delete(r.id);
   for (const r of [...ctx.db.creatureSkill.byCreature.filter(creatureId)]) ctx.db.creatureSkill.id.delete(r.id);
+  for (const r of [...ctx.db.titleSkill.byCreature.filter(creatureId)]) ctx.db.titleSkill.id.delete(r.id);
   for (const p of [...ctx.db.participant.iter()]) if (p.creatureId === creatureId) ctx.db.participant.id.delete(p.id);
   ctx.db.creature.id.delete(creatureId);
 });

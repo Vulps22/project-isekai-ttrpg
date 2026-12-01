@@ -15,6 +15,9 @@ export {
   updateSkill,
   deleteSkill,
   setSkillLinks,
+  createTitle,
+  updateTitle,
+  deleteTitle,
 } from './reducers/admin';
 export {
   createCharacter,

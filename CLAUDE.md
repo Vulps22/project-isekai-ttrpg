@@ -14,8 +14,11 @@
   mechanics by YAML hook (`luck`, `defend`, `initiative`, `resist`, `immune`)
   or on_use step, never by name or the old `role` column. The browser imports
   the same parser via `src/game/skills.ts`.
+- Titles are YAML too (`title_def.yaml`, parsed by `skills/titles.ts`):
+  levels, skills, grants, revokes. `syncTitles` in `helpers.ts` adds and
+  removes title skills; `title_skill` records which skills a title added.
 - Everything a player sees or does is a permission granted (or revoked) by
-  their creatures' skills; there is no base set. The SM has everything. The
+  their creatures' skills and titles; there is no base set. The SM has everything. The
   catalogue is in the "Skills as modules: spec" doc.
 - Module test gotchas: never read `test.db` inside `withReducerTx` (it
   deadlocks), and multi-column index prefix scans fail in the test harness, so

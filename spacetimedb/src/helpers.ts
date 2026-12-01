@@ -10,6 +10,7 @@ import {
   type Rng,
   type RuleSettings,
 } from './rules/rules';
+import { cachedTitle, type TitleSpec } from './skills/titles';
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -292,7 +293,7 @@ export function refreshCreatureLevel(ctx: Ctx, creatureId: bigint, quiet = false
   const c = ctx.db.creature.id.find(creatureId);
   if (!c) return;
   const xp = [...ctx.db.creatureStat.byCreature.filter(creatureId)].map(r => r.xp);
-  const level = creatureLevel(xp, rules(ctx));
+  const level = creatureLevel(xp, rules(ctx)) + titlesOf(ctx, creatureId).reduce((a, t) => a + t.spec.levels, 0);
   if (level !== c.level) {
     ctx.db.creature.id.update({ ...c, level });
     if (!quiet && level > c.level) notifyCreature(ctx, creatureId, `${c.name} is now level ${level}!`, 'levelup');
@@ -366,4 +367,46 @@ export function queueUseXp(ctx: Ctx, creatureId: bigint, skillId: bigint, amount
     encounterId: 0n,
     queuedAt: ctx.timestamp,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Titles
+// ---------------------------------------------------------------------------
+
+/** The defined titles a creature holds. A title with no definition gives nothing. */
+export function titlesOf(ctx: Ctx, creatureId: bigint): Array<{ name: string; spec: TitleSpec }> {
+  const c = ctx.db.creature.id.find(creatureId);
+  if (!c || c.titles.length === 0) return [];
+  const held = new Set(c.titles.map(t => t.trim().toLowerCase()));
+  const out: Array<{ name: string; spec: TitleSpec }> = [];
+  for (const d of ctx.db.titleDef.iter()) {
+    if (held.has(d.name.trim().toLowerCase())) out.push({ name: d.name, spec: cachedTitle(d.yaml) });
+  }
+  return out;
+}
+
+/** Bring a creature's title skills and level in line with the titles it holds. */
+export function syncTitles(ctx: Ctx, creatureId: bigint) {
+  const want = new Map<bigint, number>();
+  for (const t of titlesOf(ctx, creatureId)) {
+    for (const s of t.spec.skills) {
+      const def = [...ctx.db.skillDef.iter()].find(d => d.name.trim().toLowerCase() === s.name.trim().toLowerCase());
+      if (def) want.set(def.id, Math.max(want.get(def.id) ?? 0, s.level));
+    }
+  }
+  const given = [...ctx.db.titleSkill.byCreature.filter(creatureId)];
+  for (const g of given) {
+    if (want.has(g.skillId)) continue;
+    const row = creatureSkillRow(ctx, creatureId, g.skillId);
+    if (row) ctx.db.creatureSkill.id.delete(row.id);
+    ctx.db.titleSkill.id.delete(g.id);
+    notifyCreature(ctx, creatureId, `Skill lost: ${ctx.db.skillDef.id.find(g.skillId)?.name ?? 'unknown'}.`);
+  }
+  for (const [skillId, level] of want) {
+    if (given.some(g => g.skillId === skillId) || creatureSkillRow(ctx, creatureId, skillId)) continue;
+    setSkillXp(ctx, creatureId, skillId, xpAtLevel(ctx, level), true);
+    ctx.db.titleSkill.insert({ id: 0n, creatureId, skillId });
+    notifyCreature(ctx, creatureId, `New skill: ${ctx.db.skillDef.id.find(skillId)?.name ?? 'unknown'}!`, 'levelup');
+  }
+  refreshCreatureLevel(ctx, creatureId);
 }
