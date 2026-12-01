@@ -9,7 +9,7 @@ import {
   levelForXp,
   luck,
   poolGain,
-  resolveAttack,
+  resist,
   rollDice,
   splitByUse,
   splitByWeight,
@@ -154,18 +154,28 @@ describe('damage', () => {
     expect(v).toBeLessThan(23_000);
   });
 
-  it('a level 10 Fireball against Resistance 20 lands half the time', () => {
-    const rng = seeded(11);
-    let landed = 0;
-    for (let i = 0; i < 4_000; i++) if (resolveAttack(rng, 10, 10, 20).landed) landed++;
-    expect(landed / 4_000).toBeCloseTo(0.5, 1);
+  it('a Fate result of 1 against Resistance lets everything through', () => {
+    const r = resist(queued(1), 100, 20);
+    expect(r.fraction).toBe(1);
+    expect(r.damage).toBe(100);
   });
 
-  it('always does at least 10% when it lands', () => {
-    const r = resolveAttack(queued(20, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10), 20, 10, 20);
-    expect(r.landed).toBe(true);
-    expect(r.fraction).toBeCloseTo(0.1);
-    expect(r.damage).toBe(10);
+  it('a result equal to Resistance lets through 10%', () => {
+    const r = resist(queued(20), 100, 20);
+    expect(r.damage).toBeCloseTo(10);
+  });
+
+  it('stacked resistances work on what is left, and never reach zero', () => {
+    const rng = queued(20, 20, 20);
+    let dmg = 1;
+    for (const lv of [20, 20, 20]) dmg = resist(rng, dmg, lv).damage;
+    expect(dmg).toBeCloseTo(0.001);
+    expect(dmg).toBeGreaterThan(0);
+  });
+
+  it('a subtraction from an enemy missed Luck lowers the result', () => {
+    expect(resist(queued(10), 100, 20, undefined, 4).roll).toBe(6);
+    expect(resist(queued(2), 100, 20, undefined, 4).roll).toBe(1);
   });
 });
 

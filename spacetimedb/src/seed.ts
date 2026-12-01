@@ -48,7 +48,7 @@ const SKILLS: SeedSkill[] = [
   { name: 'Appraisal', description: "Read your own status window, and ask to see another creature's", starter: true, feeds: ['Awareness'],
     yaml: 'grants:\n  - entity.sheet.*\ncosts:\n  ap: 1\non_use:\n  - reveal:\n      show: [basics, stats]\n      ask_target: true\n' },
   { name: 'Insight', description: 'Covertly read a whole status window', feeds: ['Awareness'],
-    yaml: 'costs:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, pools, stats, skills, xp]\n      covert: true\n' },
+    yaml: 'grants:\n  - entity.xp.fractions\ncosts:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, pools, stats, skills, xp]\n      covert: true\n' },
   { name: 'Running', description: 'Run. Costs Stamina', starter: true, feeds: ['Agility'],
     yaml: 'item: Legs\ntarget: none\n' + STAMINA + 'on_use:\n  - ask_sm\n' },
   { name: 'Sneak', description: 'Move quietly and stay out of sight', feeds: ['Obscurity'], yaml: 'on_use:\n  - ask_sm\n' },
@@ -120,6 +120,8 @@ export function seedDefaults(ctx: Ctx) {
   for (const [key, [value, label]] of Object.entries(DEFAULT_SETTINGS)) {
     if (!ctx.db.setting.key.find(key)) ctx.db.setting.insert({ key, value, label });
   }
+  // Settings no rule uses any more.
+  for (const key of ['fine_grained_level']) if (ctx.db.setting.key.find(key)) ctx.db.setting.key.delete(key);
   if (!ctx.db.mapState.id.find(0)) ctx.db.mapState.insert({ id: 0, imageUrl: '', gridSize: 50 });
 
   const fresh = ctx.db.statDef.count() === 0n;
@@ -192,6 +194,19 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     if (asks && yaml !== def.yaml) ctx.db.skillDef.id.update({ ...def, yaml });
   }
 
+  // Only Insight shows XP fractions (2026-12-01): covert reveal skills grant entity.xp.fractions.
+  for (const def of [...ctx.db.skillDef.iter()]) {
+    const key = `xp-fractions:${def.id}`;
+    if (ctx.db.seedApplied.name.find(key)) continue;
+    ctx.db.seedApplied.insert({ name: key });
+    const covert = specOf(def.yaml).onUse.some(st => st.kind === 'reveal' && st.covert);
+    if (!covert || def.yaml.includes('entity.xp.fractions')) continue;
+    const yaml = /^grants:\s*$/m.test(def.yaml)
+      ? def.yaml.replace(/^grants:\s*$/m, 'grants:\n  - entity.xp.fractions')
+      : `grants:\n  - entity.xp.fractions\n${def.yaml}`;
+    ctx.db.skillDef.id.update({ ...def, ...summaryOf(yaml), yaml });
+  }
+
   for (const s of SKILLS) {
     if (ctx.db.seedApplied.name.find(s.name)) continue;
     ctx.db.seedApplied.insert({ name: s.name });
@@ -210,6 +225,7 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     ctx.db.seedApplied.insert({ name: `sheetperm:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `appraisal-ap:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `desc-plain:${skill.id}` });
+    ctx.db.seedApplied.insert({ name: `xp-fractions:${skill.id}` });
     for (const stat of s.feeds) {
       const statId = statIds.get(stat);
       if (statId !== undefined) ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId, weight: 1 });

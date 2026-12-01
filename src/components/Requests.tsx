@@ -83,12 +83,19 @@ function RequestCard({ req }: { req: Request }) {
           <Button size="sm" variant="outline" onClick={() => answer('take')}>Take it</Button>
         </div>
       )}
+      {req.kind === 'luck' && (
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => answer('luck')}>Use Luck</Button>
+          <Button size="sm" variant="outline" onClick={() => answer('take')}>Take it</Button>
+        </div>
+      )}
     </div>
   );
 }
 
 const TITLES: Record<string, string> = {
   attack: 'Incoming attack',
+  luck: 'Failed Fate',
   appraisal: 'Appraisal request',
   action: 'Action to judge',
   fate: 'Set the challenge',

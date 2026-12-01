@@ -22,7 +22,7 @@ function Bar({ label, value, max, className }: { label: string; value: number; m
         <div className={cn('h-full transition-all', className)} style={{ width: `${pct}%` }} />
       </div>
       <span className="w-24 text-right tabular-nums">
-        {fmt(value)} / {fmt(max)}
+        {fmt(value, 2)} / {fmt(max, 2)}
       </span>
     </div>
   );
@@ -137,7 +137,7 @@ export function StatusWindow({
                 </TooltipTrigger>
                 <TooltipContent>
                   {def.description || def.name}
-                  {row && row.xp >= 0 && ` · ${fmt(row.xp, 1)} XP`}
+                  {row && row.xp >= 0 && ` · ${fmt(row.xp, g.can('entity.xp.fractions') ? 3 : 0)} XP`}
                 </TooltipContent>
               </Tooltip>
               <span className="flex items-center gap-1">
@@ -192,7 +192,7 @@ export function StatusWindow({
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {feeds.length ? `feeds ${feeds.join(', ')}` : 'feeds no stats'}
-                    {row.xp >= 0 && ` · ${fmt(row.xp, 1)} XP`}
+                    {row.xp >= 0 && ` · ${fmt(row.xp, g.can('entity.xp.fractions') ? 3 : 0)} XP`}
                   </div>
                 </div>
                 {mine && !skillInfo(def).luck && (

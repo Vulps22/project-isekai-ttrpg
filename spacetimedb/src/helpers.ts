@@ -28,7 +28,6 @@ export const DEFAULT_SETTINGS: Record<string, [number, string]> = {
   ap_cost_per_level: [1, 'AP an action costs per level of the skill'],
   mana_cost_per_level: [1, 'MP a mana skill costs per level'],
   stamina_cost_per_level: [1, 'Stamina a stamina skill costs per level'],
-  fine_grained_level: [50, 'Insight level that reveals exact XP decimals'],
 };
 
 export function getSetting(ctx: Ctx, key: string): number {
@@ -334,4 +333,37 @@ export function activeEncounterFor(ctx: Ctx, creatureId: bigint) {
     if (e?.active) return e;
   }
   return undefined;
+}
+
+// ---------------------------------------------------------------------------
+// The event queue
+// ---------------------------------------------------------------------------
+
+export function nextSeq(ctx: Ctx) {
+  let max = 0n;
+  for (const e of ctx.db.queuedEvent.iter()) if (e.seq > max) max = e.seq;
+  return max + 1n;
+}
+
+/** Use XP waits in the queue. Repeat uses of a skill add to the one waiting event. */
+export function queueUseXp(ctx: Ctx, creatureId: bigint, skillId: bigint, amount: number) {
+  const waiting = [...ctx.db.queuedEvent.iter()].find(
+    e => e.kind === 'award_skill_xp' && e.text === 'use' && e.creatureId === creatureId && e.defId === skillId
+  );
+  if (waiting) {
+    ctx.db.queuedEvent.id.update({ ...waiting, amount: waiting.amount + amount });
+    return;
+  }
+  ctx.db.queuedEvent.insert({
+    id: 0n,
+    seq: nextSeq(ctx),
+    kind: 'award_skill_xp',
+    creatureId,
+    otherId: 0n,
+    defId: skillId,
+    amount,
+    text: 'use',
+    encounterId: 0n,
+    queuedAt: ctx.timestamp,
+  });
 }

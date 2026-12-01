@@ -112,6 +112,68 @@ describe('module', () => {
     expect(test.db.creature.id.find(robert.id)!.hp).toBeLessThan(10);
   });
 
+  it('offers Luck after a failed defence, and carries on to the hit when declined', () => {
+    for (let seed = 1; seed < 20; seed++) {
+      const { test, sm, pl, robert, skill } = setup(seed);
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Ogre', species: 'Ogre', level: 30, skillIds: [skill('Sword').id] }));
+      const ogre = [...test.db.creature.iter()].find(c => c.name === 'Ogre')!;
+      test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: ogre.id, skillId: skill('Sword').id, targetId: robert.id, note: '' }));
+      const req = [...test.db.request.iter()].find(r => r.kind === 'attack')!;
+      test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'defend', sections: [], targetLevel: 0 }));
+      if (test.db.request.id.find(req.id)!.result === 'defended') continue;
+      expect(test.db.request.id.find(req.id)!.result).toBe('defence failed');
+      const luckReq = [...test.db.request.iter()].find(r => r.kind === 'luck')!;
+      expect(luckReq.note).toBe('defend');
+      test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: luckReq.id, response: 'take', sections: [], targetLevel: 0 }));
+      expect(test.db.request.id.find(luckReq.id)!.result).toBe('hit');
+      expect(test.db.creature.id.find(robert.id)!.hp).toBeLessThan(10);
+      return;
+    }
+    throw new Error('No seed failed the defence');
+  });
+
+  it('stacks a matching named resistance on top of base Resistance', () => {
+    const { test, sm, pl, robert, skill } = setup(4);
+    test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Heat Resistance').id, amount: 5, text: '', applyNow: true }));
+    test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Imp', species: 'Imp', level: 5, skillIds: [skill('Fireball').id] }));
+    const imp = [...test.db.creature.iter()].find(c => c.name === 'Imp')!;
+    test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: imp.id, hp: 10, maxHp: 10, mp: 999, maxMp: 999, stamina: 10, maxStamina: 10, ap: 0, alive: true }));
+    test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: imp.id, skillId: skill('Fireball').id, targetId: robert.id, note: '' }));
+    const req = [...test.db.request.iter()].find(r => r.kind === 'attack' && r.targetId === robert.id)!;
+    test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'take', sections: [], targetLevel: 0 }));
+    expect(test.db.request.id.find(req.id)!.result).toBe('hit');
+    const layers = [...test.db.rollLog.iter()].filter(r => r.kind === 'resist').map(r => r.ceiling);
+    expect(layers).toEqual([1, 5]);
+  });
+
+  it('queues use XP outside an encounter, one event per skill, until pushed', () => {
+    const { test, sm, pl, robert, skill } = setup();
+    for (let i = 0; i < 3; i++) {
+      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Running').id, targetId: 0n, note: '' }));
+    }
+    const running = () => [...test.db.creatureSkill.byCreatureSkill.filter([robert.id, skill('Running').id])][0];
+    expect(running().xp).toBe(0);
+    const queued = [...test.db.queuedEvent.iter()];
+    expect(queued).toHaveLength(1);
+    expect(queued[0].amount).toBe(3);
+    test.withReducerTx(sm, ctx => mod.pushQueue(ctx, {}));
+    expect(running().xp).toBe(3);
+  });
+
+  it('breaks a Speed tie with Reaction XP', () => {
+    for (let seed = 1; seed < 6; seed++) {
+      const { test, sm, robert, skill } = setup(seed);
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
+      const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
+      const reaction = skill('Reaction').id;
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'set_skill_level', creatureId: grub.id, otherId: 0n, defId: reaction, amount: 1, text: '', applyNow: true }));
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'award_skill_xp', creatureId: robert.id, otherId: 0n, defId: reaction, amount: 50, text: '', applyNow: true }));
+      test.withReducerTx(sm, ctx => mod.startEncounter(ctx, { name: 'Tie', creatureIds: [grub.id, robert.id] }));
+      const first = [...test.db.participant.iter()].find(p => p.order === 0)!;
+      expect(first.creatureId).toBe(robert.id);
+    }
+  });
+
   it('runs Appraisal with permission: decline shares nothing but Fate still runs', () => {
     const { test, sm, pl, robert, skill } = setup();
     test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 3, skillIds: [] }));

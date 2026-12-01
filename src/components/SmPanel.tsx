@@ -82,7 +82,7 @@ function Queue() {
           const label =
             e.kind === 'kill'
               ? e.text
-              : `${EVENT_KINDS[e.kind]?.label ?? e.kind}: ${who}${def ? ` · ${def}` : ''}${e.amount ? ` · ${fmt(e.amount)}` : ''}${e.text ? ` · ${e.text}` : ''}`;
+              : `${EVENT_KINDS[e.kind]?.label ?? e.kind}: ${who}${def ? ` · ${def}` : ''}${e.amount ? ` · ${fmt(e.amount, 3)}` : ''}${e.text ? ` · ${e.text}` : ''}`;
           return (
             <li key={String(e.id)} className="flex items-center justify-between gap-2 rounded bg-muted/50 px-2 py-1">
               <span>{label}</span>

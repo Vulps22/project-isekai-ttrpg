@@ -5,7 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Show a number the way the window does: whole numbers, with separators. */
+/** Show a number the way the window does: with separators, up to `decimals` places. */
 export function fmt(n: number, decimals = 0) {
-  return n.toLocaleString('en-GB', { maximumFractionDigits: decimals, minimumFractionDigits: decimals });
+  return n.toLocaleString('en-GB', { maximumFractionDigits: decimals });
 }

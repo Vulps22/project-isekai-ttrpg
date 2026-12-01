@@ -8,6 +8,7 @@ import {
   creatureSkillRow,
   getCreature,
   logRoll,
+  nextSeq,
   notifyCreature,
   regenerate,
   rngOf,
@@ -18,7 +19,7 @@ import {
   xpAtLevel,
 } from '../helpers';
 import { killXp, speed, splitByUse } from '../rules/rules';
-import { bestHook, requirePerm } from '../skills/engine';
+import { bestHook, creatureCan, requirePerm } from '../skills/engine';
 
 // ---------------------------------------------------------------------------
 // Turn order
@@ -30,11 +31,20 @@ function speedRoll(ctx: Ctx, creatureId: bigint) {
   return { roll: speed(rngOf(ctx), level), level, name: best?.def.name ?? 'Reaction' };
 }
 
-/** Sort by Speed roll, highest first. Ties reroll between the tied creatures. */
+/** XP in the skill a creature rolls Speed with (its best initiative skill). */
+function reactionXp(ctx: Ctx, creatureId: bigint) {
+  const best = bestHook(ctx, creatureId, 'initiative');
+  return best ? (creatureSkillRow(ctx, creatureId, best.def.id)?.xp ?? 0) : 0;
+}
+
+/** Sort by Speed check, highest first. Ties go to the higher Reaction XP, then at random. */
 function reorder(ctx: Ctx, encounterId: bigint) {
   const rows = [...ctx.db.participant.byEncounter.filter(encounterId)];
-  const tiebreak = new Map(rows.map(r => [r.id, ctx.random()]));
-  rows.sort((a, b) => b.speedRoll - a.speedRoll || tiebreak.get(b.id)! - tiebreak.get(a.id)!);
+  const xp = new Map(rows.map(r => [r.id, reactionXp(ctx, r.creatureId)]));
+  const coin = new Map(rows.map(r => [r.id, ctx.random()]));
+  rows.sort(
+    (a, b) => b.speedRoll - a.speedRoll || xp.get(b.id)! - xp.get(a.id)! || coin.get(b.id)! - coin.get(a.id)!
+  );
   rows.forEach((r, i) => ctx.db.participant.id.update({ ...r, order: i }));
   return rows;
 }
@@ -157,11 +167,6 @@ const KINDS = [
   'message',
 ];
 
-function nextSeq(ctx: Ctx) {
-  let max = 0n;
-  for (const e of [...ctx.db.queuedEvent.iter()]) if (e.seq > max) max = e.seq;
-  return max + 1n;
-}
 
 interface EventInput {
   kind: string;
@@ -254,7 +259,11 @@ function processQueue(ctx: Ctx) {
   }
 }
 
-const fmt = (n: number) => (n >= 10 ? Math.round(n).toLocaleString('en-GB') : n.toFixed(1));
+/** XP for a notification: whole numbers, unless the creature can see fractions (Insight). */
+function fmtXp(ctx: Ctx, creatureId: bigint, n: number) {
+  if (creatureCan(ctx, creatureId, 'entity.xp.fractions')) return n.toLocaleString('en-GB', { maximumFractionDigits: 3 });
+  return Math.round(n).toLocaleString('en-GB');
+}
 
 /** Turn one event into its changes. Each change notifies the player. */
 function applyEvent(ctx: Ctx, e: EventInput) {
@@ -264,7 +273,7 @@ function applyEvent(ctx: Ctx, e: EventInput) {
       const victim = ctx.db.creature.id.find(e.otherId);
       if (!victim) return;
       const xp = killXp(c.level, victim.level, rules(ctx));
-      notifyCreature(ctx, c.id, `${c.name} defeated ${victim.name} (level ${victim.level}): +${fmt(xp)} XP.`, 'levelup');
+      notifyCreature(ctx, c.id, `${c.name} defeated ${victim.name} (level ${victim.level}): +${fmtXp(ctx, c.id, xp)} XP.`, 'levelup');
       if (victim.alive) ctx.db.creature.id.update({ ...victim, alive: false, hp: Math.min(victim.hp, 0) });
       // Split across skills in proportion to use during the encounter.
       const uses = new Map<bigint, number>();
@@ -287,14 +296,14 @@ function applyEvent(ctx: Ctx, e: EventInput) {
       const def = ctx.db.skillDef.id.find(e.defId);
       if (!def) return;
       if (!creatureSkillRow(ctx, c.id, def.id)) setSkillXp(ctx, c.id, def.id, 0, true);
-      notifyCreature(ctx, c.id, `+${fmt(e.amount)} XP to ${def.name}${e.text ? ` (${e.text})` : ''}.`);
+      notifyCreature(ctx, c.id, `+${fmtXp(ctx, c.id, e.amount)} XP to ${def.name}${e.text === 'use' ? ' from use' : e.text ? ` (${e.text})` : ''}.`);
       addSkillXp(ctx, c.id, def.id, e.amount);
       return;
     }
     case 'award_stat_xp': {
       const def = ctx.db.statDef.id.find(e.defId);
       if (!def) return;
-      notifyCreature(ctx, c.id, `+${fmt(e.amount)} XP to ${def.name}${e.text ? ` (${e.text})` : ''}.`);
+      notifyCreature(ctx, c.id, `+${fmtXp(ctx, c.id, e.amount)} XP to ${def.name}${e.text === 'use' ? ' from use' : e.text ? ` (${e.text})` : ''}.`);
       addStatXp(ctx, c.id, def.id, e.amount);
       return;
     }
@@ -341,7 +350,7 @@ function applyEvent(ctx: Ctx, e: EventInput) {
     case 'heal': {
       const hp = Math.min(c.maxHp, Math.max(0, c.hp) + e.amount);
       ctx.db.creature.id.update({ ...c, hp, zeroHpTurns: hp > 0 ? 0 : c.zeroHpTurns });
-      notifyCreature(ctx, c.id, `${c.name} heals ${fmt(e.amount)} HP.`);
+      notifyCreature(ctx, c.id, `${c.name} heals ${Math.round(e.amount * 100) / 100} HP.`);
       return;
     }
     case 'message': {

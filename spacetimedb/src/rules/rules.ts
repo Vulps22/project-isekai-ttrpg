@@ -204,42 +204,31 @@ export function rollDice(rng: Rng, count: number, sides: number): number {
   return Math.max(n, Math.min(n * d, Math.round(mean + z * sd)));
 }
 
-export interface AttackResult {
-  /** Attacker's roll, 1..defender Resistance. */
+export interface ResistResult {
+  /** Attacker's Fate result, 1..resistance (after any subtraction). */
   roll: number;
   resistance: number;
-  landed: boolean;
-  rawDamage: number;
   fraction: number;
+  /** Damage left after this resistance. */
   damage: number;
 }
 
 /**
- * Resolve an attack against passive Resistance. The attack lands if the roll
- * (1..Resistance) is at or under the attack skill level; the same roll trims
- * the dice damage.
+ * One resistance step: the attacker Fates against the resistance and the result
+ * sets the share of `damage` that gets through. `minus` comes off the result
+ * (an enemy's missed Luck). Damage is never rounded, so it never reaches zero.
  */
-export function resolveAttack(
+export function resist(
   rng: Rng,
-  attackLevel: number,
-  diceCount: number,
+  damage: number,
   resistanceLevel: number,
-  s: RuleSettings = DEFAULT_RULES
-): AttackResult {
-  const f = fate(rng, attackLevel, resistanceLevel);
-  if (!f.success) {
-    return { roll: f.roll, resistance: f.ceiling, landed: false, rawDamage: 0, fraction: 0, damage: 0 };
-  }
-  const rawDamage = rollDice(rng, diceCount, attackLevel);
-  const fraction = damageFraction(f.roll, f.ceiling, s);
-  return {
-    roll: f.roll,
-    resistance: f.ceiling,
-    landed: true,
-    rawDamage,
-    fraction,
-    damage: Math.max(1, Math.round(rawDamage * fraction)),
-  };
+  s: RuleSettings = DEFAULT_RULES,
+  minus = 0
+): ResistResult {
+  const resistance = Math.max(1, Math.floor(resistanceLevel));
+  const roll = Math.max(1, rng.int(1, resistance) - minus);
+  const fraction = damageFraction(roll, resistance, s);
+  return { roll, resistance, fraction, damage: damage * fraction };
 }
 
 // ---------------------------------------------------------------------------

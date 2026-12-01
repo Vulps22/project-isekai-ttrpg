@@ -3,7 +3,6 @@ import type { Identity } from 'spacetimedb';
 import spacetimedb, { type Ctx } from '../schema';
 import {
   activeEncounterFor,
-  addSkillXp,
   canControl,
   creatureSkillRow,
   getCreature,
@@ -13,16 +12,18 @@ import {
   takeDisadvantage,
   notify,
   notifyCreature,
+  queueUseXp,
   responderFor,
   rules,
   rngOf,
   skillLevel,
   smIdentities,
   statLevel,
+  statByRole,
   statLevelByRole,
   requireControl,
 } from '../helpers';
-import { damageFraction, fate, luck, resolveAttack, rollDice, zeroHpTurns } from '../rules/rules';
+import { fate, luck, resist, rollDice, zeroHpTurns } from '../rules/rules';
 import { bestHook, creatureCan, evalSafe, hookSkills, identityCan, specOf, varsFor, requirePerm } from '../skills/engine';
 import type { parseDice } from '../skills/expr';
 import type { SkillSpec } from '../skills/spec';
@@ -158,13 +159,17 @@ export const askFate = spacetimedb.reducer(
   }
 );
 
-/** Use Luck on a failed Fate roll. No cooldown: a miss costs a penalty instead. */
-export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }) => {
+/**
+ * Luck on a failed Fate roll: 1..2×Luck, works at or under Luck. A hit comes off
+ * the failed result; a miss hands the margin to the opponent as a subtraction
+ * (or to the SM as a consequence). Returns whether the roll was saved.
+ */
+function applyLuck(ctx: Ctx, rollId: bigint): boolean {
   const r = ctx.db.rollLog.id.find(rollId);
   if (!r) throw new SenderError('No such roll.');
-  const c = requireControl(ctx, r.creatureId);
+  const c = getCreature(ctx, r.creatureId);
   if (r.locked) throw new SenderError('The System Master has locked this roll.');
-  if (!r.luckable || r.success) throw new SenderError('Luck can only be used on a failed roll.');
+  if (r.success) throw new SenderError('Luck can only be used on a failed roll.');
   const best = bestHook(ctx, r.creatureId, 'luck');
   if (!best) throw new SenderError(`${c.name} has no Luck skill.`);
   const luckSkill = best.def;
@@ -174,6 +179,7 @@ export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }
   recordUse(ctx, r.creatureId, luckSkill.id);
 
   if (!res.luckSuccess) {
+    ctx.db.rollLog.id.update({ ...r, luckable: false });
     logRoll(ctx, {
       creatureId: r.creatureId,
       skillId: luckSkill.id,
@@ -188,13 +194,13 @@ export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }
     const opp = r.opponentId !== 0n ? ctx.db.creature.id.find(r.opponentId) : undefined;
     if (opp) {
       ctx.db.creature.id.update({ ...opp, luckBonus: opp.luckBonus + res.penalty });
-      notifyCreature(ctx, opp.id, `${c.name}'s Luck backfired: ${opp.name} gets −${res.penalty} on their next roll.`);
+      notifyCreature(ctx, opp.id, `${c.name}'s Luck missed: ${opp.name} takes ${res.penalty} off their next result.`);
     } else {
       for (const sm of smIdentities(ctx)) {
-        notify(ctx, sm, `${c.name}'s Luck missed by ${res.penalty}. Turn that into a consequence.`, 'request');
+        notify(ctx, sm, `${c.name}'s Luck missed by ${res.penalty}. Decide what goes wrong.`, 'request');
       }
     }
-    return;
+    return false;
   }
 
   ctx.db.rollLog.id.update({ ...r, roll: Math.max(0, res.newRoll), success: res.rescued, luckable: !res.rescued });
@@ -202,17 +208,24 @@ export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }
     creatureId: r.creatureId,
     skillId: luckSkill.id,
     kind: 'luck',
-    description: `${c.name} uses Luck: the ${r.roll} becomes ${res.newRoll}, ${res.rescued ? 'saved!' : 'still a fail'}`,
-    text: `${c.name}'s Luck rolled ${res.luckRoll}: the ${r.roll} becomes ${res.newRoll}, ${res.rescued ? 'a success!' : 'still a fail'}`,
+    description: `${c.name} uses Luck: the ${r.roll} becomes ${res.newRoll}, ${res.rescued ? 'success' : 'still a fail'}`,
+    text: `${c.name}'s Luck rolled ${res.luckRoll}: the ${r.roll} becomes ${res.newRoll}, ${res.rescued ? 'success' : 'still a fail'}`,
     roll: res.luckRoll,
     ceiling: luckLevel * 2,
     level: luckLevel,
     success: res.rescued,
   });
-  // A rescued attack lands, with the new roll setting the damage.
-  if (res.rescued && r.kind === 'attack' && r.opponentId !== 0n) {
-    applyHit(ctx, r.creatureId, r.opponentId, r.skillId, Math.max(1, res.newRoll), r.ceiling);
-  }
+  return res.rescued;
+}
+
+/** Use Luck on a failed Fate roll from the Fate log. No cooldown. */
+export const useLuck = spacetimedb.reducer({ rollId: t.u64() }, (ctx, { rollId }) => {
+  const r = ctx.db.rollLog.id.find(rollId);
+  if (!r) throw new SenderError('No such roll.');
+  requireControl(ctx, r.creatureId);
+  if (r.locked) throw new SenderError('The System Master has locked this roll.');
+  if (!r.luckable || r.success) throw new SenderError('Luck can only be used on a failed roll.');
+  applyLuck(ctx, rollId);
 });
 
 /** SM disadvantage: the creature's next roll, whatever it is, fails and Luck can't save it. */
@@ -226,14 +239,14 @@ export const setDisadvantage = spacetimedb.reducer({ creatureId: t.u64(), on: t.
 // Using a skill
 // ---------------------------------------------------------------------------
 
-/** Log a skill press: counts towards the kill XP split in an encounter, or earns use XP outside one. */
+/** Log a skill press: counts towards the kill XP split in an encounter, or queues use XP outside one. */
 export function recordUse(ctx: Ctx, creatureId: bigint, skillId: bigint) {
   const enc = activeEncounterFor(ctx, creatureId);
   if (enc) {
     ctx.db.actionLog.insert({ id: 0n, encounterId: enc.id, creatureId, skillId, at: ctx.timestamp });
   } else {
     const xp = getSetting(ctx, 'use_xp');
-    if (xp > 0 && creatureSkillRow(ctx, creatureId, skillId)) addSkillXp(ctx, creatureId, skillId, xp);
+    if (xp > 0 && creatureSkillRow(ctx, creatureId, skillId)) queueUseXp(ctx, creatureId, skillId, xp);
   }
 }
 
@@ -435,38 +448,11 @@ export const sendMessage = spacetimedb.reducer(
 // Attacks
 // ---------------------------------------------------------------------------
 
-/** Best resistance against an element: plain Resistance or a skill with a matching resist hook. */
-function resistanceFor(ctx: Ctx, defenderId: bigint, element: string) {
-  let level = statLevelByRole(ctx, defenderId, 'resistance');
-  let skillId = 0n;
-  if (element) {
-    const best = bestHook(ctx, defenderId, 'resist', element);
-    if (best && best.level > level) { level = best.level; skillId = best.def.id; }
-  }
-  return { level, skillId };
-}
-
 /** A skill's attack step, if it has one. */
 function attackStep(ctx: Ctx, skillId: bigint) {
   const def = ctx.db.skillDef.id.find(skillId);
   const step = def ? specOf(ctx, def).onUse.find(s => s.kind === 'attack') : undefined;
   return step?.kind === 'attack' ? step : undefined;
-}
-
-/** Land a hit for a given attacker roll: roll the skill's dice, trim by Resistance, take HP. */
-function applyHit(ctx: Ctx, attackerId: bigint, defenderId: bigint, skillId: bigint, roll: number, resistance: number) {
-  const a = getCreature(ctx, attackerId);
-  const d = getCreature(ctx, defenderId);
-  const def = ctx.db.skillDef.id.find(skillId);
-  const level = skillLevel(ctx, attackerId, skillId);
-  const step = attackStep(ctx, skillId);
-  const raw = step ? Math.max(0, rollSpecDice(ctx, step.roll, varsFor(ctx, attackerId, level))) : rollDice(rngOf(ctx), 1, level);
-  const fraction = damageFraction(roll, resistance, rules(ctx));
-  const damage = Math.max(1, Math.round(raw * fraction));
-  takeDamage(ctx, d.id, damage);
-  const msg = `${a.name}'s ${def?.name ?? 'attack'} hits ${d.name} for ${damage} (${raw} rolled, ${Math.round(fraction * 100)}% through).`;
-  notifyCreature(ctx, a.id, msg);
-  notifyCreature(ctx, d.id, msg);
 }
 
 export function takeDamage(ctx: Ctx, creatureId: bigint, damage: number) {
@@ -481,57 +467,105 @@ export function takeDamage(ctx: Ctx, creatureId: bigint, damage: number) {
   }
 }
 
-function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint; skillId: bigint }, defend: boolean) {
+const dmg = (n: number) => String(Math.round(n * 100) / 100);
+
+interface AttackRef {
+  actorId: bigint;
+  targetId: bigint;
+  skillId: bigint;
+}
+
+/**
+ * A failed defender Fate in an attack: if the defender has Luck and the roll
+ * wasn't locked, ask whether to use it. Returns true when the attack waits.
+ */
+function offerLuck(ctx: Ctx, req: AttackRef, rollId: bigint, stage: string, what: string): boolean {
+  const roll = ctx.db.rollLog.id.find(rollId);
+  if (!roll || roll.locked || roll.success) return false;
+  if (!bestHook(ctx, req.targetId, 'luck')) return false;
+  const a = getCreature(ctx, req.actorId);
+  const d = getCreature(ctx, req.targetId);
+  const def = ctx.db.skillDef.id.find(req.skillId);
+  const r = ctx.db.request.insert({
+    id: 0n,
+    kind: 'luck',
+    status: 'pending',
+    requester: ctx.sender,
+    responder: responderFor(ctx, d.id),
+    actorId: a.id,
+    targetId: d.id,
+    skillId: req.skillId,
+    text: `${d.name}'s ${what} failed against ${a.name}'s ${def?.name ?? 'attack'} (${roll.roll} vs ${roll.level}). Use Luck?`,
+    result: '',
+    createdAt: ctx.timestamp,
+    statId: 0n,
+    note: stage,
+    rollId,
+  });
+  notify(ctx, r.responder, r.text, 'request', r.id);
+  return true;
+}
+
+/** Step 1: Defence. Reaction (the best defend skill) Fated against the attack, costing its level in AP. */
+function defendStep(ctx: Ctx, req: AttackRef): string {
+  const a = getCreature(ctx, req.actorId);
+  const d = getCreature(ctx, req.targetId);
+  const def = ctx.db.skillDef.id.find(req.skillId);
+  if (!def) throw new SenderError('That skill no longer exists.');
+  const attackLevel = skillLevel(ctx, a.id, def.id);
+  const best = bestHook(ctx, d.id, 'defend');
+  if (!best) throw new SenderError(`${d.name} has no skill to defend with.`);
+  if (activeEncounterFor(ctx, d.id)) {
+    const ap = best.level * getSetting(ctx, 'ap_cost_per_level');
+    if (d.ap < ap) throw new SenderError(`${d.name} needs ${ap} AP to defend and has ${d.ap}.`);
+    ctx.db.creature.id.update({ ...d, ap: d.ap - ap });
+  }
+  recordUse(ctx, d.id, best.def.id);
+  const f = fate(rngOf(ctx), best.level, attackLevel);
+  const bonus = takeLuckBonus(ctx, d.id, f.roll);
+  const locked = takeDisadvantage(ctx, d.id);
+  const success = !locked && bonus.roll <= best.level;
+  const row = logRoll(ctx, {
+    creatureId: d.id,
+    skillId: best.def.id,
+    kind: 'defend',
+    locked,
+    description: `${d.name} defends against ${a.name}'s ${def.name}${bonus.note}`,
+    text: `${d.name} defends with ${best.def.name} ${best.level} vs ${attackLevel}: ${bonus.roll}${bonus.note}`,
+    roll: bonus.roll,
+    ceiling: f.ceiling,
+    level: best.level,
+    success,
+    // Luck on this roll is offered by pop-up, so the attack can wait for it.
+    luckable: false,
+    opponentId: a.id,
+  });
+  if (success) {
+    notifyCreature(ctx, a.id, `${d.name} defended. ${def.name} misses.`);
+    return 'defended';
+  }
+  if (offerLuck(ctx, req, row.id, 'defend', 'defence')) return 'defence failed';
+  return afterDefence(ctx, req, 0);
+}
+
+/** Steps 2 to 4, starting from immunity number `from`. */
+function afterDefence(ctx: Ctx, req: AttackRef, from: number): string {
   const a = getCreature(ctx, req.actorId);
   const d = getCreature(ctx, req.targetId);
   const def = ctx.db.skillDef.id.find(req.skillId);
   if (!def) throw new SenderError('That skill no longer exists.');
   const attackLevel = skillLevel(ctx, a.id, def.id);
   const rng = rngOf(ctx);
+  const step = attackStep(ctx, def.id);
+  const element = step?.type ?? '';
 
-  const element = attackStep(ctx, def.id)?.type ?? '';
-
-  // 1. Defence: Fate the best defend skill against the attack, paying AP like any skill.
-  if (defend) {
-    const best = bestHook(ctx, d.id, 'defend');
-    if (!best) throw new SenderError(`${d.name} has no skill to defend with.`);
-    const reaction = best.def;
-    const rLevel = best.level;
-    if (activeEncounterFor(ctx, d.id)) {
-      const ap = rLevel * getSetting(ctx, 'ap_cost_per_level');
-      if (d.ap < ap) throw new SenderError(`${d.name} needs ${ap} AP to react and has ${d.ap}.`);
-      ctx.db.creature.id.update({ ...d, ap: d.ap - ap });
-    }
-    recordUse(ctx, d.id, reaction.id);
-    const f = fate(rng, rLevel, attackLevel);
-    const locked = takeDisadvantage(ctx, d.id);
-    if (locked) f.success = false;
-    logRoll(ctx, {
-      creatureId: d.id,
-      skillId: reaction.id,
-      kind: 'defend',
-      locked,
-      description: `${d.name} tries to react to ${a.name}'s ${def.name}`,
-      text: `${d.name} defends with ${reaction.name} ${rLevel} vs ${attackLevel}: ${f.roll}`,
-      roll: f.roll,
-      ceiling: f.ceiling,
-      level: rLevel,
-      success: f.success,
-      // The hit resolves straight after, so Luck can't undo a failed defence yet.
-      luckable: false,
-      opponentId: a.id,
-    });
-    if (f.success) {
-      notifyCreature(ctx, a.id, `${d.name} reacted in time. ${def.name} misses.`);
-      return 'defended';
-    }
-  }
-
-  // 2. Immunity: the only thing that goes below the damage floor.
-  for (const { def: s, level: lv } of element ? hookSkills(ctx, d.id, 'immune', element) : []) {
+  // 2. Immunity: each one Fated against the attack. A success negates it.
+  const immunities = element ? hookSkills(ctx, d.id, 'immune', element) : [];
+  for (let i = from; i < immunities.length; i++) {
+    const { def: s, level: lv } = immunities[i];
     const f = fate(rng, lv, attackLevel);
     recordUse(ctx, d.id, s.id);
-    logRoll(ctx, {
+    const row = logRoll(ctx, {
       creatureId: d.id,
       skillId: s.id,
       kind: 'immunity',
@@ -541,40 +575,75 @@ function resolveAttackRequest(ctx: Ctx, req: { actorId: bigint; targetId: bigint
       ceiling: f.ceiling,
       level: lv,
       success: f.success,
+      opponentId: a.id,
     });
     if (f.success) {
       notifyCreature(ctx, a.id, `${d.name} is immune. ${def.name} does nothing.`);
+      notifyCreature(ctx, d.id, `${d.name}'s ${s.name} negates ${a.name}'s ${def.name}.`);
       return 'immune';
     }
+    if (offerLuck(ctx, req, row.id, `immune:${i}`, s.name)) return 'immunity failed';
   }
 
-  // 3. Passive Resistance: the attacker rolls 1..Resistance and needs their level or under.
-  const res = resistanceFor(ctx, d.id, element);
-  if (res.skillId !== 0n) recordUse(ctx, d.id, res.skillId);
-  const out = resolveAttack(rng, attackLevel, 0, res.level, rules(ctx));
-  const bonus = takeLuckBonus(ctx, a.id, out.roll);
-  const locked = takeDisadvantage(ctx, a.id);
-  const landed = !locked && bonus.roll <= attackLevel;
-  const row = logRoll(ctx, {
-    creatureId: a.id,
-    skillId: def.id,
-    kind: 'attack',
-    locked,
-    description: `${a.name}'s ${def.name} tries to get through ${d.name}'s Resistance${bonus.note}`,
-    text: `${a.name}'s ${def.name} ${attackLevel} vs ${d.name}'s Resistance ${res.level}: ${bonus.roll}${bonus.note}`,
-    roll: bonus.roll,
-    ceiling: out.resistance,
-    level: attackLevel,
-    success: landed,
-    luckable: !landed,
-    opponentId: d.id,
-  });
-  if (!landed) {
-    notifyCreature(ctx, a.id, `${def.name} failed to get through ${d.name}'s Resistance. Luck may still save it.`);
-    return 'resisted';
+  // 3. Damage: the attack's dice.
+  const raw = step ? Math.max(0, rollSpecDice(ctx, step.roll, varsFor(ctx, a.id, attackLevel))) : rollDice(rng, 1, attackLevel);
+
+  // 4. Resistance: base Resistance, then each matching named resistance, each on what's left.
+  const layers: Array<{ name: string; skillId: bigint; level: number }> = [
+    { name: statByRole(ctx, 'resistance')?.name ?? 'Resistance', skillId: 0n, level: statLevelByRole(ctx, d.id, 'resistance') },
+  ];
+  for (const r of element ? hookSkills(ctx, d.id, 'resist', element) : []) {
+    layers.push({ name: r.def.name, skillId: r.def.id, level: r.level });
   }
-  applyHit(ctx, a.id, d.id, def.id, row.roll, out.resistance);
+  let damage = raw;
+  const parts: string[] = [];
+  for (const layer of layers) {
+    if (layer.skillId !== 0n) recordUse(ctx, d.id, layer.skillId);
+    const minus = getCreature(ctx, a.id).luckBonus;
+    if (minus > 0) ctx.db.creature.id.update({ ...getCreature(ctx, a.id), luckBonus: 0 });
+    const res = resist(rng, damage, layer.level, rules(ctx), minus);
+    const note = minus > 0 ? ` (−${minus} from an enemy's missed Luck)` : '';
+    logRoll(ctx, {
+      creatureId: a.id,
+      skillId: def.id,
+      kind: 'resist',
+      description: `${a.name}'s ${def.name} against ${d.name}'s ${layer.name}${note}`,
+      text: `${a.name}'s ${def.name} vs ${d.name}'s ${layer.name} ${res.resistance}: ${res.roll}, ${Math.round(res.fraction * 100)}% through${note}`,
+      roll: res.roll,
+      ceiling: res.resistance,
+      level: res.resistance,
+      success: true,
+      opponentId: d.id,
+    });
+    parts.push(`${layer.name} ${Math.round(res.fraction * 100)}%`);
+    damage = res.damage;
+  }
+  takeDamage(ctx, d.id, damage);
+  const msg = `${a.name}'s ${def.name} hits ${d.name} for ${dmg(damage)} (${raw} rolled; ${parts.join(', ')} through).`;
+  notifyCreature(ctx, a.id, msg);
+  notifyCreature(ctx, d.id, msg);
   return 'hit';
+}
+
+/** The answer to a Luck pop-up during an attack. */
+function resolveLuckRequest(ctx: Ctx, req: AttackRef & { rollId: bigint; note: string }, useIt: boolean): string {
+  const saved = useIt ? applyLuck(ctx, req.rollId) : false;
+  const a = getCreature(ctx, req.actorId);
+  const d = getCreature(ctx, req.targetId);
+  const name = ctx.db.skillDef.id.find(req.skillId)?.name ?? 'attack';
+  if (req.note === 'defend') {
+    if (saved) {
+      notifyCreature(ctx, a.id, `${d.name} defended. ${name} misses.`);
+      return 'defended';
+    }
+    return afterDefence(ctx, req, 0);
+  }
+  const i = Number(req.note.split(':')[1] ?? 0);
+  if (saved) {
+    notifyCreature(ctx, a.id, `${d.name} is immune. ${name} does nothing.`);
+    return 'immune';
+  }
+  return afterDefence(ctx, req, i + 1);
 }
 
 // ---------------------------------------------------------------------------
@@ -678,7 +747,7 @@ function resolveAppraisal(
   });
   const revealed = allowed.filter(s => shared.includes(s));
   const perceived = f.success ? allowed.filter(s => !shared.includes(s)) : [];
-  const fineGrained = allowed.includes('xp') && f.success && level >= getSetting(ctx, 'fine_grained_level');
+  const fineGrained = allowed.includes('xp') && f.success && creatureCan(ctx, viewerId, 'entity.xp.fractions');
   const viewer = v.owner ?? requester;
 
   ctx.db.appraisal.insert({
@@ -774,7 +843,9 @@ export const respondRequest = spacetimedb.reducer(
         notifyCreature(ctx, actor.id, `System Master ${response === 'accept' ? 'accepted' : 'declined'}: ${req.text}`);
       }
     } else if (req.kind === 'attack') {
-      result = resolveAttackRequest(ctx, req, response === 'defend');
+      result = response === 'defend' ? defendStep(ctx, req) : afterDefence(ctx, req, 0);
+    } else if (req.kind === 'luck') {
+      result = resolveLuckRequest(ctx, req, response === 'luck');
     }
     ctx.db.request.id.update({ ...req, status: 'done', result });
     // Clear the pop-up notification now it's answered.

@@ -5,7 +5,7 @@ import { sameId, useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
 import { DetailPanel, type Detail } from './DetailPanel';
 import { noteAuthor } from './Notes';
-import { RULES, ruleWords } from '@/game/rules';
+import { RULES, plainText } from '@/game/rules';
 
 interface Entry {
   key: string;
@@ -98,16 +98,15 @@ export function KnowledgePage() {
       const by = known.filter(s => s.item === name).map(s => s.name);
       out.push({ key: `i${name}`, kind: 'item', title: name, words: by.join(' '), sub: by.join(', '), detail: { kind: 'item', name } });
     }
-    // The rules of the game, in reading order (pushed after the A to Z sort).
-    const words = ruleWords(g);
+    // The rules of the game (pushed after the A to Z sort).
     const rules: Entry[] = RULES.map(r => {
-      const body = r.body(words);
+      const text = plainText(r.body);
       return {
         key: `r${r.id}`,
         kind: 'rule',
         title: r.title,
-        words: `${r.tags} ${body}`,
-        sub: body.split('\n')[0],
+        words: text,
+        sub: text.slice(0, 120),
         detail: { kind: 'rule', id: r.id },
       };
     });

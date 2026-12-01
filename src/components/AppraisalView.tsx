@@ -135,7 +135,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
                     <div className={cn('h-full', color, pools.status === 'remembered' && 'opacity-50')} style={{ width: `${pct}%` }} />
                   </div>
                   <span className={cn('w-24 text-right tabular-nums', pools.status === 'remembered' && 'text-amber-300')}>
-                    {fmt(p[cur])} / {fmt(p[max])}
+                    {fmt(p[cur], 2)} / {fmt(p[max], 2)}
                   </span>
                 </>
               ) : (
@@ -166,7 +166,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
                 {s ? (
                   <span className={cn('font-semibold tabular-nums', tone(stats.status))}>
                     {s.level}
-                    {s.xp !== undefined && <span className="ml-1 text-xs text-muted-foreground">{fmt(s.xp, 1)} XP</span>}
+                    {s.xp !== undefined && <span className="ml-1 text-xs text-muted-foreground">{fmt(s.xp, 3)} XP</span>}
                   </span>
                 ) : (
                   <Hidden />
@@ -188,7 +188,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
                 <span>{s.name}</span>
                 <span className={cn('font-semibold tabular-nums', tone(skills.status))}>
                   {s.level}
-                  {s.xp !== undefined && <span className="ml-1 text-xs text-muted-foreground">{fmt(s.xp, 1)} XP</span>}
+                  {s.xp !== undefined && <span className="ml-1 text-xs text-muted-foreground">{fmt(s.xp, 3)} XP</span>}
                 </span>
               </div>
             ))}
