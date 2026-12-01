@@ -1,7 +1,7 @@
 /**
- * Permissions are dotted paths: `entity.sheet.self.stats`. A grant may use `*`
- * for one segment (`entity.sheet.*.stats`) or end in `*` to cover everything
- * below it (`entity.sheet.self.*`, or `*` for the System Master).
+ * Permissions are dotted paths: `entity.sheet.pools.hp`. A grant may use `*`
+ * for one segment (`entity.sheet.stats.*.xp`) or end in `*` to cover everything
+ * below it (`entity.sheet.*`, or `*` for the System Master).
  *
  * Pure functions only, so they run the same on the server and in tests.
  */
@@ -47,4 +47,18 @@ export function hasPermission(grants: Iterable<string>, permission: string): boo
  */
 export function allowed(grants: Iterable<string>, revokes: Iterable<string>, permission: string): boolean {
   return hasPermission(grants, permission) && !hasPermission(revokes, permission);
+}
+
+/** A name as one permission segment: "Fire Ball" -> fire_ball. */
+export function slug(name: string): string {
+  return name.trim().toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || '_';
+}
+
+/**
+ * The sheet permission for one field of a creature's own sheet. Sections:
+ * basics (name, species, age, class, level), pools (hp, mp, stamina, ap),
+ * stats/skills (by name, with .xp under each), titles and items (by name).
+ */
+export function sheetPerm(section: string, field: string, xp = false): string {
+  return `entity.sheet.${section}.${slug(field)}${xp ? '.xp' : ''}`;
 }

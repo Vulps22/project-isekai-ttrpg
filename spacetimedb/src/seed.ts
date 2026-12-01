@@ -46,7 +46,7 @@ const SKILLS: SeedSkill[] = [
   { name: 'Reaction', description: 'Sets turn order, and defends against attacks', starter: true, feeds: ['Agility', 'Intelligence'],
     yaml: 'hooks:\n  - defend\n  - initiative\n' },
   { name: 'Appraisal', description: "Read your own status window, and ask to see another creature's", starter: true, feeds: ['Awareness'],
-    yaml: 'grants:\n  - entity.sheet.self.*\ncosts:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, stats]\n      ask_target: true\n' },
+    yaml: 'grants:\n  - entity.sheet.*\ncosts:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, stats]\n      ask_target: true\n' },
   { name: 'Insight', description: 'Covertly read a whole status window', feeds: ['Awareness'],
     yaml: 'costs:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, pools, stats, skills, xp]\n      covert: true\n' },
   { name: 'Running', description: 'Run. Drains Stamina', starter: true, feeds: ['Agility'],
@@ -91,7 +91,7 @@ export function legacyYaml(ctx: Ctx, d: {
   if (d.usesMana) costs.push('  mana: level * setting.mana_cost_per_level');
   if (d.usesStamina) costs.push('  stamina: level * setting.stamina_cost_per_level');
   if (costs.length) lines.push('costs:', ...costs);
-  if (d.role === 'appraisal') lines.push('grants:', '  - entity.sheet.self.*');
+  if (d.role === 'appraisal') lines.push('grants:', '  - entity.sheet.*');
 
   const hooks: string[] = [];
   if (d.role === 'luck') hooks.push('  - luck');
@@ -151,6 +151,15 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     ctx.db.skillDef.id.update({ ...def, ...summaryOf(yaml), yaml });
   }
 
+  // Sheet permissions lost their self/other level (2026-12-01): entity.sheet.self.x -> entity.sheet.x.
+  for (const def of [...ctx.db.skillDef.iter()]) {
+    const key = `sheetperm:${def.id}`;
+    if (ctx.db.seedApplied.name.find(key)) continue;
+    ctx.db.seedApplied.insert({ name: key });
+    const yaml = def.yaml.replace(/entity\.sheet\.self\./g, 'entity.sheet.').replace(/entity\.sheet\.self\b/g, 'entity.sheet');
+    if (yaml !== def.yaml) ctx.db.skillDef.id.update({ ...def, yaml });
+  }
+
   for (const s of SKILLS) {
     if (ctx.db.seedApplied.name.find(s.name)) continue;
     ctx.db.seedApplied.insert({ name: s.name });
@@ -166,6 +175,7 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
       yaml: s.yaml,
     });
     ctx.db.seedApplied.insert({ name: `yaml:${skill.id}` });
+    ctx.db.seedApplied.insert({ name: `sheetperm:${skill.id}` });
     for (const stat of s.feeds) {
       const statId = statIds.get(stat);
       if (statId !== undefined) ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId, weight: 1 });

@@ -51,7 +51,8 @@ export function StatusWindow({
   const mine = g.controls(c);
   // Items are labels on skills for now: each item and what it lets you do.
   const items = [...sheet.skills.reduce((m, s) => {
-    if (s.def!.item) m.set(s.def!.item, [...(m.get(s.def!.item) ?? []), s.def!.name]);
+    // An item shows only if this creature knows it has it (entity.sheet.items.<item>).
+    if (s.def!.item && g.sees(c.id, 'items', s.def!.item)) m.set(s.def!.item, [...(m.get(s.def!.item) ?? []), s.def!.name]);
     return m;
   }, new Map<string, string[]>())].sort((a, b) => a[0].localeCompare(b[0]));
   const ownerName = c.owner ? g.players.find(p => p.identity.toHexString() === c.owner!.toHexString())?.name : undefined;
@@ -68,8 +69,8 @@ export function StatusWindow({
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
-            <h2 className="text-lg font-bold tracking-wide">{c.name}</h2>
-            <span className="text-primary font-semibold">Lv. {g.sees(c.id, 'basics') ? c.level : '?'}</span>
+            <h2 className="text-lg font-bold tracking-wide">{c.name || '???'}</h2>
+            <span className="text-primary font-semibold">Lv. {c.level > 0 ? c.level : '?'}</span>
             {!c.alive && <Badge variant="destructive">Dead</Badge>}
             {c.alive && c.hp <= 0 && <Badge variant="destructive">0 HP · {c.zeroHpTurns} turns</Badge>}
           </div>
@@ -90,14 +91,12 @@ export function StatusWindow({
       </div>
 
       <div className="space-y-1">
-        {g.sees(c.id, 'pools') ? (
-          <>
-            <Bar label="HP" value={c.hp} max={c.maxHp} className="bg-red-500" />
-            <Bar label="MP" value={c.mp} max={c.maxMp} className="bg-sky-500" />
-            <Bar label="STAMINA" value={c.stamina} max={c.maxStamina} className="bg-emerald-500" />
-            {sheet.encounter && <Bar label="AP" value={c.ap} max={sheet.apMax} className="bg-amber-400" />}
-          </>
-        ) : (
+        {/* Each pool shows only if this creature can sense it (hidden pools arrive as -1). */}
+        {c.maxHp >= 0 && <Bar label="HP" value={c.hp} max={c.maxHp} className="bg-red-500" />}
+        {c.maxMp >= 0 && <Bar label="MP" value={c.mp} max={c.maxMp} className="bg-sky-500" />}
+        {c.maxStamina >= 0 && <Bar label="STAMINA" value={c.stamina} max={c.maxStamina} className="bg-emerald-500" />}
+        {sheet.encounter && c.ap >= 0 && <Bar label="AP" value={c.ap} max={sheet.apMax} className="bg-amber-400" />}
+        {c.maxHp < 0 && c.maxMp < 0 && c.maxStamina < 0 && (
           <p className="text-xs text-muted-foreground">HP, MP and Stamina are hidden from you.</p>
         )}
         {(c.disadvantage || g.isSm) && (
@@ -128,9 +127,9 @@ export function StatusWindow({
 
       <div>
         <h3 className="mb-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">Stats</h3>
-        {!g.sees(c.id, 'stats') && <p className="text-xs text-muted-foreground">You can't read these stats.</p>}
-        <div className={cn('grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm', !g.sees(c.id, 'stats') && 'hidden')}>
-          {sheet.stats.map(({ def, row }) => (
+        {!sheet.stats.some(s => s.row) && <p className="text-xs text-muted-foreground">You can't read these stats.</p>}
+        <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-sm">
+          {sheet.stats.filter(s => s.row).map(({ def, row }) => (
             <div key={String(def.id)} className="group flex items-center justify-between">
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -151,7 +150,7 @@ export function StatusWindow({
                     <Dices className="size-3.5" />
                   </button>
                 )}
-                <span className="font-semibold tabular-nums text-primary">{row?.level ?? 1}</span>
+                <span className="font-semibold tabular-nums text-primary">{row!.level}</span>
               </span>
             </div>
           ))}

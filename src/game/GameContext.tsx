@@ -1,4 +1,4 @@
-import { allowed, statKey } from '@/game/skills';
+import { allowed, sheetPerm, statKey } from '@/game/skills';
 import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
 import { useSpacetimeDB, useTable } from 'spacetimedb/react';
 import type { Identity } from 'spacetimedb';
@@ -78,8 +78,11 @@ export interface Game {
   can: (permission: string) => boolean;
   /** May this creature of mine? */
   canSelf: (creatureId: bigint, permission: string) => boolean;
-  /** Can I read this section (basics, pools, stats, skills, xp, titles) of this creature's sheet? */
-  sees: (creatureId: bigint, section: string) => boolean;
+  /**
+   * Can I read this field of this creature's sheet (entity.sheet.<section>.<field>[.xp])?
+   * Only ever my own creatures; the SM reads everything.
+   */
+  sees: (creatureId: bigint, section: string, field: string, xp?: boolean) => boolean;
   /** Can I act for this creature? (I own it, or I'm the SM.) */
   controls: (c: Creature | undefined) => boolean;
   /** Calls a reducer and shows any error as a toast. */
@@ -174,10 +177,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       messages,
       can,
       canSelf,
-      sees: (creatureId, section) =>
-        perms.has(creatureId) || isSm
-          ? canSelf(creatureId, `entity.sheet.self.${section}`)
-          : can(`entity.sheet.other.${section}`),
+      sees: (creatureId, section, field, xp) => canSelf(creatureId, sheetPerm(section, field, xp)),
       controls: c => !!c && (isSm || sameId(c.owner, identity)),
       call: async fn => {
         const conn = getConnection() as DbConnection | null;

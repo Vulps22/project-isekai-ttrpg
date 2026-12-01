@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowed, grantCovers, hasPermission, parsePermission } from './permissions';
+import { allowed, grantCovers, hasPermission, parsePermission, sheetPerm } from './permissions';
 import { evalExpr, parseDice, evalNode } from './expr';
 
 describe('permissions', () => {
@@ -15,6 +15,12 @@ describe('permissions', () => {
     expect(grantCovers('*', 'admin.map.edit')).toBe(true);
     expect(hasPermission(['table.map', 'admin.*'], 'admin.skills.edit')).toBe(true);
     expect(hasPermission([], 'table.map')).toBe(false);
+  });
+  it('names sheet fields one by one, xp under each', () => {
+    expect(sheetPerm('stats', 'Quick Wits')).toBe('entity.sheet.stats.quick_wits');
+    expect(sheetPerm('skills', 'Fire Ball', true)).toBe('entity.sheet.skills.fire_ball.xp');
+    expect(allowed(['entity.sheet.*'], ['entity.sheet.stats.*.xp'], 'entity.sheet.stats.strength')).toBe(true);
+    expect(allowed(['entity.sheet.*'], ['entity.sheet.stats.*.xp'], 'entity.sheet.stats.strength.xp')).toBe(false);
   });
   it('rejects malformed permissions', () => {
     expect(parsePermission(' Entity.Sheet ').ok).toBe(true);

@@ -337,13 +337,24 @@ describe('module', () => {
       expect(seen.skills.length).toBeGreaterThan(0);
       expect(seen.skills.every(r => r.level === 0)).toBe(true);
 
-      // A cheat skill: see every sheet.
-      test.withReducerTx(sm, ctx => mod.createSkill(ctx, { input: { name: 'All-Seeing Eye', description: '', starter: false, yaml: 'grants:\n  - entity.sheet.*' } }));
-      const eye = [...test.db.skillDef.iter()].find(s => s.name === 'All-Seeing Eye')!;
-      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: eye.id, amount: 1, text: '', applyNow: true }));
+      // Field by field: HP and Strength (but not its XP), and nothing else. Never anyone else's sheet.
+      test.withReducerTx(sm, ctx => mod.createSkill(ctx, { input: { name: 'Body Sense', description: '', starter: false, yaml: 'grants:\n  - entity.sheet.pools.hp\n  - entity.sheet.stats.*\n  - entity.sheet.skills.punch\nrevokes:\n  - entity.sheet.stats.*.xp\n  - entity.sheet.stats.charisma' } }));
+      const sense = [...test.db.skillDef.iter()].find(s => s.name === 'Body Sense')!;
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: sense.id, amount: 1, text: '', applyNow: true }));
       seen = look();
-      expect(seen.creatures.find(c => c.id === grub.id)!.hp).toBeGreaterThan(0);
-      expect(seen.stats.some(r => r.creatureId === grub.id && r.xp >= 0)).toBe(true);
+      const me = seen.creatures.find(c => c.id === robert.id)! as any;
+      expect(me.hp).toBeGreaterThan(0);
+      expect(me.mp).toBe(-1);
+      expect(me.name).toBe('');
+      const statNames = new Map([...test.db.statDef.iter()].map(d => [d.id, d.name]));
+      const shown = seen.stats.map(r => statNames.get((r as any).statId));
+      expect(shown).toContain('Strength');
+      expect(shown).not.toContain('Charisma');
+      expect(seen.stats.every(r => r.xp === -1)).toBe(true);
+      const levels = new Map(seen.skills.map(r => [(r as any).skillId, r.level]));
+      expect(levels.get(skill('Punch').id)).toBeGreaterThan(0);
+      expect(levels.get(skill('Running').id)).toBe(0);
+      expect(seen.creatures.some(c => c.id === grub.id)).toBe(false);
     });
 
     it('hands SM powers to a player through an admin cheat skill', () => {

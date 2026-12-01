@@ -17,7 +17,7 @@ import spacetimedb, {
   type Ctx,
 } from './schema';
 import { permissionsOf } from './skills/engine';
-import { allowed } from './skills/permissions';
+import { allowed, sheetPerm } from './skills/permissions';
 
 /** Your own notifications only. */
 export const myNotifications = spacetimedb.view(
@@ -131,9 +131,13 @@ function viewerOf(vctx: ViewCtx) {
 
 type Viewer = ReturnType<typeof viewerOf>;
 
-/** Can the viewer see this section of this creature's sheet? */
-function sees(v: Viewer, creatureId: bigint, section: string) {
-  return v.owns(creatureId) ? v.canSelf(creatureId, `entity.sheet.self.${section}`) : v.can(`entity.sheet.other.${section}`);
+/**
+ * Can the viewer read this field of this creature's sheet? Sheet permissions
+ * are about a creature knowing itself, so they only ever open your own
+ * creatures' sheets. Other creatures are seen through skills (Appraisal).
+ */
+function sees(v: Viewer, creatureId: bigint, section: string, field: string, xp = false) {
+  return v.owns(creatureId) && v.canSelf(creatureId, sheetPerm(section, field, xp));
 }
 
 function activeParticipants(ctx: Ctx): Set<bigint> {
@@ -147,9 +151,9 @@ function activeParticipants(ctx: Ctx): Set<bigint> {
 
 /**
  * Creatures you know are there: your own, tokens on the map if you can see it
- * (table.map), anyone in a fight if you can see the turn order, everyone if
- * you can read other sheets. Unknown sections come back blank: '' for words,
- * 0 for level and -1 for pools.
+ * (table.map), and anyone in a fight if you can see the turn order. Of other
+ * creatures you only see the token: name, picture, place and whether it lives.
+ * Fields you can't read come back blank: '' for words, 0 for level, -1 for pools.
  */
 export const visibleCreatures = spacetimedb.view(
   { name: 'visible_creatures', public: true },
@@ -160,28 +164,28 @@ export const visibleCreatures = spacetimedb.view(
     if (v.isSm) return [...ctx.db.creature.iter()];
     const map = v.can('table.map');
     const fighting = v.can('table.encounter') ? activeParticipants(ctx) : new Set<bigint>();
-    const everyone = v.can('entity.sheet.other.basics');
     const out = [];
     for (const c of ctx.db.creature.iter()) {
       const own = v.owns(c.id);
-      if (!own && !everyone && !(map && c.onMap) && !fighting.has(c.id)) continue;
-      const basics = sees(v, c.id, 'basics');
-      const pools = sees(v, c.id, 'pools');
-      const titles = sees(v, c.id, 'titles');
+      if (!own && !(map && c.onMap) && !fighting.has(c.id)) continue;
+      const b = (field: string) => sees(v, c.id, 'basics', field);
+      const pool = (field: string) => sees(v, c.id, 'pools', field);
       out.push({
         ...c,
-        species: basics ? c.species : '',
-        age: basics ? c.age : '',
-        className: basics ? c.className : '',
-        level: basics ? c.level : 0,
-        titles: titles ? c.titles : [],
-        hp: pools ? c.hp : -1,
-        maxHp: pools ? c.maxHp : -1,
-        mp: pools ? c.mp : -1,
-        maxMp: pools ? c.maxMp : -1,
-        stamina: pools ? c.stamina : -1,
-        maxStamina: pools ? c.maxStamina : -1,
-        ap: pools ? c.ap : -1,
+        // Everyone at the table can read a token's label; your own sheet's name needs basics.name.
+        name: !own || b('name') ? c.name : '',
+        species: b('species') ? c.species : '',
+        age: b('age') ? c.age : '',
+        className: b('class') ? c.className : '',
+        level: b('level') ? c.level : 0,
+        titles: c.titles.filter(t => sees(v, c.id, 'titles', t)),
+        hp: pool('hp') ? c.hp : -1,
+        maxHp: pool('hp') ? c.maxHp : -1,
+        mp: pool('mp') ? c.mp : -1,
+        maxMp: pool('mp') ? c.maxMp : -1,
+        stamina: pool('stamina') ? c.stamina : -1,
+        maxStamina: pool('stamina') ? c.maxStamina : -1,
+        ap: pool('ap') ? c.ap : -1,
         onMap: map ? c.onMap : false,
         // Private bookkeeping stays with the creature's own side.
         luckBonus: own ? c.luckBonus : 0,
@@ -194,7 +198,7 @@ export const visibleCreatures = spacetimedb.view(
   }
 );
 
-/** Stat levels you may read (sheet .stats), with XP only if you may read that too (-1 otherwise). */
+/** Your own creatures' stats, each one only if you may read it (entity.sheet.stats.<stat>), XP under .xp (-1 otherwise). */
 export const visibleCreatureStats = spacetimedb.view(
   { name: 'visible_creature_stats', public: true },
   t.array(creatureStat.rowType),
@@ -202,16 +206,21 @@ export const visibleCreatureStats = spacetimedb.view(
     const ctx = vctx as unknown as Ctx;
     const v = viewerOf(vctx);
     if (v.isSm) return [...ctx.db.creatureStat.iter()];
-    return [...ctx.db.creatureStat.iter()]
-      .filter(r => sees(v, r.creatureId, 'stats'))
-      .map(r => (sees(v, r.creatureId, 'xp') ? r : { ...r, xp: -1 }));
+    const names = new Map([...ctx.db.statDef.iter()].map(d => [d.id, d.name]));
+    const out = [];
+    for (const r of ctx.db.creatureStat.iter()) {
+      const name = names.get(r.statId) ?? '';
+      if (!sees(v, r.creatureId, 'stats', name)) continue;
+      out.push(sees(v, r.creatureId, 'stats', name, true) ? r : { ...r, xp: -1 });
+    }
+    return out;
   }
 );
 
 /**
- * Skills. Your own creatures always list their skills, so you can use them;
- * levels need sheet .skills (0 otherwise) and XP needs .xp (-1 otherwise).
- * Other creatures' skills need entity.sheet.other.skills.
+ * Your own creatures' skills. They're always listed, so you can use them;
+ * each level needs entity.sheet.skills.<skill> (0 otherwise) and its XP
+ * needs .xp under that (-1 otherwise).
  */
 export const visibleCreatureSkills = spacetimedb.view(
   { name: 'visible_creature_skills', public: true },
@@ -220,11 +229,13 @@ export const visibleCreatureSkills = spacetimedb.view(
     const ctx = vctx as unknown as Ctx;
     const v = viewerOf(vctx);
     if (v.isSm) return [...ctx.db.creatureSkill.iter()];
+    const names = new Map([...ctx.db.skillDef.iter()].map(d => [d.id, d.name]));
     const out = [];
     for (const r of ctx.db.creatureSkill.iter()) {
-      const levels = sees(v, r.creatureId, 'skills');
-      if (!levels && !v.owns(r.creatureId)) continue;
-      out.push({ ...r, level: levels ? r.level : 0, xp: levels && sees(v, r.creatureId, 'xp') ? r.xp : -1 });
+      if (!v.owns(r.creatureId)) continue;
+      const name = names.get(r.skillId) ?? '';
+      const level = sees(v, r.creatureId, 'skills', name);
+      out.push({ ...r, level: level ? r.level : 0, xp: sees(v, r.creatureId, 'skills', name, true) ? r.xp : -1 });
     }
     return out;
   }
