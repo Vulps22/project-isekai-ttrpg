@@ -4,7 +4,7 @@ Active · Uses a **Shield** · Feeds **Resistance** and **Strength**
 
 > *Shield Block. Meeting the blow rather than fleeing it.*
 >
-> *There is a kind of courage in a shield. The dodger trusts their feet; the blocker trusts their arm, their footing, and a slab of wood or steel between them and death. Every blow you catch teaches your body how to take the next one. Do it long enough, and you will find you no longer need the shield quite so much.*
+> *There is a kind of courage in a shield. The dodger trusts their feet; the blocker trusts their arm, their footing, and a slab of wood or steel between them and death. Every blow you catch teaches your body how to take the next one.*
 
 ## What it lets you do
 
@@ -20,7 +20,7 @@ AP in an encounter: your Shield Block level × 1 (by default). No MP or Stamina.
 
 ## What it feeds
 
-**Resistance** and **Strength**. Resistance is your passive armour against every attack, so blocking is one of the surest ways to grow it.
+**Resistance** and **Strength**.
 
 ## How it levels
 

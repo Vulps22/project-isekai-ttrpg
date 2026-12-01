@@ -5,8 +5,6 @@ Stat · Passive · All the thinky jobs. Drives MP. (Wisdom is folded in.)
 > *Intelligence. The mind, and everything the mind can do.*
 >
 > *Reason, memory, wisdom, cunning: here they are one. It is the depth of the well your mana is drawn from, and the force your spells strike with.*
->
-> *Every spell you cast trains it. So does every lesson you learn, every lock you puzzle out, and every recipe you get right.*
 
 ## What it does
 

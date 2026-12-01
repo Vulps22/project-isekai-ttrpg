@@ -2,13 +2,9 @@
 
 **Starter skill** · Active · Feeds **Awareness** · Costs **1 AP**
 
-> *You ask what Appraisal is. Then listen.*
->
 > *Every living thing in this world carries a window, whether it knows it or not. Name. Age. Station. The titles the world has pinned to it, and the strengths it has earned. Most folk walk past one another blind to all of it. You need not.*
 >
 > *Appraisal is the act of looking at a creature and asking the System to show you what it is. It is polite: the one you look upon is asked whether they will be seen, and may choose what to share. But politeness is not a wall. If your eye is keener than their shadow is deep, you will see what they meant to hide.*
->
-> *It is the first skill every soul is given, and the one most often wasted. Use it often. Knowledge of a foe is half the fight.*
 
 ## What it lets you do
 
@@ -25,7 +21,7 @@
    - **Perceived:** what they tried to hide, but their Obscurity couldn't.
 5. The result is kept in your Knowledge tab. If a later look fails, you keep what you saw before, marked **Remembered** in amber, because it may have changed.
 
-Saying no isn't a wall. A refusal only means nothing is *Revealed*; your Fate against their Obscurity still decides what you *Perceive*.
+A refusal only means nothing is *Revealed*; your Fate against their Obscurity still decides what you *Perceive*.
 
 ## How to get it
 

@@ -5,8 +5,6 @@ Stat · Passive · Convincing people.
 > *Charisma. The weight of your presence.*
 >
 > *Some voices are listened to and some are not. Charisma is why. It is the merchant's smile, the captain's command, the stranger whose word you take without knowing why.*
->
-> *It cannot be faked for long. It grows when you reach other minds and they answer.*
 
 ## What it does
 

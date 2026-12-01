@@ -5,8 +5,6 @@ Stat · Passive · Physical power.
 > *Strength. The force behind the blow.*
 >
 > *It is the weight you can lift, the door you can break, the depth of the wound your blade can open. It does not make you skilled. It makes your skill hurt.*
->
-> *No one trains Strength by thinking about it. You train it by hitting things, carrying things, and holding the line.*
 
 ## What it does
 

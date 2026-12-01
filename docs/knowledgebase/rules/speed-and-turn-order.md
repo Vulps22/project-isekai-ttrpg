@@ -17,8 +17,6 @@ Speed is read **high**, where Fate is read low. It isn't pass or fail; everyone 
 | Level 30 vs level 10 | about 83% |
 | Level 50 vs level 5 | about 95% |
 
-The stronger fighter usually goes first, but an underdog can get lucky.
-
 ## See also
 
 [Reaction](../skills/reaction.md) · [Encounters and turns](encounters-and-turns.md)

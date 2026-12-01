@@ -5,8 +5,6 @@
 > *Memory. Where everything you learn goes to stay.*
 >
 > *You will meet a great many creatures, hear a great many names, and see a great many things you will want to recall later. Memory keeps them. Every window you have read, every skill you have witnessed, every note you have scratched down, sits here waiting for you to ask.*
->
-> *Even this answer you are hearing now lives in your Memory.*
 
 ## What it lets you do
 
@@ -34,10 +32,6 @@ Memory is passive, so it doesn't earn XP by use. Only the System Master can rais
 ## What higher levels bring
 
 Nothing yet: Memory works the same at every level.
-
-## Losing it
-
-A condition such as amnesia could take Memory's permissions away, locking a creature out of its own notes and knowledge until it recovers.
 
 ## See also
 

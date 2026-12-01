@@ -5,8 +5,6 @@ Attack · Magic · Heat · Area · Feeds **Intelligence** · Costs **MP**
 > *Fireball. The spell every apprentice dreams of and every innkeeper dreads.*
 >
 > *Gather your mana. Give it heat. Give it shape. Throw it. At first it is a fist of flame that strikes one foe. With practice, it learns to burst, and the burst grows wider with every lesson, until a master's Fireball swallows whole ranks of the enemy.*
->
-> *Mind how wide it reaches. Fire is not particular about whose side you are on.*
 
 ## What it lets you do
 

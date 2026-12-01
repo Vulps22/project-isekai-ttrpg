@@ -5,8 +5,6 @@ Rules
 > *Levels. The measure of how far you have come.*
 >
 > *One law governs every kind of growth in this world. The first step is cheap. Every step after it costs a little more than the last, and the cost compounds, until the mightiest beings are separated from the rest of us by numbers that are hard to say aloud.*
->
-> *There is no ceiling. There is only how far you are willing to climb.*
 
 One curve governs every XP pile in the game: skills, stats and your overall level. Going from level 1 to 2 costs **100 XP**, and each later level costs **11% more** than the one before (both are SM settings).
 

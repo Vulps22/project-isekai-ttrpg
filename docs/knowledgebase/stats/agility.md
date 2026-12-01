@@ -5,8 +5,6 @@ Stat · Passive · Speed, balance and quick hands. Replaces Dexterity.
 > *Agility. How quickly the body answers.*
 >
 > *Light feet, quick hands, the balance to stay upright when the ground lurches. Agility decides how much you can do before you must stop and breathe, and how many things you can do in the span of a single heartbeat.*
->
-> *Run from enough danger, and you will find you are very good at it.*
 
 ## What it does
 

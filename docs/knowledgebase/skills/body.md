@@ -4,9 +4,7 @@
 
 > *Body. The vessel you were given.*
 >
-> *Legs to carry you, hands to act, a throat to speak. It seems small. It is everything. A mind without a body may know a great many things and do none of them.*
->
-> *Guard it. There are poisons, curses and creatures in this world that would take it from you one piece at a time.*
+> *Legs to carry you, hands to act, a throat to speak. A mind without a body may know a great many things and do none of them.*
 
 ## What it lets you do
 
@@ -26,7 +24,7 @@ None. There's nothing to press.
 
 ## What it feeds
 
-Nothing. Body is a foundation, not a talent.
+Nothing.
 
 ## How it levels
 

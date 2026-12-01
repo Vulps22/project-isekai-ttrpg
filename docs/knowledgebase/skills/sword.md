@@ -42,7 +42,7 @@ By use. Each swing outside an encounter earns use XP (1 XP by default); in an en
 - **Bigger dice:** your Sword level is the size of each die.
 - **Surer hits** through heavy Resistance.
 - **More Strength** (more dice) and **more Agility** (more AP and Stamina) through the XP it feeds.
-- A higher AP cost per swing. A master's cut eats more of the turn.
+- A higher AP cost per swing.
 
 ## See also
 

@@ -6,7 +6,7 @@
 >
 > *When your blade has missed, when the lock has held, when the ground has given way beneath you, Luck is the hand you reach for. It does not care how skilled you are. It is always an even wager, heads or tails, and nothing you do will change those odds.*
 >
-> *What changes is how much it gives when it answers, and how much it takes when it does not. Fortune is generous to those who court her often, and cruel to those who lean on her too hard. Call on her when you must. Expect to pay when she turns away.*
+> *What changes is how much it gives when it answers, and how much it takes when it does not. Fortune is generous to those who court her often, and cruel to those who lean on her too hard.*
 
 ## What it lets you do
 
@@ -22,7 +22,7 @@ Luck has no target. It rolls from 1 up to **double** your Luck level, and succee
   - Against another creature, they get that margin off their own next roll. Luck level 50 rolls 75: your enemy gets −25 on their next roll.
   - With no opponent (cooking, climbing, a lock), the System Master turns the margin into a consequence. Miss by 2 and you stumble. Miss by 25 and the soup is on fire.
 
-> **Example.** Your level 5 Sword rolls 10 against a level 20 foe: a fail. You call on Luck (level 5), which rolls from 1 to 10 and gets 4: a success. Your roll drops to 6. Still a fail. A weak Luck roll means you're just unlucky.
+> **Example.** Your level 5 Sword rolls 10 against a level 20 foe: a fail. You call on Luck (level 5), which rolls from 1 to 10 and gets 4: a success. Your roll drops to 6. Still a fail.
 
 ## Back from zero HP
 
@@ -34,11 +34,11 @@ Every new creature starts with Luck at level 1.
 
 ## Costs
 
-No AP, MP or Stamina. Luck has **no cooldown**. The price of a miss is its only limit.
+No AP, MP or Stamina. Luck has **no cooldown**.
 
 ## What it feeds
 
-Nothing. Luck is not a talent you can train into your body or mind.
+Nothing.
 
 ## How it levels
 

@@ -4,7 +4,7 @@
 
 > *Punch. The first weapon anyone ever had.*
 >
-> *No blade, no spell, no training. Just a closed hand and the will to use it. It is crude, and against anything with real armour it is close to useless. But it is never lost, never broken, and never left at the inn. When everything else is gone, you still have this.*
+> *No blade, no spell, no training. Just a closed hand and the will to use it.*
 
 ## What it lets you do
 

@@ -2,7 +2,7 @@
 
 Rules
 
-> *You wish to do something the System has no rule for. Good.*
+> *You wish to do something the System has no rule for.*
 >
 > *Most of life is not combat. Climbing a wall, charming a guard, cooking a meal, picking a lock: these are judged by the one who watches over the world, and they will tell you whether it can be done, or whether Fate must decide.*
 

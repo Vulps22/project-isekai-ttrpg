@@ -5,8 +5,6 @@ Active · Feeds **Obscurity**
 > *Sneak. The art of not being where anyone is looking.*
 >
 > *Soft feet. Slow breath. A shadow that keeps to other shadows. The sneak is not invisible; they are simply unremarkable at exactly the right moment, and the guard's eye slides past them as water slides past a stone.*
->
-> *Practise it, and you will find that it is not only your body that becomes hard to see. Those who try to read your window will find it harder too.*
 
 ## What it lets you do
 
@@ -22,7 +20,7 @@ AP in an encounter: your Sneak level × 1 (by default). No MP or Stamina.
 
 ## What it feeds
 
-**Obscurity**, the one number that hides your whole window. Training Sneak makes you harder to Appraise, harder to read with Insight, and harder to catch when you're the one snooping.
+**Obscurity**, the one number that hides your whole window.
 
 ## How it levels
 

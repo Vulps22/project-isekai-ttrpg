@@ -5,8 +5,6 @@ Stat · Passive · Passive armour against every attack. Replaces Constitution.
 > *Resistance. The armour you wear beneath your skin.*
 >
 > *Everyone has it. Every attack aimed at you must get through it. Not by dodging, not by blocking, but by the simple fact that you are hard to hurt.*
->
-> *It never makes you untouchable. It does make most things think twice.*
 
 ## What it does
 

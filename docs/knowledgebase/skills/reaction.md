@@ -17,7 +17,7 @@ Reaction is never pressed on its own. The System calls on it for you:
 
 ## Turn order odds
 
-Speed is read **high**: the bigger number wins. It isn't pass or fail; it only decides *when* you act. The stronger fighter usually goes first, but an underdog can get lucky.
+Speed is read **high**: the bigger number wins. It isn't pass or fail; it only decides *when* you act.
 
 | Matchup | Higher level goes first |
 |---|---|
@@ -42,7 +42,7 @@ Nothing for turn order. A defence costs your Reaction level in AP, in an encount
 
 ## What it feeds
 
-**Agility** and **Intelligence**, one for body and one for mind. Stats never feed each other, so Reaction is the bridge between them.
+**Agility** and **Intelligence**, one for body and one for mind.
 
 ## How it levels
 
@@ -50,9 +50,9 @@ Every defence counts as a use: it earns use XP outside an encounter, and counts 
 
 ## What higher levels bring
 
-- **Earlier turns:** a bigger Speed ceiling, so you'll usually act first.
+- **Earlier turns:** a bigger Speed ceiling.
 - **Surer defences:** your defence succeeds on a roll at or under your Reaction, so against attacks at or below your level, it always works.
-- **A higher AP price per defence.** A mighty Reaction costs a lot of AP each time. Make sure your Agility keeps up.
+- **A higher AP price per defence.** A mighty Reaction costs a lot of AP each time.
 
 ## See also
 

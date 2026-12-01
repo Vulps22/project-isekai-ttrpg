@@ -2,11 +2,7 @@
 
 **Starter skill** · Passive · Feeds **Awareness**
 
-> *Sight. You would think it needs no explanation. You would be wrong.*
->
 > *The world does not owe you a picture of itself. What you see of it, the ground beneath you and the shapes that move upon it, is a gift the System gives through this skill. Lose it, and the world goes dark: no map, no faces, no sense of who acts before whom.*
->
-> *Every soul begins with it. Few ever think to thank it.*
 
 ## What it lets you do
 
@@ -36,11 +32,11 @@ Sight is passive, so it doesn't earn XP by use. It only grows if the System Mast
 
 ## What higher levels bring
 
-Nothing yet: Sight works the same at every level. The System Master can add things that unlock at higher levels, such as seeing in the dark or seeing things others can't.
+Nothing yet: Sight works the same at every level.
 
 ## Losing it
 
-A condition (such as blindness) can take Sight's permissions away. A creature without them is fighting blind.
+A condition (such as blindness) can take Sight's permissions away.
 
 ## See also
 

@@ -2,11 +2,7 @@
 
 Rules
 
-> *You ask why you see what you see.*
->
 > *Because you were given the eyes for it. Nothing in this world is simply yours. The map, your own window, the power to step forward or speak a word: each is a gift from a skill. Take the skill away, and the gift goes with it.*
->
-> *This is why a curse can blind, why a venom can freeze, and why some rare souls have been gifted far more than they should be.*
 
 Everything you see and do comes from your skills. There is no base set: a creature with no skills sees nothing and can do nothing.
 

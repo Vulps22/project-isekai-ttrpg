@@ -5,8 +5,6 @@ Stat · Passive · Drives HP.
 > *Vitality. The stubbornness of life.*
 >
 > *It is the thickness of your blood, the strength of your heart, the sheer refusal of your body to stop. Vitality is how much the world must take from you before you fall.*
->
-> *The hardy are not born that way. They are made, one survived wound at a time.*
 
 ## What it does
 

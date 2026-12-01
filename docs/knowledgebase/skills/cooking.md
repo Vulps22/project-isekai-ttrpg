@@ -2,11 +2,9 @@
 
 Active · Craft · Feeds **Intelligence** and **Agility**
 
-> *Cooking. Do not laugh.*
+> *Cooking.*
 >
-> *Armies march on their stomachs. Heroes have been brought low by bad stew and raised up by good bread. The cook knows which roots are food and which are poison, how long the meat must hang, how to make a meal from what the forest gives. The System counts every one of those lessons as surely as it counts sword strokes.*
->
-> *And a master's meal, they say, can do more than fill a belly.*
+> *The cook knows which roots are food and which are poison, how long the meat must hang, how to make a meal from what the forest gives. The System counts every one of those lessons as surely as it counts sword strokes.*
 
 ## What it lets you do
 
@@ -28,7 +26,7 @@ AP in an encounter: your Cooking level × 1 (by default). No MP or Stamina.
 
 ## How it levels
 
-By use. Each dish outside an encounter earns use XP (1 XP by default). Cooking is one of the quiet ways to grow outside combat: everything you do earns XP.
+By use. Each dish outside an encounter earns use XP (1 XP by default).
 
 ## What higher levels bring
 

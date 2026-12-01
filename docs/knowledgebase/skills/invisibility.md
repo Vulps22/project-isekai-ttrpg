@@ -21,7 +21,7 @@ Not a starter skill. The System Master grants it. It's rare: usually learned fro
 
 ## What it feeds
 
-**Obscurity** and **Intelligence**. Like every skill that uses mana, it trains the mind as well.
+**Obscurity** and **Intelligence**.
 
 ## How it levels
 
@@ -30,7 +30,7 @@ By use. Each casting outside an encounter earns use XP (1 XP by default); in an 
 ## What higher levels bring
 
 - A better chance whenever the System Master calls for a Fate, such as against a watcher's Awareness.
-- A higher MP cost per casting, so you'll want the Intelligence to back it.
+- A higher MP cost per casting.
 - More Obscurity and Intelligence over time, through the XP it feeds.
 
 ## See also

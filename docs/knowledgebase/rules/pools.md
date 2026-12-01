@@ -4,7 +4,7 @@ Rules
 
 > *Your pools. What you have to spend, and what you have left to lose.*
 >
-> *Life, mana and breath. Each is a well, and each has a stat that digs it deeper. Spend them, and they refill with time. Run one dry at the wrong moment, and you will learn how much it mattered.*
+> *Life, mana and breath. Each is a well, and each has a stat that digs it deeper. Spend them, and they refill with time.*
 
 Pools are what you spend and lose. They aren't stats; stats drive them.
 

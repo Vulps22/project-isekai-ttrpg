@@ -4,7 +4,7 @@ Rules
 
 > *The spoils of a victory.*
 >
-> *Slay something far beyond you, and the System rewards you as it rewards few things: a leap that might otherwise take years. Slay something far beneath you, and it barely notices. The world does not admire a bully.*
+> *Slay something far beyond you, and the System rewards you as it rewards few things: a leap that might otherwise take years. Slay something far beneath you, and it barely notices.*
 
 A kill's XP comes from the **level gap**.
 

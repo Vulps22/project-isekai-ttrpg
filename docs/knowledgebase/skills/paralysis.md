@@ -2,8 +2,6 @@
 
 **Condition** · Passive · Feeds nothing
 
-> *Paralysis. Not a skill you would choose.*
->
 > *Some things in this world are given to you whether you want them or not. A spider's bite, a hex, a nerve struck just so. Your mind stays clear and your eyes still see, but your body will not answer when you tell it to walk. You can still speak. You can still act, if the act needs no step. But you are rooted where you stand until it passes, or until someone lifts it.*
 
 ## What it does

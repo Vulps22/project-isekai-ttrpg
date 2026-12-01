@@ -44,9 +44,9 @@ By use. Each use outside an encounter earns use XP (1 XP by default); inside one
 ## What higher levels bring
 
 - **Better odds** against high Obscurity: you succeed on a roll at or under your Insight level.
-- **Fine-grained XP.** At **level 50** and above (an SM setting), a successful read shows XP to three decimal places instead of rounded, so you can tell exactly how close someone is to their next level.
+- **Fine-grained XP.** At **level 50** and above (an SM setting), a successful read shows XP to three decimal places instead of rounded.
 
-Your chance of being *caught* doesn't depend on Insight's level. That's your **Obscurity** against their **Awareness**. To snoop unseen, train Sneak or Invisibility as well.
+Your chance of being *caught* doesn't depend on Insight's level. That's your **Obscurity** against their **Awareness**.
 
 ## See also
 

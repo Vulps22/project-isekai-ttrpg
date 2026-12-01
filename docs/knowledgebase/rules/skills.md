@@ -5,8 +5,6 @@ Rules
 > *Skills. The things you have learned to do.*
 >
 > *A swing of the sword, a word of fire, a pot of stew. Each is a skill, and each has a level of its own. The System watches every time you use one and remembers. Use it enough and it grows; let it rest and it waits for you.*
->
-> *There is no skill too humble to count. The farmer and the swordsman grow by the same law.*
 
 A skill is something you choose to do, like pressing a button: Fireball, Appraisal, Sword, Cooking. Skills cover life as well as combat: farming, cooking, carpentry, swimming.
 

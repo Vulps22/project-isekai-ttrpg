@@ -5,8 +5,6 @@ Stat · Passive · Your passive sense of the world.
 > *Awareness. The prickle on the back of your neck.*
 >
 > *It is not sight, and not thought. It is the sense that something is wrong before you know what. Awareness is how you notice the eyes on you, the footstep that should not be there, the hand moving towards a pocket.*
->
-> *It grows every time you truly look at something. Those who appraise the world learn to feel the world appraising them.*
 
 ## What it does
 

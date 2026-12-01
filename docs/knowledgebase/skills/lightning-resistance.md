@@ -31,7 +31,7 @@ None. It works on its own, and costs no AP to resist.
 
 ## What it feeds
 
-**Resistance**, your passive armour against everything. Growing a named resistance makes you harder to hurt in every way, not only against lightning.
+**Resistance**, your passive armour against everything.
 
 ## How it levels
 

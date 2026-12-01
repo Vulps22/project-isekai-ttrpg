@@ -5,8 +5,6 @@ Rules
 > *Your status window. The System's account of you.*
 >
 > *Name, level, station and honours at the top. Below them, the measure of your life, your mana and your breath. Below those, the strengths you have grown, and below those, the skills you have earned. It is everything you are, as far as the world is concerned.*
->
-> *Others have windows too. Whether you can read them is another matter.*
 
 Your status window is your character sheet. From the top:
 

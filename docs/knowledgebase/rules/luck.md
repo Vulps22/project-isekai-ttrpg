@@ -13,7 +13,7 @@ Luck is a skill you can use after a failed Fate roll. It rolls from 1 to **doubl
 
 Higher Luck takes off more on a success (about 3 on average at level 5, about 25 at level 50), and costs more when it misses.
 
-Luck has **no cooldown**. The price of missing is the limit.
+Luck has **no cooldown**.
 
 At **zero HP**, Luck is your only way back.
 
