@@ -1,9 +1,3 @@
-# Zero HP and death
+# Zero HP
 
-At zero HP you get turns equal to your level divided by 10, at least one. You can't use skills.
-
-Once each turn you can roll Luck (50/50). If it works you're back on 1 HP. If you run out of turns you die, and the player makes a new character. The SM can still bring someone back.
-
-## See also
-
-[Luck](luck.md) · [HP, MP, Stamina and AP](pools.md)
+At zero HP a creature gets turns equal to its level divided by 10, minimum one. Each turn it may roll Luck at 50/50. Success leaves it on 1 HP. If the turns run out, it dies.

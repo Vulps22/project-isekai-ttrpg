@@ -1,20 +1,14 @@
 # Sight
 
-*Starter · Passive · Feeds Awareness*
+*Passive*
 
 ## What it does
 
-Always on. You can see:
-
-- the map and the tokens on it
-- the turn order in an encounter
-- the Fate log
-
-You can only read the windows of creatures you can see.
+See the map, the turn order and the Fate log.
 
 ## How to get it
 
-Every creature starts with it.
+Starter skill.
 
 ## Costs
 
@@ -26,12 +20,8 @@ Awareness.
 
 ## Levelling
 
-It has nothing to press, so it doesn't level by use. The SM can award it XP.
+Not by use.
 
 ## Higher levels
 
-Nothing yet.
-
-## See also
-
-[What you can see and do](../rules/permissions.md) · [Body](body.md) · [Memory](memory.md)
+Nothing.

@@ -1,14 +1,14 @@
 # Paralysis
 
-*Condition · Passive*
+*Condition*
 
 ## What it does
 
-While you have it you can't move your token. You can still use skills and speak. It overrides Body.
+You can't move.
 
 ## How to get it
 
-The SM applies it, and removes it.
+Applied by the SM.
 
 ## Costs
 
@@ -20,12 +20,8 @@ Nothing.
 
 ## Levelling
 
-It doesn't.
+Doesn't level.
 
 ## Higher levels
 
 Nothing.
-
-## See also
-
-[Body](body.md) · [Conditions](../rules/conditions.md)

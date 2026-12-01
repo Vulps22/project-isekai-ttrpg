@@ -1,14 +1,14 @@
 # Shield Block
 
-*Active · Uses a Shield · Feeds Resistance and Strength*
+*Active*
 
 ## What it does
 
-Press Shield Block. The SM decides how it plays out.
+Block a hit with a shield. The SM decides the outcome.
 
 ## How to get it
 
-The SM grants it.
+Granted by the SM.
 
 ## Costs
 
@@ -20,12 +20,8 @@ Resistance and Strength.
 
 ## Levelling
 
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
+By use.
 
 ## Higher levels
 
-Better odds when the SM calls for a roll. More Resistance and Strength over time.
-
-## See also
-
-[Reaction](reaction.md) · [Resistance](../stats/resistance.md)
+Better odds when the SM calls for a roll.

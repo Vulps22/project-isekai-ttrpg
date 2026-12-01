@@ -1,22 +1,16 @@
 # Punch
 
-*Starter · Attack · Fists · Physical · Feeds Strength*
+*Attack*
 
 ## What it does
 
-Pick a target and press Punch. Physical damage.
+Attack one creature. Physical damage.
 
-1. The target can defend with Reaction. If that works, you miss.
-2. Otherwise you roll 1 to their Resistance (or a matching named resistance, if higher) and need your Punch level or under to hit.
-3. On a hit, roll one die per point of Strength, each die the size of your Punch level. The roll from step 2 cuts it down: a 1 does full damage, a roll equal to their Resistance does 10%.
-
-## Example
-
-Strength 4, Punch 6: four d6, about 14 damage before Resistance.
+You hit on a roll of 1 to their Resistance at or under your Punch level. Damage is one die per point of Strength, each die the size of your Punch level.
 
 ## How to get it
 
-Every creature starts with it.
+Starter skill.
 
 ## Costs
 
@@ -28,15 +22,8 @@ Strength.
 
 ## Levelling
 
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
+By use.
 
 ## Higher levels
 
-- Bigger dice.
-- You hit through more Resistance.
-- More Strength means more dice.
-- A higher AP cost.
-
-## See also
-
-[Sword](sword.md) · [Damage and Resistance](../rules/damage-and-resistance.md)
+Bigger dice, more hits.

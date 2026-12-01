@@ -1,14 +1,14 @@
 # Sneak
 
-*Active · Feeds Obscurity*
+*Active*
 
 ## What it does
 
-Press Sneak and say what you're trying. The SM accepts, declines, or calls for a Fate roll.
+Move without being seen. The SM decides the outcome.
 
 ## How to get it
 
-The SM grants it.
+Granted by the SM.
 
 ## Costs
 
@@ -20,12 +20,8 @@ Obscurity.
 
 ## Levelling
 
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
+By use.
 
 ## Higher levels
 
-Better odds when the SM calls for a roll. More Obscurity over time.
-
-## See also
-
-[Invisibility](invisibility.md) · [Obscurity](../stats/obscurity.md)
+Better odds when the SM calls for a roll.

@@ -1,19 +1,13 @@
 # Charisma
 
-*Stat · Passive*
+*Stat*
+
+Dealing with people.
 
 ## What it does
 
-- The SM uses it for persuading, leading, bargaining and lying.
+Persuading, leading and bargaining.
 
-## How it grows
+## Fed by
 
-Stats have no points to spend. When a skill earns XP, that XP also goes to the stats it feeds.
-
-Skills that feed it: Telepathy.
-
-Every stat's XP also counts toward your overall level.
-
-## See also
-
-[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md)
+Telepathy.

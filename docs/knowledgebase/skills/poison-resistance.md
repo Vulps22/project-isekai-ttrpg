@@ -1,19 +1,14 @@
 # Poison Resistance
 
-*Resistance · Passive · Feeds Resistance*
+*Passive*
 
 ## What it does
 
-When an attack does poison damage, the System uses your Poison Resistance or your Resistance stat, whichever is higher.
-
-- The attacker rolls 1 to that number and needs their skill level or under to hit.
-- The same roll sets the damage. A 1 does full damage, a roll equal to your resistance does 10%.
-
-> A level 10 poison attack against Poison Resistance 20 hits half the time.
+Used instead of your Resistance against poison attacks when it's higher. Covers disease.
 
 ## How to get it
 
-The SM grants it.
+Granted by the SM.
 
 ## Costs
 
@@ -25,12 +20,8 @@ Resistance.
 
 ## Levelling
 
-Each time it's the resistance used against an attack, it counts as a use. If your Resistance stat is higher, that's used instead and this doesn't level.
+When it's used against an attack.
 
 ## Higher levels
 
-Fewer hits get through, and those that do are softer.
-
-## See also
-
-[Damage and Resistance](../rules/damage-and-resistance.md) · [Immunities](../rules/immunities.md)
+Fewer and softer hits.

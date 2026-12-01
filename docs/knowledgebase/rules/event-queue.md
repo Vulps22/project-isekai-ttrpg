@@ -1,7 +1,3 @@
-# The event queue
+# Event queue
 
-The SM can queue kills, XP, new skills, titles and healing while you play. They land when the encounter ends or the SM pushes the queue. Each one pops up for you with a chime.
-
-## See also
-
-[The System Master](system-master.md) · [Encounters and turns](encounters-and-turns.md)
+The SM queues kills, XP, skills, titles and healing. They apply when the encounter ends or the SM pushes the queue.

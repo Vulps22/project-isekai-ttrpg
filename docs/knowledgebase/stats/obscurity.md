@@ -1,21 +1,13 @@
 # Obscurity
 
-*Stat · Passive*
+*Stat*
+
+How hard you are to see or read.
 
 ## What it does
 
-- When someone uses Appraisal or Insight on you, their skill is Fated against your Obscurity.
-- When you use Insight, the target's Awareness is Fated against your Obscurity to see if they notice.
-- The SM uses it for hiding.
+The challenge for Appraisal and Insight used on you. Hides your use of Insight.
 
-## How it grows
+## Fed by
 
-Stats have no points to spend. When a skill earns XP, that XP also goes to the stats it feeds.
-
-Skills that feed it: Sneak, Invisibility.
-
-Every stat's XP also counts toward your overall level.
-
-## See also
-
-[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md)
+Sneak, Invisibility.
