@@ -53,7 +53,6 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
   const row = g.creatureSkills.find(r => r.creatureId === actorId && r.skillId === skillId);
   const feeds = g.links.filter(l => l.skillId === skillId).map(l => g.statById.get(l.statId)?.name ?? '?');
   const info = skillInfo(def);
-  const yaml = def.yaml.trim();
   return (
     <div className="space-y-3 pr-8">
       <div>
@@ -86,9 +85,6 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
           </>
         )}
       </dl>
-      {yaml && (
-        <pre className="overflow-x-auto rounded bg-muted/50 p-2 text-xs leading-relaxed">{yaml}</pre>
-      )}
     </div>
   );
 }
