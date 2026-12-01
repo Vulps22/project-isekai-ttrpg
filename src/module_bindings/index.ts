@@ -44,6 +44,7 @@ import CreateNoteReducer from "./create_note_reducer";
 import CreateSkillReducer from "./create_skill_reducer";
 import CreateStatReducer from "./create_stat_reducer";
 import DeleteCreatureReducer from "./delete_creature_reducer";
+import DeleteLoreReducer from "./delete_lore_reducer";
 import DeleteNoteReducer from "./delete_note_reducer";
 import DeleteSkillReducer from "./delete_skill_reducer";
 import DeleteStatReducer from "./delete_stat_reducer";
@@ -62,6 +63,7 @@ import RemovePlayerReducer from "./remove_player_reducer";
 import RemoveTokenReducer from "./remove_token_reducer";
 import RespondRequestReducer from "./respond_request_reducer";
 import ReviveWithLuckReducer from "./revive_with_luck_reducer";
+import SaveLoreReducer from "./save_lore_reducer";
 import SendMessageReducer from "./send_message_reducer";
 import SetDisadvantageReducer from "./set_disadvantage_reducer";
 import SetMapReducer from "./set_map_reducer";
@@ -80,6 +82,7 @@ import UseSkillReducer from "./use_skill_reducer";
 
 // Import all table schema definitions
 import MyAppraisalsRow from "./my_appraisals_table";
+import MyArticlesRow from "./my_articles_table";
 import MyChannelsRow from "./my_channels_table";
 import MyMessagesRow from "./my_messages_table";
 import MyNotesRow from "./my_notes_table";
@@ -169,6 +172,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyAppraisalsRow),
+  myArticles: __table({
+    name: 'my_articles',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyArticlesRow),
   myChannels: __table({
     name: 'my_channels',
     indexes: [
@@ -281,6 +291,7 @@ const reducersSchema = __reducers(
   __reducerSchema("create_skill", CreateSkillReducer),
   __reducerSchema("create_stat", CreateStatReducer),
   __reducerSchema("delete_creature", DeleteCreatureReducer),
+  __reducerSchema("delete_lore", DeleteLoreReducer),
   __reducerSchema("delete_note", DeleteNoteReducer),
   __reducerSchema("delete_skill", DeleteSkillReducer),
   __reducerSchema("delete_stat", DeleteStatReducer),
@@ -299,6 +310,7 @@ const reducersSchema = __reducers(
   __reducerSchema("remove_token", RemoveTokenReducer),
   __reducerSchema("respond_request", RespondRequestReducer),
   __reducerSchema("revive_with_luck", ReviveWithLuckReducer),
+  __reducerSchema("save_lore", SaveLoreReducer),
   __reducerSchema("send_message", SendMessageReducer),
   __reducerSchema("set_disadvantage", SetDisadvantageReducer),
   __reducerSchema("set_map", SetMapReducer),

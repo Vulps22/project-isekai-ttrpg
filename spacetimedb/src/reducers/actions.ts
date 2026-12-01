@@ -51,11 +51,9 @@ export const fateRoll = spacetimedb.reducer(
   { creatureId: t.u64(), skillId: t.u64(), statId: t.u64(), targetLevel: t.u32(), opponentId: t.u64(), note: t.string() },
   (ctx, { creatureId, skillId, statId, targetLevel, opponentId, note }) => {
     requireControl(ctx, creatureId);
-    // Players set the challenge only by naming an opponent; otherwise the SM sets it.
-    const setsChallenges = identityCan(ctx, ctx.sender, 'admin.fate');
-    if (!setsChallenges && opponentId === 0n) throw new SenderError('Ask the System Master to set the challenge.');
-    const level = opponentId !== 0n && !setsChallenges ? getCreature(ctx, opponentId).level : targetLevel;
-    doFateRoll(ctx, creatureId, skillId, statId, level, opponentId, note);
+    // The SM sets the challenge. Players ask with askFate.
+    if (!identityCan(ctx, ctx.sender, 'admin.fate')) throw new SenderError('Ask the System Master to set the challenge.');
+    doFateRoll(ctx, creatureId, skillId, statId, targetLevel, opponentId, note);
   }
 );
 
@@ -115,10 +113,11 @@ function doFateRoll(
 
 /** A player's flat Fate roll: the SM gets a pop-up to set the challenge, then it rolls. */
 export const askFate = spacetimedb.reducer(
-  { creatureId: t.u64(), skillId: t.u64(), statId: t.u64(), note: t.string() },
-  (ctx, { creatureId, skillId, statId, note }) => {
+  { creatureId: t.u64(), skillId: t.u64(), statId: t.u64(), opponentId: t.u64(), note: t.string() },
+  (ctx, { creatureId, skillId, statId, opponentId, note }) => {
     requireControl(ctx, creatureId);
     const { c, what } = fateSubject(ctx, creatureId, skillId, statId);
+    const opp = opponentId !== 0n ? getCreature(ctx, opponentId) : undefined;
     const sm = smIdentities(ctx)[0];
     if (!sm) throw new SenderError('There is no System Master to set the challenge.');
     // The roll goes on the table now, so everyone's clip starts spinning while the SM decides.
@@ -146,12 +145,12 @@ export const askFate = spacetimedb.reducer(
       requester: ctx.sender,
       responder: sm,
       actorId: creatureId,
-      targetId: 0n,
+      targetId: opponentId,
       skillId,
       statId,
       note: note.trim(),
       rollId: pendingRow.id,
-      text: `${c.name} wants to roll ${what}${note.trim() ? `: ${note.trim()}` : ''}.`,
+      text: `${c.name} wants to roll ${what}${opp ? ` against ${opp.name}` : ''}${note.trim() ? `: ${note.trim()}` : ''}.`,
       result: '',
       createdAt: ctx.timestamp,
     });
@@ -804,7 +803,7 @@ export const respondRequest = spacetimedb.reducer(
     let result = response;
     if (req.kind === 'fate') {
       if (response === 'roll') {
-        doFateRoll(ctx, req.actorId, req.skillId, req.statId, targetLevel, 0n, req.note, req.rollId);
+        doFateRoll(ctx, req.actorId, req.skillId, req.statId, targetLevel, req.targetId, req.note, req.rollId);
         result = `challenge ${targetLevel}`;
       } else {
         if (req.rollId !== 0n) ctx.db.rollLog.id.delete(req.rollId);

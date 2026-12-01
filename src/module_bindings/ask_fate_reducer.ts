@@ -14,5 +14,6 @@ export default {
   creatureId: __t.u64(),
   skillId: __t.u64(),
   statId: __t.u64(),
+  opponentId: __t.u64(),
   note: __t.string(),
 };

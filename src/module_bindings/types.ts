@@ -36,6 +36,14 @@ export const Appraisal = __t.object("Appraisal", {
 });
 export type Appraisal = __Infer<typeof Appraisal>;
 
+export const Article = __t.object("Article", {
+  id: __t.string(),
+  kind: __t.string(),
+  title: __t.string(),
+  body: __t.string(),
+});
+export type Article = __Infer<typeof Article>;
+
 export const Channel = __t.object("Channel", {
   id: __t.u64(),
   aId: __t.u64(),
@@ -134,6 +142,9 @@ export type MapState = __Infer<typeof MapState>;
 export const MyAppraisals = __t.object("MyAppraisals", {});
 export type MyAppraisals = __Infer<typeof MyAppraisals>;
 
+export const MyArticles = __t.object("MyArticles", {});
+export type MyArticles = __Infer<typeof MyArticles>;
+
 export const MyChannels = __t.object("MyChannels", {});
 export type MyChannels = __Infer<typeof MyChannels>;
 
@@ -158,6 +169,7 @@ export const Note = __t.object("Note", {
   title: __t.string(),
   body: __t.string(),
   createdAt: __t.timestamp(),
+  creatureId: __t.u64(),
 });
 export type Note = __Infer<typeof Note>;
 

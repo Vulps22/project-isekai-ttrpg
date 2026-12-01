@@ -11,6 +11,7 @@ import {
 } from "spacetimedb";
 
 export default {
+  creatureId: __t.u64(),
   title: __t.string(),
   body: __t.string(),
 };

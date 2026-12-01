@@ -16,4 +16,5 @@ export default __t.row({
   title: __t.string(),
   body: __t.string(),
   createdAt: __t.timestamp().name("created_at"),
+  creatureId: __t.u64().name("creature_id"),
 });

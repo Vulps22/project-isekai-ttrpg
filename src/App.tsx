@@ -154,7 +154,7 @@ function TablePage() {
             corner={
               <>
                 {g.can('table.fate_log') && <RollLogButton open={logOpen} onClick={() => setLogOpen(o => !o)} />}
-                {g.can('table.notes') && <NoteButton />}
+                {(actor ? g.canSelf(actor.id, 'table.notes') : g.isSm) && <NoteButton creatureId={actor?.id} />}
               </>
             }
             panel={logOpen && <RollLog onClose={() => setLogOpen(false)} />}

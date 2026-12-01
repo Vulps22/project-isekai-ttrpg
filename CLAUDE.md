@@ -20,5 +20,8 @@
 - Module test gotchas: never read `test.db` inside `withReducerTx` (it
   deadlocks), and multi-column index prefix scans fail in the test harness, so
   add a single-column index for prefix lookups.
+- Knowledgebase rules pages (`docs/knowledgebase/rules`) are served to players as
+  `article` rows gated by `knowledge.rules.<slug>`. `npm run kb:sync` copies them into
+  `spacetimedb/src/knowledgebase.generated.ts`; the publish scripts run it first.
 - After changing the module: `npm run spacetime:publish:local` then
   `npm run spacetime:generate`. Run `npm test` before committing.

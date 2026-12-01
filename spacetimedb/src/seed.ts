@@ -1,5 +1,6 @@
 import type { Ctx } from './schema';
 import { DEFAULT_SETTINGS } from './helpers';
+import { KB_RULES, KB_VERSION } from './knowledgebase.generated';
 import { statKey } from './skills/engine';
 import { EMPTY_SPEC, cachedSpec as specOf, parseSkillYaml, summaryColumns } from './skills/spec';
 
@@ -40,7 +41,7 @@ const SKILLS: SeedSkill[] = [
   { name: 'Body', description: 'Move, act and speak', starter: true, feeds: [],
     yaml: 'grants:\n  - entity.self.move\n  - entity.self.act\n  - entity.self.speak\n' },
   { name: 'Memory', description: 'Keep notes and recall what you know', starter: true, feeds: ['Intelligence'],
-    yaml: 'grants:\n  - table.notes\n  - table.knowledge\n' },
+    yaml: 'grants:\n  - table.notes\n  - table.knowledge\n  - knowledge.rules.*\n' },
   { name: 'Luck', description: 'After a failed Fate roll, try to bring the number down', starter: true, feeds: [],
     yaml: 'hooks:\n  - luck\n' },
   { name: 'Reaction', description: 'Sets turn order, and defends against attacks', starter: true, feeds: ['Agility', 'Intelligence'],
@@ -129,6 +130,23 @@ export function seedDefaults(ctx: Ctx) {
     for (const [name, role, description] of STATS) ctx.db.statDef.insert({ id: 0n, name, role, description });
   }
   addMissingSeedSkills(ctx, fresh);
+  syncRules(ctx);
+}
+
+/** Bring the rules articles in line with docs/knowledgebase/rules, once per version. */
+function syncRules(ctx: Ctx) {
+  const key = `kb:${KB_VERSION}`;
+  if (ctx.db.seedApplied.name.find(key)) return;
+  ctx.db.seedApplied.insert({ name: key });
+  const want = new Map(KB_RULES.map(r => [`rules.${r.slug}`, r]));
+  for (const row of [...ctx.db.article.iter()]) {
+    if (row.kind === 'rules' && !want.has(row.id)) ctx.db.article.id.delete(row.id);
+  }
+  for (const [id, r] of want) {
+    const row = { id, kind: 'rules', title: r.title, body: r.body };
+    if (ctx.db.article.id.find(id)) ctx.db.article.id.update(row);
+    else ctx.db.article.insert(row);
+  }
 }
 
 /**
@@ -207,6 +225,16 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     ctx.db.skillDef.id.update({ ...def, ...summaryOf(yaml), yaml });
   }
 
+  // Rules articles are permission-gated (2026-12-01): whatever opens the Knowledge tab also grants knowledge.rules.*.
+  for (const def of [...ctx.db.skillDef.iter()]) {
+    const key = `kb-rules:${def.id}`;
+    if (ctx.db.seedApplied.name.find(key)) continue;
+    ctx.db.seedApplied.insert({ name: key });
+    if (!/^\s+-\s*table\.knowledge\s*$/m.test(def.yaml) || def.yaml.includes('knowledge.rules')) continue;
+    const yaml = def.yaml.replace(/^(\s+)-\s*table\.knowledge\s*$/m, '$1- table.knowledge\n$1- knowledge.rules.*');
+    ctx.db.skillDef.id.update({ ...def, ...summaryOf(yaml), yaml });
+  }
+
   for (const s of SKILLS) {
     if (ctx.db.seedApplied.name.find(s.name)) continue;
     ctx.db.seedApplied.insert({ name: s.name });
@@ -226,6 +254,7 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     ctx.db.seedApplied.insert({ name: `appraisal-ap:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `desc-plain:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `xp-fractions:${skill.id}` });
+    ctx.db.seedApplied.insert({ name: `kb-rules:${skill.id}` });
     for (const stat of s.feeds) {
       const statId = statIds.get(stat);
       if (statId !== undefined) ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId, weight: 1 });

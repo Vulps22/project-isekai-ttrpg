@@ -16,7 +16,7 @@ function RequestCard({ req }: { req: Request }) {
   const g = useGame();
   const [choosing, setChoosing] = useState(false);
   const [picked, setPicked] = useState<string[]>(['basics']);
-  const [level, setLevel] = useState(() => String(g.creatureById.get(req.targetId)?.level ?? 10));
+  const [level, setLevel] = useState('10');
   const answer = (response: string, sections: string[] = [], targetLevel = 0) =>
     g.call(conn => conn.reducers.respondRequest({ requestId: req.id, response, sections, targetLevel }));
 

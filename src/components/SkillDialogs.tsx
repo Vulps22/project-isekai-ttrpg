@@ -151,26 +151,18 @@ export function FateDialog({
   const t = Math.max(1, Number(target) || 1);
   const chance = Math.min(100, Math.round((level / t) * 100));
 
-  const onOpponent = (v: string) => {
-    setOpponent(v);
-    const opp = g.creatureById.get(BigInt(v));
-    if (opp) setTarget(String(opp.level));
-  };
-
-  const opp = opponent !== '0' ? g.creatureById.get(BigInt(opponent)) : undefined;
-  // Players don't set their own challenge: against a creature it's that creature's
-  // level, otherwise the SM sets it while the dice spin.
-  const playerFlat = !g.isSm && !opp;
+  // Players don't set their own challenge: the SM sets it while the dice spin.
+  const playerFlat = !g.isSm;
 
   const submit = async () => {
     await g.call(conn =>
       playerFlat
-        ? conn.reducers.askFate({ creatureId, skillId: skillId ?? 0n, statId: statId ?? 0n, note: note.trim() })
+        ? conn.reducers.askFate({ creatureId, skillId: skillId ?? 0n, statId: statId ?? 0n, opponentId: BigInt(opponent), note: note.trim() })
         : conn.reducers.fateRoll({
             creatureId,
             skillId: skillId ?? 0n,
             statId: statId ?? 0n,
-            targetLevel: g.isSm ? t : (opp?.level ?? t),
+            targetLevel: t,
             opponentId: BigInt(opponent),
             note: note.trim(),
           })
@@ -194,7 +186,7 @@ export function FateDialog({
         <div className="space-y-3">
           <div className="space-y-1">
             <Label>Against a creature (optional)</Label>
-            <CreaturePicker value={opponent} onChange={onOpponent} exclude={creatureId} />
+            <CreaturePicker value={opponent} onChange={setOpponent} exclude={creatureId} />
           </div>
           {g.isSm && (
             <div className="space-y-1">

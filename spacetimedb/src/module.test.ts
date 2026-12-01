@@ -219,7 +219,7 @@ describe('module', () => {
 
   it('flat Fate rolls wait spinning for the SM to set the challenge', () => {
     const { test, sm, pl, robert, skill } = setup();
-    test.withReducerTx(pl, ctx => mod.askFate(ctx, { creatureId: robert.id, skillId: skill('Running').id, statId: 0n, note: 'over the wall' }));
+    test.withReducerTx(pl, ctx => mod.askFate(ctx, { creatureId: robert.id, skillId: skill('Running').id, statId: 0n, opponentId: 0n, note: 'over the wall' }));
     const pending = [...test.db.rollLog.iter()].find(r => r.pending)!;
     expect(pending.description).toContain('over the wall');
     const req = [...test.db.request.iter()].find(r => r.kind === 'fate')!;
@@ -246,14 +246,36 @@ describe('module', () => {
     expect([...test.db.queuedEvent.iter()].filter(q => q.kind === 'grant_skill').length).toBe(1);
   });
 
-  it('keeps notes private to their author and lets them delete', () => {
-    const { test, sm, pl } = setup();
-    test.withReducerTx(pl, ctx => mod.createNote(ctx, { title: '  ', body: 'Dumbledoor owes me 5 gold\nAsk later' }));
+  it('keeps notes with the creature that wrote them, and lets the SM delete them', () => {
+    const { test, sm, pl, robert } = setup();
+    test.withReducerTx(pl, ctx => mod.createNote(ctx, { creatureId: robert.id, title: '  ', body: 'Dumbledoor owes me 5 gold\nAsk later' }));
     const n = [...test.db.note.iter()][0];
     expect(n.title).toBe('Dumbledoor owes me 5 gold');
-    expect(() => test.withReducerTx(pl, ctx => mod.createNote(ctx, { title: '', body: '' }))).toThrow();
+    expect(n.creatureId).toBe(robert.id);
+    expect(() => test.withReducerTx(pl, ctx => mod.createNote(ctx, { creatureId: robert.id, title: '', body: '' }))).toThrow();
+    expect(() => test.withReducerTx(pl, ctx => mod.createNote(ctx, { creatureId: 0n, title: 'x', body: '' }))).toThrow(/Pick the creature/);
+    test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 3, skillIds: [] }));
+    const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
+    // Grub's note belongs to Grub, so Robert's player can't read it.
+    test.withReducerTx(sm, ctx => mod.createNote(ctx, { creatureId: grub.id, title: 'Grub', body: 'shiny' }));
+    const notes = () => ((mod.myNotes as any)(test.viewContext(pl)) as Array<{ title: string }>).map(x => x.title);
+    expect(notes()).toEqual(['Dumbledoor owes me 5 gold']);
     test.withReducerTx(sm, ctx => mod.deleteNote(ctx, { noteId: n.id }));
-    expect([...test.db.note.iter()].length).toBe(0);
+    expect(notes()).toEqual([]);
+  });
+
+  it('gates each knowledgebase article on its own permission', () => {
+    const { test, sm, pl, robert } = setup();
+    const read = () => ((mod.myArticles as any)(test.viewContext(pl)) as Array<{ id: string }>).map(a => a.id);
+    expect(read()).toContain('rules.luck');
+    expect(read().length).toBe([...test.db.article.iter()].length);
+    test.withReducerTx(sm, ctx => mod.saveLore(ctx, { id: '', title: 'The Old War', body: 'It was long.' }));
+    expect(read()).not.toContain('lore.the_old_war');
+    test.withReducerTx(sm, ctx => mod.createSkill(ctx, { input: { name: 'Scholar', description: '', starter: false, yaml: 'grants:\n  - knowledge.lore.the_old_war\nrevokes:\n  - knowledge.rules.luck\n' } }));
+    const scholar = [...test.db.skillDef.iter()].find(s => s.name === 'Scholar')!;
+    test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: scholar.id, amount: 1, text: '', applyNow: true }));
+    expect(read()).toContain('lore.the_old_war');
+    expect(read()).not.toContain('rules.luck');
   });
 
   it('regenerates pools by Recovery when the round wraps', () => {

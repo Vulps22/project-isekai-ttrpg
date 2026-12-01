@@ -8,8 +8,9 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "spacetime:generate": "spacetime generate --lang typescript --out-dir src/module_bindings --module-path spacetimedb",
-    "spacetime:publish:local": "spacetime publish isekai-dev --module-path spacetimedb --server local --yes",
-    "spacetime:publish": "spacetime publish --module-path spacetimedb --server maincloud",
+    "kb:sync": "node scripts/sync-knowledgebase.mjs",
+    "spacetime:publish:local": "npm run kb:sync && spacetime publish isekai-dev --module-path spacetimedb --server local --yes",
+    "spacetime:publish": "npm run kb:sync && spacetime publish --module-path spacetimedb --server maincloud",
     "test": "npm --prefix spacetimedb test"
   },
   "dependencies": {

@@ -3,6 +3,7 @@ import spacetimedb, { type Ctx } from '../schema';
 import { rules, statByRole } from '../helpers';
 import { levelForXp } from '../rules/rules';
 import { parseSkillYaml, summaryColumns } from '../skills/spec';
+import { slug } from '../skills/permissions';
 import { knownNames, specOf, requirePerm } from '../skills/engine';
 
 const STAT_ROLES = ['', 'vitality', 'intelligence', 'agility', 'recovery', 'resistance', 'obscurity', 'awareness'];
@@ -151,3 +152,35 @@ function ensureManaLink(ctx: Ctx, skillId: bigint) {
     ctx.db.skillStatLink.insert({ id: 0n, skillId, statId: intel.id, weight: 1 });
   }
 }
+
+// --- Knowledgebase ----------------------------------------------------------
+
+/**
+ * Write or rewrite a lore article. A new one (id '') takes its id from the
+ * title: lore.<slug>. Creatures read it once a skill grants knowledge.lore.<slug>.
+ */
+export const saveLore = spacetimedb.reducer(
+  { id: t.string(), title: t.string(), body: t.string() },
+  (ctx, { id, title, body }) => {
+    requirePerm(ctx, 'admin.rules');
+    const tt = title.trim();
+    if (!tt) throw new SenderError('Articles need a title.');
+    if (body.length > 50000) throw new SenderError('That article is too long.');
+    if (id) {
+      const row = ctx.db.article.id.find(id);
+      if (!row || row.kind !== 'lore') throw new SenderError('Only lore articles can be edited here.');
+      ctx.db.article.id.update({ ...row, title: tt, body: body.trim() });
+      return;
+    }
+    const newId = `lore.${slug(tt)}`;
+    if (ctx.db.article.id.find(newId)) throw new SenderError(`There's already an article called ${tt}.`);
+    ctx.db.article.insert({ id: newId, kind: 'lore', title: tt, body: body.trim() });
+  }
+);
+
+export const deleteLore = spacetimedb.reducer({ id: t.string() }, (ctx, { id }) => {
+  requirePerm(ctx, 'admin.rules');
+  const row = ctx.db.article.id.find(id);
+  if (!row || row.kind !== 'lore') throw new SenderError('Only lore articles can be deleted.');
+  ctx.db.article.id.delete(id);
+});

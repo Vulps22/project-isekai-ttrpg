@@ -5,6 +5,7 @@ import type { Identity } from 'spacetimedb';
 import { toast } from 'sonner';
 import { DbConnection, tables } from '@/module_bindings';
 import type {
+  Article,
   Appraisal,
   Note,
   Creature,
@@ -70,6 +71,8 @@ export interface Game {
   appraisals: readonly Appraisal[];
   /** My private notes (the SM gets everyone's). */
   notes: readonly Note[];
+  /** Knowledgebase articles I may read. */
+  articles: readonly Article[];
   queue: readonly QueuedEvent[];
   /** Links (Telepathy) with one of my creatures at either end, and what's been said. */
   channels: readonly Channel[];
@@ -111,6 +114,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [requests] = useTable(tables.myRequests);
   const [appraisals] = useTable(tables.myAppraisals);
   const [notes] = useTable(tables.myNotes);
+  const [articles] = useTable(tables.myArticles);
   const [queue] = useTable(tables.smQueue);
   const [channels] = useTable(tables.myChannels);
   const [messages] = useTable(tables.myMessages);
@@ -172,6 +176,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       requests,
       appraisals,
       notes,
+      articles,
       queue,
       channels,
       messages,
@@ -195,7 +200,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     };
   }, [
     players, pReady, sReady, isActive, identity, settingRows, mapRows, statRows, skillRows, links, creatures,
-    creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, notes, queue,
+    creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, notes, articles, queue,
     channels, messages, permRows, getConnection,
   ]);
 

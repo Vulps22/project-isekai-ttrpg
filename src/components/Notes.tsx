@@ -6,15 +6,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { sameId, useGame } from '@/game/GameContext';
+import type { Note } from '@/module_bindings/types';
 
-/** The Note button under the Fate log button, and the form it opens. */
-export function NoteButton() {
+/** The Note button under the Fate log button, and the form it opens. The note belongs to `creatureId`. */
+export function NoteButton({ creatureId }: { creatureId?: bigint }) {
   const g = useGame();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const submit = async () => {
-    const ok = await g.call(conn => conn.reducers.createNote({ title, body }).then(() => true));
+    const ok = await g.call(conn => conn.reducers.createNote({ creatureId: creatureId ?? 0n, title, body }).then(() => true));
     if (!ok) return;
     setTitle('');
     setBody('');
@@ -28,7 +29,7 @@ export function NoteButton() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg" aria-describedby={undefined}>
           <DialogHeader>
-            <DialogTitle>New note</DialogTitle>
+            <DialogTitle>New note{creatureId ? ` by ${g.creatureById.get(creatureId)?.name ?? ''}` : ''}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
@@ -54,9 +55,10 @@ export function NoteButton() {
   );
 }
 
-/** Who wrote a note, for the SM's eyes. */
-export function noteAuthor(g: ReturnType<typeof useGame>, author: { toHexString(): string }) {
-  return g.players.find(p => p.identity.toHexString() === author.toHexString())?.name ?? 'someone';
+/** The creature that wrote a note, or the player for notes without one. */
+export function noteWriter(g: ReturnType<typeof useGame>, n: Note) {
+  if (n.creatureId !== 0n) return g.creatureById.get(n.creatureId)?.name ?? 'someone';
+  return g.players.find(p => sameId(p.identity, n.author))?.name ?? 'someone';
 }
 
 /** A note, opened in the detail panel. */
@@ -64,12 +66,11 @@ export function NoteDetail({ noteId, onGone }: { noteId: bigint; onGone: () => v
   const g = useGame();
   const n = g.notes.find(x => x.id === noteId);
   if (!n) return <p className="text-sm text-muted-foreground">That note is gone.</p>;
-  const mine = sameId(n.author, g.identity);
   return (
     <div className="space-y-3 pr-8">
       <div>
         <p className="text-xs uppercase tracking-widest text-muted-foreground">
-          Note{!mine && ` by ${noteAuthor(g, n.author)}`} · {n.createdAt.toDate().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
+          Note by {noteWriter(g, n)} · {n.createdAt.toDate().toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
         </p>
         <h2 className="text-lg font-bold">{n.title}</h2>
       </div>

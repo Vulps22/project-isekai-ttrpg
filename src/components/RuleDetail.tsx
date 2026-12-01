@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { RULES } from '@/game/rules';
+import { useGame } from '@/game/GameContext';
 
 /** **bold** and _italic_ inside a line. */
 function inline(text: string): ReactNode[] {
@@ -81,14 +81,15 @@ function renderMarkdown(md: string): ReactNode[] {
   return out;
 }
 
-/** One rule of the game, opened in the detail panel. */
+/** One knowledgebase article (a rule or lore), opened in the detail panel. */
 export function RuleDetail({ ruleId }: { ruleId: string }) {
-  const rule = RULES.find(r => r.id === ruleId);
-  if (!rule) return <p className="text-sm text-muted-foreground">No such rule.</p>;
+  const g = useGame();
+  const rule = g.articles.find(a => a.id === ruleId);
+  if (!rule) return <p className="text-sm text-muted-foreground">You don't know about that.</p>;
   return (
     <div className="space-y-3 pr-8">
       <div>
-        <p className="text-xs uppercase tracking-widest text-muted-foreground">Rule</p>
+        <p className="text-xs uppercase tracking-widest text-muted-foreground">{rule.kind === 'lore' ? 'Lore' : 'Rule'}</p>
         <h2 className="text-lg font-bold">{rule.title}</h2>
       </div>
       {renderMarkdown(rule.body)}

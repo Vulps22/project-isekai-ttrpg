@@ -7,6 +7,8 @@ export { default } from './schema';
 export { init, onConnect, onDisconnect, join, claimSm, setSm, removePlayer } from './reducers/players';
 export {
   setSetting,
+  saveLore,
+  deleteLore,
   setMap,
   createStat,
   updateStat,
@@ -55,6 +57,7 @@ export {
   myAppraisals,
   smQueue,
   myNotes,
+  myArticles,
   myChannels,
   myMessages,
   visibleCreatures,

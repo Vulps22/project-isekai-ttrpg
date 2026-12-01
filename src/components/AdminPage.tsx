@@ -5,11 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { sameId, useGame } from '@/game/GameContext';
-import type { SkillDef, StatDef } from '@/module_bindings/types';
-import { knownNames, parseSkillYaml, skillInfo } from '@/game/skills';
+import type { Article, SkillDef, StatDef } from '@/module_bindings/types';
+import { knownNames, parseSkillYaml, skillInfo, slug } from '@/game/skills';
 
 const STAT_ROLES = ['', 'vitality', 'intelligence', 'agility', 'recovery', 'resistance', 'obscurity', 'awareness'];
 const ROLE_HELP: Record<string, string> = {
@@ -350,6 +351,67 @@ function MapTab() {
 }
 
 /** The admin page: every setting-driven feature adds a setting here. */
+function LoreEditor({ article, onDone }: { article?: Article; onDone: () => void }) {
+  const g = useGame();
+  const [title, setTitle] = useState(article?.title ?? '');
+  const [body, setBody] = useState(article?.body ?? '');
+  const save = async () => {
+    const ok = await g.call(conn => conn.reducers.saveLore({ id: article?.id ?? '', title, body }).then(() => true));
+    if (ok) onDone();
+  };
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <Label>Title</Label>
+        <Input value={title} onChange={e => setTitle(e.target.value)} />
+      </div>
+      <div className="space-y-1">
+        <Label>Article (Markdown)</Label>
+        <Textarea rows={14} value={body} onChange={e => setBody(e.target.value)} />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Readers need <code>knowledge.{article?.id ?? `lore.${slug(title || 'title')}`}</code> from one of their skills.
+      </p>
+      <div className="flex gap-2">
+        <Button size="sm" onClick={save} disabled={!title.trim()}>Save</Button>
+        <Button size="sm" variant="ghost" onClick={onDone}>Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
+function KnowledgeTab() {
+  const g = useGame();
+  const [editing, setEditing] = useState<string | 'new' | null>(null);
+  if (editing !== null) {
+    return <LoreEditor key={editing} article={g.articles.find(a => a.id === editing)} onDone={() => setEditing(null)} />;
+  }
+  const sorted = [...g.articles].sort((a, b) => a.kind.localeCompare(b.kind) || a.title.localeCompare(b.title));
+  return (
+    <div className="space-y-1">
+      <Button size="sm" onClick={() => setEditing('new')}><Plus /> New lore article</Button>
+      {sorted.map(a => (
+        <div key={a.id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/50">
+          {a.kind === 'lore' ? (
+            <button className="flex-1 text-left" onClick={() => setEditing(a.id)}>
+              <span className="font-medium">{a.title}</span> <code className="text-muted-foreground">knowledge.{a.id}</code>
+            </button>
+          ) : (
+            <span className="flex-1">
+              <span className="font-medium">{a.title}</span> <code className="text-muted-foreground">knowledge.{a.id}</code>
+            </span>
+          )}
+          {a.kind === 'lore' && (
+            <Button size="icon-sm" variant="ghost" onClick={() => confirm(`Delete ${a.title}?`) && g.call(conn => conn.reducers.deleteLore({ id: a.id }))}>
+              <Trash2 />
+            </Button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function AdminPage() {
   return (
     <div className="system-panel p-4">
@@ -358,12 +420,14 @@ export function AdminPage() {
           <TabsTrigger value="stats">Stats</TabsTrigger>
           <TabsTrigger value="skills">Skills</TabsTrigger>
           <TabsTrigger value="players">Players</TabsTrigger>
+          <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
           <TabsTrigger value="map">Map</TabsTrigger>
         </TabsList>
         <TabsContent value="stats" className="pt-3"><StatsTab /></TabsContent>
         <TabsContent value="skills" className="pt-3"><SkillsTab /></TabsContent>
         <TabsContent value="players" className="pt-3"><PlayersTab /></TabsContent>
+        <TabsContent value="knowledge" className="pt-3"><KnowledgeTab /></TabsContent>
         <TabsContent value="settings" className="pt-3"><SettingsTab /></TabsContent>
         <TabsContent value="map" className="pt-3"><MapTab /></TabsContent>
       </Tabs>

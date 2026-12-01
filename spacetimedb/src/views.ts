@@ -9,6 +9,7 @@ import spacetimedb, {
   encounter,
   mapState,
   note,
+  article,
   notification,
   participant,
   queuedEvent,
@@ -51,14 +52,30 @@ export const smQueue = spacetimedb.view(
   ctx => (ctx.db.player.identity.find(ctx.sender)?.isSm ? [...ctx.db.queuedEvent.iter()] : [])
 );
 
-/** Your own notes, if a creature of yours can keep them (table.notes). The SM sees everyone's. */
+/** Notes written by your creatures, each while that creature can keep notes (table.notes). The SM sees every note. */
 export const myNotes = spacetimedb.view(
   { name: 'my_notes', public: true },
   t.array(note.rowType),
   ctx => {
     const v = viewerOf(ctx);
     if (v.isSm) return [...ctx.db.note.iter()];
-    return v.can('table.notes') ? [...ctx.db.note.byAuthor.filter(ctx.sender)] : [];
+    return [...ctx.db.note.iter()].filter(n =>
+      n.creatureId === 0n
+        ? n.author.isEqual(ctx.sender) && v.can('table.notes')
+        : v.owns(n.creatureId) && v.canSelf(n.creatureId, 'table.notes')
+    );
+  }
+);
+
+/** Knowledgebase articles you may read (knowledge.<id>), while you can open the Knowledge tab. */
+export const myArticles = spacetimedb.view(
+  { name: 'my_articles', public: true },
+  t.array(article.rowType),
+  ctx => {
+    const v = viewerOf(ctx);
+    if (v.isSm) return [...ctx.db.article.iter()];
+    if (!v.can('table.knowledge')) return [];
+    return [...ctx.db.article.iter()].filter(a => v.can(`knowledge.${a.id}`));
   }
 );
 

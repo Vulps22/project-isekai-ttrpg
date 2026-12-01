@@ -349,7 +349,7 @@ export const appraisal = table(
   }
 );
 
-/** A player's private note. Only its author and the SM can read it. */
+/** A creature's private note. Only that creature's controller and the SM can read it. */
 export const note = table(
   {
     name: 'note',
@@ -361,6 +361,23 @@ export const note = table(
     title: t.string(),
     body: t.string(),
     createdAt: t.timestamp(),
+    /** The creature that wrote it. 0 for the SM's own notes and notes from before creatures owned them. */
+    creatureId: t.u64().default(0n),
+  }
+);
+
+/**
+ * A knowledgebase article. Its id is <kind>.<slug> (rules.luck, lore.the_old_war)
+ * and reading it needs knowledge.<id>. Rules articles come from
+ * docs/knowledgebase/rules; the SM writes lore articles.
+ */
+export const article = table(
+  { name: 'article' },
+  {
+    id: t.string().primaryKey(),
+    kind: t.string(),
+    title: t.string(),
+    body: t.string(),
   }
 );
 
@@ -424,6 +441,7 @@ const spacetimedb = schema({
   rollLog,
   appraisal,
   note,
+  article,
   channel,
   chatMessage,
 });

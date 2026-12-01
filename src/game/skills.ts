@@ -5,10 +5,10 @@
  */
 import { cachedSpec, parseSkillYaml, EMPTY_SPEC, type SkillSpec } from '../../spacetimedb/src/skills/spec';
 import { evalNode } from '../../spacetimedb/src/skills/expr';
-import { allowed, sheetPerm } from '../../spacetimedb/src/skills/permissions';
+import { allowed, sheetPerm, slug } from '../../spacetimedb/src/skills/permissions';
 import type { SkillDef, StatDef } from '@/module_bindings/types';
 
-export { parseSkillYaml, allowed, sheetPerm, type SkillSpec };
+export { parseSkillYaml, allowed, sheetPerm, slug, type SkillSpec };
 
 /** The settings every skill's maths may read (`setting.<key>`). Mirrors DEFAULT_SETTINGS on the server. */
 export function knownNames(stats: readonly StatDef[], settingKeys: Iterable<string>): string[] {
