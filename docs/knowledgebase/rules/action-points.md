@@ -11,7 +11,7 @@ In an encounter, every action costs AP.
 - **Your maximum AP is your Agility level.**
 - **An action costs 1 AP per level of the skill used** (by default). A level 150 Fireball costs 150 AP, so a god with Agility 200 has 50 left after one.
 - **Defending costs AP too:** your Reaction level. If you're drained, you can't react.
-- **Appraisal and Insight are free.**
+- **Appraisal costs a flat 1 AP**, whatever its level. **Insight is free.**
 
 Mighty skills eat more of your turn. Cheap skills can be chained.
 

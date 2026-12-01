@@ -188,7 +188,7 @@ An action costs ${r.set('ap_cost_per_level', 1)} AP per level of the skill used.
 
 Mana skills also cost ${r.set('mana_cost_per_level', 1)} MP per level, and Stamina skills ${r.set('stamina_cost_per_level', 1)} Stamina per level, in or out of an encounter.
 
-${r.skill('appraisal', 'Appraisal')} and ${r.skill('insight', 'Insight')} are free.`,
+${r.skill('appraisal', 'Appraisal')} costs a flat 1 AP whatever its level, and ${r.skill('insight', 'Insight')} is free.`,
   },
   {
     id: 'attacks',

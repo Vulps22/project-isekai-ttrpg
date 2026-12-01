@@ -31,7 +31,7 @@ Insight is not a starter skill. The System Master grants it. It usually comes to
 
 ## Costs
 
-None. Like Appraisal, Insight costs no AP, MP or Stamina.
+None. Insight costs no AP, MP or Stamina.
 
 ## What it feeds
 

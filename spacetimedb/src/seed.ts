@@ -1,7 +1,7 @@
 import type { Ctx } from './schema';
 import { DEFAULT_SETTINGS } from './helpers';
 import { statKey } from './skills/engine';
-import { EMPTY_SPEC, parseSkillYaml, summaryColumns } from './skills/spec';
+import { EMPTY_SPEC, cachedSpec as specOf, parseSkillYaml, summaryColumns } from './skills/spec';
 
 function summaryOf(yaml: string) {
   const r = parseSkillYaml(yaml);
@@ -46,7 +46,7 @@ const SKILLS: SeedSkill[] = [
   { name: 'Reaction', description: 'Sets turn order, and defends against attacks', starter: true, feeds: ['Agility', 'Intelligence'],
     yaml: 'hooks:\n  - defend\n  - initiative\n' },
   { name: 'Appraisal', description: "Read your own status window, and ask to see another creature's", starter: true, feeds: ['Awareness'],
-    yaml: 'grants:\n  - entity.sheet.*\ncosts:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, stats]\n      ask_target: true\n' },
+    yaml: 'grants:\n  - entity.sheet.*\ncosts:\n  ap: 1\non_use:\n  - reveal:\n      show: [basics, stats]\n      ask_target: true\n' },
   { name: 'Insight', description: 'Covertly read a whole status window', feeds: ['Awareness'],
     yaml: 'costs:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, pools, stats, skills, xp]\n      covert: true\n' },
   { name: 'Running', description: 'Run. Drains Stamina', starter: true, feeds: ['Agility'],
@@ -87,7 +87,8 @@ export function legacyYaml(ctx: Ctx, d: {
   if (d.item) lines.push(`item: ${d.item}`);
   if (d.noTarget) lines.push('target: none');
   const costs: string[] = [];
-  if (d.role === 'appraisal' || d.role === 'insight') costs.push('  ap: 0');
+  if (d.role === 'appraisal') costs.push('  ap: 1');
+  if (d.role === 'insight') costs.push('  ap: 0');
   if (d.usesMana) costs.push('  mana: level * setting.mana_cost_per_level');
   if (d.usesStamina) costs.push('  stamina: level * setting.stamina_cost_per_level');
   if (costs.length) lines.push('costs:', ...costs);
@@ -160,6 +161,16 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     if (yaml !== def.yaml) ctx.db.skillDef.id.update({ ...def, yaml });
   }
 
+  // Appraisal costs a flat 1 AP (2026-12-01), not nothing: any skill that asks the target to be appraised.
+  for (const def of [...ctx.db.skillDef.iter()]) {
+    const key = `appraisal-ap:${def.id}`;
+    if (ctx.db.seedApplied.name.find(key)) continue;
+    ctx.db.seedApplied.insert({ name: key });
+    const asks = specOf(def.yaml).onUse.some(st => st.kind === 'reveal' && st.askTarget);
+    const yaml = def.yaml.replace(/^(\s+)ap:\s*0\s*$/m, '$1ap: 1');
+    if (asks && yaml !== def.yaml) ctx.db.skillDef.id.update({ ...def, yaml });
+  }
+
   for (const s of SKILLS) {
     if (ctx.db.seedApplied.name.find(s.name)) continue;
     ctx.db.seedApplied.insert({ name: s.name });
@@ -176,6 +187,7 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     });
     ctx.db.seedApplied.insert({ name: `yaml:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `sheetperm:${skill.id}` });
+    ctx.db.seedApplied.insert({ name: `appraisal-ap:${skill.id}` });
     for (const stat of s.feeds) {
       const statId = statIds.get(stat);
       if (statId !== undefined) ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId, weight: 1 });

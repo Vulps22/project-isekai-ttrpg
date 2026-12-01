@@ -1,6 +1,6 @@
 # Appraisal
 
-**Starter skill** · Active · Feeds **Awareness** · Free to use
+**Starter skill** · Active · Feeds **Awareness** · Costs **1 AP**
 
 > *You ask what Appraisal is. Then listen.*
 >
@@ -33,7 +33,7 @@ Every new creature starts with Appraisal at level 1.
 
 ## Costs
 
-None. Appraisal costs no AP, no MP and no Stamina, even in an encounter. Look as often as you like.
+**1 AP** in an encounter, whatever your Appraisal level. No MP or Stamina, and nothing at all outside an encounter.
 
 ## What it feeds
 

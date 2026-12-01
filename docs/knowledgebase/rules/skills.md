@@ -27,7 +27,7 @@ Every new creature starts with the starter skills: Sight, Body, Memory, Appraisa
 
 ## What using one costs
 
-- **AP** in an encounter: 1 per level of the skill, by default (Appraisal and Insight are free).
+- **AP** in an encounter: 1 per level of the skill, by default (Appraisal is a flat 1 AP, and Insight is free).
 - **MP** for magic: 1 per level, by default.
 - **Stamina** for physical exertion like Running: 1 per level, by default.
 
