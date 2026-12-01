@@ -314,15 +314,14 @@ describe('module', () => {
           map: (mod.visibleMap as any)(v) as unknown[],
         };
       };
-      // Starter Sight shows the map and Grub's token; Appraisal shows Robert's own sheet. Grub's HP stays hidden.
+      // Starter Sight shows the map and Grub's token; Appraisal's entity.sheet.* reads every sheet in view.
       let seen = look();
       expect(seen.map).toHaveLength(1);
       const g1 = seen.creatures.find(c => c.id === grub.id)!;
-      expect(g1.hp).toBe(-1);
-      expect(g1.species).toBe('');
+      expect(g1.hp).toBeGreaterThan(0);
+      expect(g1.species).toBe('Goblin');
       expect(seen.creatures.find(c => c.id === robert.id)!.hp).toBeGreaterThan(0);
-      expect(seen.stats.every(r => r.creatureId === robert.id)).toBe(true);
-      expect(seen.stats.length).toBeGreaterThan(0);
+      expect(seen.stats.some(r => r.creatureId === grub.id)).toBe(true);
       expect(seen.skills.find(r => r.creatureId === robert.id)!.level).toBeGreaterThan(0);
 
       // Blind (no Sight) and no Appraisal: no map, no Grub, own sheet blank but skills still listed to use.
@@ -337,7 +336,7 @@ describe('module', () => {
       expect(seen.skills.length).toBeGreaterThan(0);
       expect(seen.skills.every(r => r.level === 0)).toBe(true);
 
-      // Field by field: HP and Strength (but not its XP), and nothing else. Never anyone else's sheet.
+      // Field by field: HP and Strength (but not its XP), and nothing else. Sheet permissions open every sheet in view.
       test.withReducerTx(sm, ctx => mod.createSkill(ctx, { input: { name: 'Body Sense', description: '', starter: false, yaml: 'grants:\n  - entity.sheet.pools.hp\n  - entity.sheet.stats.*\n  - entity.sheet.skills.punch\nrevokes:\n  - entity.sheet.stats.*.xp\n  - entity.sheet.stats.charisma' } }));
       const sense = [...test.db.skillDef.iter()].find(s => s.name === 'Body Sense')!;
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: sense.id, amount: 1, text: '', applyNow: true }));
@@ -354,7 +353,14 @@ describe('module', () => {
       const levels = new Map(seen.skills.map(r => [(r as any).skillId, r.level]));
       expect(levels.get(skill('Punch').id)).toBeGreaterThan(0);
       expect(levels.get(skill('Running').id)).toBe(0);
+      // Blind, so Grub isn't in view at all. Give Sight back and Grub's HP and stats show too.
       expect(seen.creatures.some(c => c.id === grub.id)).toBe(false);
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Sight').id, amount: 1, text: '', applyNow: true }));
+      seen = look();
+      const g2 = seen.creatures.find(c => c.id === grub.id)! as any;
+      expect(g2.hp).toBeGreaterThan(0);
+      expect(g2.mp).toBe(-1);
+      expect(seen.stats.some(r => r.creatureId === grub.id)).toBe(true);
     });
 
     it('hands SM powers to a player through an admin cheat skill', () => {

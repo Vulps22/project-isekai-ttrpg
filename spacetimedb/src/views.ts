@@ -132,12 +132,23 @@ function viewerOf(vctx: ViewCtx) {
 type Viewer = ReturnType<typeof viewerOf>;
 
 /**
- * Can the viewer read this field of this creature's sheet? Sheet permissions
- * are about a creature knowing itself, so they only ever open your own
- * creatures' sheets. Other creatures are seen through skills (Appraisal).
+ * Can the viewer read this field of a sheet? Sheet permissions apply to every
+ * sheet alike, yours or anyone's: granting entity.sheet.pools.hp shows the HP
+ * of every creature you can see. Any creature you control can grant it.
  */
-function sees(v: Viewer, creatureId: bigint, section: string, field: string, xp = false) {
-  return v.owns(creatureId) && v.canSelf(creatureId, sheetPerm(section, field, xp));
+function sees(v: Viewer, _creatureId: bigint, section: string, field: string, xp = false) {
+  return v.can(sheetPerm(section, field, xp));
+}
+
+/** Creatures this viewer knows are there: their own, tokens they can see, and fighters in view. */
+function knownCreatures(ctx: Ctx, v: Viewer): Set<bigint> {
+  const map = v.can('table.map');
+  const fighting = v.can('table.encounter') ? activeParticipants(ctx) : new Set<bigint>();
+  const out = new Set<bigint>();
+  for (const c of ctx.db.creature.iter()) {
+    if (v.owns(c.id) || (map && c.onMap) || fighting.has(c.id)) out.add(c.id);
+  }
+  return out;
 }
 
 function activeParticipants(ctx: Ctx): Set<bigint> {
@@ -151,8 +162,8 @@ function activeParticipants(ctx: Ctx): Set<bigint> {
 
 /**
  * Creatures you know are there: your own, tokens on the map if you can see it
- * (table.map), and anyone in a fight if you can see the turn order. Of other
- * creatures you only see the token: name, picture, place and whether it lives.
+ * (table.map), and anyone in a fight if you can see the turn order. Each
+ * sheet field needs its entity.sheet permission, the same for every creature.
  * Fields you can't read come back blank: '' for words, 0 for level, -1 for pools.
  */
 export const visibleCreatures = spacetimedb.view(
@@ -163,17 +174,16 @@ export const visibleCreatures = spacetimedb.view(
     const v = viewerOf(vctx);
     if (v.isSm) return [...ctx.db.creature.iter()];
     const map = v.can('table.map');
-    const fighting = v.can('table.encounter') ? activeParticipants(ctx) : new Set<bigint>();
+    const known = knownCreatures(ctx, v);
     const out = [];
     for (const c of ctx.db.creature.iter()) {
       const own = v.owns(c.id);
-      if (!own && !(map && c.onMap) && !fighting.has(c.id)) continue;
+      if (!known.has(c.id)) continue;
       const b = (field: string) => sees(v, c.id, 'basics', field);
       const pool = (field: string) => sees(v, c.id, 'pools', field);
       out.push({
         ...c,
-        // Everyone at the table can read a token's label; your own sheet's name needs basics.name.
-        name: !own || b('name') ? c.name : '',
+        name: b('name') ? c.name : '',
         species: b('species') ? c.species : '',
         age: b('age') ? c.age : '',
         className: b('class') ? c.className : '',
@@ -198,7 +208,7 @@ export const visibleCreatures = spacetimedb.view(
   }
 );
 
-/** Your own creatures' stats, each one only if you may read it (entity.sheet.stats.<stat>), XP under .xp (-1 otherwise). */
+/** Stats of creatures you know are there, each only if you may read it (entity.sheet.stats.<stat>), XP under .xp (-1 otherwise). */
 export const visibleCreatureStats = spacetimedb.view(
   { name: 'visible_creature_stats', public: true },
   t.array(creatureStat.rowType),
@@ -208,7 +218,9 @@ export const visibleCreatureStats = spacetimedb.view(
     if (v.isSm) return [...ctx.db.creatureStat.iter()];
     const names = new Map([...ctx.db.statDef.iter()].map(d => [d.id, d.name]));
     const out = [];
+    const known = knownCreatures(ctx, v);
     for (const r of ctx.db.creatureStat.iter()) {
+      if (!known.has(r.creatureId)) continue;
       const name = names.get(r.statId) ?? '';
       if (!sees(v, r.creatureId, 'stats', name)) continue;
       out.push(sees(v, r.creatureId, 'stats', name, true) ? r : { ...r, xp: -1 });
@@ -218,9 +230,9 @@ export const visibleCreatureStats = spacetimedb.view(
 );
 
 /**
- * Your own creatures' skills. They're always listed, so you can use them;
- * each level needs entity.sheet.skills.<skill> (0 otherwise) and its XP
- * needs .xp under that (-1 otherwise).
+ * Skills of creatures you know are there. Your own are always listed, so you
+ * can use them; anyone else's only if you may read that skill. Each level needs
+ * entity.sheet.skills.<skill> (0 otherwise) and its XP needs .xp (-1 otherwise).
  */
 export const visibleCreatureSkills = spacetimedb.view(
   { name: 'visible_creature_skills', public: true },
@@ -231,10 +243,12 @@ export const visibleCreatureSkills = spacetimedb.view(
     if (v.isSm) return [...ctx.db.creatureSkill.iter()];
     const names = new Map([...ctx.db.skillDef.iter()].map(d => [d.id, d.name]));
     const out = [];
+    const known = knownCreatures(ctx, v);
     for (const r of ctx.db.creatureSkill.iter()) {
-      if (!v.owns(r.creatureId)) continue;
+      if (!known.has(r.creatureId)) continue;
       const name = names.get(r.skillId) ?? '';
       const level = sees(v, r.creatureId, 'skills', name);
+      if (!level && !v.owns(r.creatureId)) continue;
       out.push({ ...r, level: level ? r.level : 0, xp: sees(v, r.creatureId, 'skills', name, true) ? r.xp : -1 });
     }
     return out;

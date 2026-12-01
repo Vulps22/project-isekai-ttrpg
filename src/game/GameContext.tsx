@@ -79,8 +79,8 @@ export interface Game {
   /** May this creature of mine? */
   canSelf: (creatureId: bigint, permission: string) => boolean;
   /**
-   * Can I read this field of this creature's sheet (entity.sheet.<section>.<field>[.xp])?
-   * Only ever my own creatures; the SM reads everything.
+   * Can I read this field of a sheet (entity.sheet.<section>.<field>[.xp])? The same
+   * for every creature's sheet; any creature I control can grant it. The SM reads everything.
    */
   sees: (creatureId: bigint, section: string, field: string, xp?: boolean) => boolean;
   /** Can I act for this creature? (I own it, or I'm the SM.) */
@@ -177,7 +177,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       messages,
       can,
       canSelf,
-      sees: (creatureId, section, field, xp) => canSelf(creatureId, sheetPerm(section, field, xp)),
+      sees: (_creatureId, section, field, xp) => can(sheetPerm(section, field, xp)),
       controls: c => !!c && (isSm || sameId(c.owner, identity)),
       call: async fn => {
         const conn = getConnection() as DbConnection | null;
