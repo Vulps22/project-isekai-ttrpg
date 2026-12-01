@@ -1,14 +1,16 @@
 # Insight
 
-*Active*
+*Active · Feeds Awareness · Free*
 
 ## What it does
 
-Read a creature's whole status window without asking. Your Insight is Fated against their Obscurity. Their Awareness is Fated against your Obscurity; if it wins, they know.
+Pick a creature and press Insight. You see their basics, pools, stats, skills, and the XP on each, if your Insight beats their Obscurity.
+
+Nobody is asked. Their Awareness is Fated against your Obscurity, and if it wins they're told who is reading them.
 
 ## How to get it
 
-Granted by the SM.
+The SM grants it.
 
 ## Costs
 
@@ -20,8 +22,9 @@ Awareness.
 
 ## Levelling
 
-By use.
+By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
 
 ## Higher levels
 
-Sees through higher Obscurity. Shows exact XP from level 50.
+- Better odds against high Obscurity.
+- From level 50, XP shows to three decimal places.

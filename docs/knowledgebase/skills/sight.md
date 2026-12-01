@@ -1,14 +1,18 @@
 # Sight
 
-*Passive*
+*Starter · Passive · Feeds Awareness*
 
 ## What it does
 
-See the map, the turn order and the Fate log.
+Always on. You can see:
+
+- the map and the tokens on it
+- the turn order in an encounter
+- the Fate log
 
 ## How to get it
 
-Starter skill.
+Every creature starts with it.
 
 ## Costs
 
@@ -20,8 +24,8 @@ Awareness.
 
 ## Levelling
 
-Not by use.
+Doesn't level by use.
 
 ## Higher levels
 
-Nothing.
+None.

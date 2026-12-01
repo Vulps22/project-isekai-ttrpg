@@ -1,14 +1,14 @@
 # Running
 
-*Active*
+*Starter · Active · Feeds Agility · Stamina*
 
 ## What it does
 
-Run. The SM decides the outcome.
+Press Running and say what you're doing. The SM accepts, declines, or calls for a Fate roll.
 
 ## How to get it
 
-Starter skill.
+Every creature starts with it.
 
 ## Costs
 
@@ -20,8 +20,8 @@ Agility.
 
 ## Levelling
 
-By use.
+By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
 
 ## Higher levels
 
-Better odds when the SM calls for a roll.
+Better odds when the SM calls for a roll. A higher Stamina cost.

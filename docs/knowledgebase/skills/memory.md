@@ -1,14 +1,17 @@
 # Memory
 
-*Passive*
+*Starter · Passive · Feeds Intelligence*
 
 ## What it does
 
-Keep notes and use the Knowledge tab.
+Always on. It gives you:
+
+- the Knowledge tab, searchable
+- your notes, which only you and the SM can read
 
 ## How to get it
 
-Starter skill.
+Every creature starts with it.
 
 ## Costs
 
@@ -20,8 +23,8 @@ Intelligence.
 
 ## Levelling
 
-Not by use.
+Doesn't level by use.
 
 ## Higher levels
 
-Nothing.
+None.

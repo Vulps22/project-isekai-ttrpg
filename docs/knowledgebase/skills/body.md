@@ -1,14 +1,18 @@
 # Body
 
-*Passive*
+*Starter · Passive*
 
 ## What it does
 
-Move, use skills and speak.
+Always on. You can:
+
+- move your token
+- use skills
+- speak down an open link, such as Telepathy
 
 ## How to get it
 
-Starter skill.
+Every creature starts with it.
 
 ## Costs
 
@@ -20,8 +24,8 @@ Nothing.
 
 ## Levelling
 
-Not by use.
+Doesn't level by use.
 
 ## Higher levels
 
-Nothing.
+None.

@@ -1,13 +1,12 @@
 # Awareness
 
-*Stat*
-
-Your sense of what's around you.
+*Stat · Passive*
 
 ## What it does
 
-Notices Insight used on you.
+- When someone uses Insight on you, your Awareness is Fated against their Obscurity. If you win, you're told who it is.
+- The SM uses it for noticing things: ambushes, traps, pickpockets.
 
-## Fed by
+## How it grows
 
-Appraisal, Insight, Sight.
+Skills that feed it: Appraisal, Insight.

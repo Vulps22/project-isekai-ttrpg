@@ -1,13 +1,11 @@
 # Recovery
 
-*Stat*
-
-How fast you recover.
+*Stat · Passive*
 
 ## What it does
 
-Refills HP, MP, Stamina and AP by its level at the end of each round.
+- At the end of each round in an encounter, your HP, MP, Stamina and AP each go up by your Recovery level.
 
-## Fed by
+## How it grows
 
-None.
+No skill feeds it yet. Only the SM can raise it.

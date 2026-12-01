@@ -1,13 +1,13 @@
 # Intelligence
 
-*Stat*
-
-Thinking and magic.
+*Stat · Passive*
 
 ## What it does
 
-Raises maximum MP when it levels. Number of damage dice for spells.
+- Each time Intelligence levels up, your maximum MP goes up by a roll of 1 to the new level.
+- Spells like Fireball roll one damage die per point of Intelligence.
+- The SM uses it for knowledge and reasoning.
 
-## Fed by
+## How it grows
 
-Fireball, Invisibility, Telepathy, Memory, Reaction, Cooking, Lockpicking.
+Skills that feed it: Fireball, Invisibility, Telepathy, Memory, Reaction, Cooking, Lockpicking. Any skill that uses MP should feed it.

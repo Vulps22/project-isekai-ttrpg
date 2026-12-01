@@ -1,7 +1,7 @@
 # Revealed, Perceived and Remembered
 
-**Revealed:** shared by the target.
+What you learn from Appraisal or Insight is marked by how you learned it:
 
-**Perceived:** seen past the target's Obscurity.
-
-**Remembered:** from an earlier look.
+- **Revealed:** they shared it.
+- **Perceived:** they tried to hide it and their Obscurity failed.
+- **Remembered** (amber): a later look failed, so this is from an older one.

@@ -1,14 +1,14 @@
 # Cooking
 
-*Active*
+*Active · Feeds Intelligence and Agility*
 
 ## What it does
 
-Cook food. The SM decides the outcome.
+Press Cooking and say what you're making. The SM accepts, declines, or calls for a Fate roll.
 
 ## How to get it
 
-Granted by the SM.
+The SM grants it.
 
 ## Costs
 
@@ -20,8 +20,8 @@ Intelligence and Agility.
 
 ## Levelling
 
-By use.
+By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
 
 ## Higher levels
 
-Better odds when the SM calls for a roll.
+Harder dishes and better odds.

@@ -1,13 +1,11 @@
 # Charisma
 
-*Stat*
-
-Dealing with people.
+*Stat · Passive*
 
 ## What it does
 
-Persuading, leading and bargaining.
+- The SM uses it for persuading, leading, bargaining and lying.
 
-## Fed by
+## How it grows
 
-Telepathy.
+Skills that feed it: Telepathy.

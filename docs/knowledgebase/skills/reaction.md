@@ -1,20 +1,21 @@
 # Reaction
 
-*Reactive*
+*Starter · Reactive · Feeds Agility and Intelligence*
 
 ## What it does
 
-Sets turn order: everyone rolls 1 to their Reaction, highest first.
+You don't press it. It's used for:
 
-Defends: when attacked, your Reaction is Fated against the attack's level. If it works, the attack misses.
+- **Turn order.** At the start of an encounter everyone rolls 1 to their Reaction. Highest goes first.
+- **Defence.** When attacked, you can defend. Your Reaction is Fated against the attack's level. If it works, the attack misses.
 
 ## How to get it
 
-Starter skill.
+Every creature starts with it.
 
 ## Costs
 
-Your Reaction level in AP per defence.
+A defence costs your Reaction level in AP. With too little AP you can't defend. Turn order is free.
 
 ## Feeds
 
@@ -22,8 +23,10 @@ Agility and Intelligence.
 
 ## Levelling
 
-By defending.
+Each defence counts as a use. Turn order rolls don't.
 
 ## Higher levels
 
-Earlier turns and more successful defences.
+- You'll go first more often.
+- You'll stop more attacks. An attack at or below your Reaction level always misses when you defend.
+- Each defence costs more AP.

@@ -1,13 +1,12 @@
 # Strength
 
-*Stat*
-
-Physical power.
+*Stat · Passive*
 
 ## What it does
 
-Number of damage dice for physical attacks.
+- Physical attacks like Punch and Sword roll one damage die per point of Strength.
+- The SM uses it for feats of force: breaking doors, lifting, grappling.
 
-## Fed by
+## How it grows
 
-Punch, Sword, Shield Block.
+Skills that feed it: Punch, Sword, Shield Block.

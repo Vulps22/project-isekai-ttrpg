@@ -1,14 +1,14 @@
 # Paralysis
 
-*Condition*
+*Condition · Passive*
 
 ## What it does
 
-You can't move.
+While you have it you can't move your token. You can still use skills and speak.
 
 ## How to get it
 
-Applied by the SM.
+The SM applies it, and removes it.
 
 ## Costs
 
@@ -20,7 +20,7 @@ Nothing.
 
 ## Levelling
 
-Doesn't level.
+It doesn't.
 
 ## Higher levels
 

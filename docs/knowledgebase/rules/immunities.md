@@ -1,3 +1,3 @@
 # Immunities
 
-An immunity is a skill. It is Fated against an attack of its element. Success means no damage.
+The SM grants immunities. An immunity is a skill with a level, Fated against the attack's level. If it wins you take no damage. If it loses, the attack goes on to your Resistance. It levels each time it's tested.

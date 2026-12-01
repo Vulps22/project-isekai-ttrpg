@@ -1,14 +1,14 @@
 # Lockpicking
 
-*Active*
+*Active · Uses Lockpicks · Feeds Agility and Intelligence*
 
 ## What it does
 
-Pick a lock. The SM decides the outcome or sets the lock's level for a Fate roll.
+Press Lockpicking and say what you're picking. The SM accepts, declines, or calls for a Fate roll and sets the lock's level.
 
 ## How to get it
 
-Granted by the SM.
+The SM grants it.
 
 ## Costs
 
@@ -20,8 +20,8 @@ Agility and Intelligence.
 
 ## Levelling
 
-By use.
+By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
 
 ## Higher levels
 
-Better odds when the SM calls for a roll.
+Better odds. A lock at or below your level always opens.

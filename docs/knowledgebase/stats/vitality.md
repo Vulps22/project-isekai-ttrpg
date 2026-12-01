@@ -1,13 +1,11 @@
 # Vitality
 
-*Stat*
-
-Toughness.
+*Stat · Passive*
 
 ## What it does
 
-Raises maximum HP when it levels.
+- Each time Vitality levels up, your maximum HP goes up by a roll of 1 to the new level.
 
-## Fed by
+## How it grows
 
-None.
+No skill feeds it yet. Only the SM can raise it.

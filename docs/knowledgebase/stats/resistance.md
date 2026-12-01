@@ -1,13 +1,13 @@
 # Resistance
 
-*Stat*
-
-Natural armour.
+*Stat · Passive*
 
 ## What it does
 
-The challenge for every attack on you. Lowers the damage of hits that land.
+- Every attack on you rolls 1 to your Resistance and needs the attacker's skill level or under to hit.
+- The same roll sets the damage. A 1 does full damage, a roll equal to your Resistance does 10%.
+- A matching named resistance is used instead if it's higher.
 
-## Fed by
+## How it grows
 
-Shield Block and the named resistances.
+Skills that feed it: Shield Block and all the named resistances.
