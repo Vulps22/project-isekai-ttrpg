@@ -1,4 +1,4 @@
-import { skillInfo } from '@/game/skills';
+import { costsFor, skillInfo, statKey } from '@/game/skills';
 import { X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -53,7 +53,18 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
   const row = g.creatureSkills.find(r => r.creatureId === actorId && r.skillId === skillId);
   const feeds = g.links.filter(l => l.skillId === skillId).map(l => g.statById.get(l.statId)?.name ?? '?');
   const info = skillInfo(def);
-  const yaml = def.yaml.trim();
+  // What it costs this creature right now, worked out like the server does.
+  const statLevels = new Map<string, number>();
+  for (const st of g.stats) {
+    const lv = g.creatureStats.find(r => r.creatureId === actorId && r.statId === st.id)?.level ?? 1;
+    statLevels.set(statKey(st.name), lv);
+    if (st.role) statLevels.set(`stat.${st.role}`, lv);
+  }
+  const inFight = g.participants.some(p => p.creatureId === actorId && g.encounters.some(e => e.active && e.id === p.encounterId));
+  const cost = row && row.level > 0 && !info.passive
+    ? costsFor(info.spec, row.level, statLevels, k => g.settings.get(k)?.value ?? 1, inFight)
+    : undefined;
+  const costText = cost && ([cost.ap && `${cost.ap} AP`, cost.mp && `${cost.mp} MP`, cost.stamina && `${cost.stamina} Stamina`].filter(Boolean).join(', ') || 'free');
   return (
     <div className="space-y-3 pr-8">
       <div>
@@ -74,11 +85,20 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
         {info.element && <Badge variant="outline">{info.element}</Badge>}
         {info.mana && <Badge variant="outline" className="border-sky-400/50 text-sky-300">Mana</Badge>}
         {info.stamina && <Badge variant="outline" className="border-emerald-400/50 text-emerald-300">Stamina</Badge>}
+        {info.heal && <Badge variant="outline" className="border-emerald-400/50 text-emerald-300">Heal</Badge>}
+        {info.covert && <Badge variant="outline" className="border-violet-400/50 text-violet-300">Covert</Badge>}
+        {info.message && <Badge variant="outline">Message</Badge>}
         {info.passive && <Badge variant="outline">Passive</Badge>}
       </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Feeds</dt>
         <dd>{feeds.join(', ') || 'no stats'}</dd>
+        {costText && (
+          <>
+            <dt className="text-muted-foreground">Cost</dt>
+            <dd>{costText}</dd>
+          </>
+        )}
         {row && row.xp >= 0 && (
           <>
             <dt className="text-muted-foreground">XP</dt>
@@ -86,9 +106,6 @@ function SkillDetail({ skillId, actorId, onOpen }: { skillId: bigint; actorId?: 
           </>
         )}
       </dl>
-      {yaml && (
-        <pre className="overflow-x-auto rounded bg-muted/50 p-2 text-xs leading-relaxed">{yaml}</pre>
-      )}
     </div>
   );
 }
