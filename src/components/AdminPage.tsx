@@ -9,8 +9,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { sameId, useGame } from '@/game/GameContext';
-import type { Article, SkillDef, StatDef } from '@/module_bindings/types';
-import { knownNames, parseSkillYaml, skillInfo, slug } from '@/game/skills';
+import type { Article, SkillDef, StatDef, TitleDef } from '@/module_bindings/types';
+import { knownNames, parseSkillYaml, parseTitleYaml, skillInfo, slug } from '@/game/skills';
 
 const STAT_ROLES = ['', 'vitality', 'intelligence', 'agility', 'recovery', 'resistance', 'obscurity', 'awareness'];
 const ROLE_HELP: Record<string, string> = {
@@ -245,6 +245,112 @@ function SkillsTab() {
   );
 }
 
+const TITLE_HELP = `levels: 2                  # added to the creature's level
+skills:                    # a list (level 1) or name: level
+  Fireball: 3
+grants:
+  - table.messaging
+revokes:
+  - entity.self.move
+# Everything a title gives goes when the title is taken away.`;
+
+function YamlBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <textarea
+      className="min-h-40 w-full rounded-md border border-input bg-transparent p-2 font-mono text-xs leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      spellCheck={false}
+      value={value}
+      onChange={e => onChange(e.target.value)}
+      onKeyDown={e => {
+        if (e.key !== 'Tab') return;
+        e.preventDefault();
+        const el = e.currentTarget;
+        const at = el.selectionStart;
+        onChange(value.slice(0, at) + '  ' + value.slice(el.selectionEnd));
+        requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = at + 2; });
+      }}
+    />
+  );
+}
+
+function TitleEditor({ title, onDone }: { title?: TitleDef; onDone: () => void }) {
+  const g = useGame();
+  const [s, setS] = useState(() => (title ? { name: title.name, description: title.description, yaml: title.yaml } : { name: '', description: '', yaml: '' }));
+  const [help, setHelp] = useState(false);
+  const set = <K extends keyof typeof s>(k: K, v: (typeof s)[K]) => setS(p => ({ ...p, [k]: v }));
+  const check = useMemo(() => parseTitleYaml(s.yaml, g.skills.map(k => k.name)), [s.yaml, g.skills]);
+  const save = async () => {
+    const ok = await g.call(async conn => {
+      if (title) await conn.reducers.updateTitle({ id: title.id, input: s });
+      else await conn.reducers.createTitle({ input: s });
+      return true;
+    });
+    if (ok) onDone();
+  };
+  return (
+    <div className="system-panel p-4 space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1"><Label>Name</Label><Input value={s.name} onChange={e => set('name', e.target.value)} /></div>
+        <div className="space-y-1"><Label>Description</Label><Input value={s.description} onChange={e => set('description', e.target.value)} /></div>
+      </div>
+      <div className="space-y-1">
+        <div className="flex items-center justify-between">
+          <Label>What it gives (YAML)</Label>
+          <Button size="xs" variant="ghost" onClick={() => setHelp(h => !h)}>{help ? 'Hide' : 'Show'} cheat sheet</Button>
+        </div>
+        <div className={help ? 'grid gap-2 lg:grid-cols-2' : ''}>
+          <YamlBox value={s.yaml} onChange={v => set('yaml', v)} />
+          {help && <pre className="overflow-x-auto rounded-md bg-muted/50 p-2 text-xs leading-relaxed">{TITLE_HELP}</pre>}
+        </div>
+        {check.ok ? (
+          <p className="text-xs text-emerald-400">Looks good.</p>
+        ) : (
+          <ul className="list-disc pl-5 text-xs text-red-400">{check.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+        )}
+      </div>
+      <div className="flex gap-2">
+        <Button onClick={save} disabled={!s.name.trim() || !check.ok}>{title ? 'Save title' : 'Create title'}</Button>
+        <Button variant="ghost" onClick={onDone}>Cancel</Button>
+      </div>
+    </div>
+  );
+}
+
+function TitlesTab() {
+  const g = useGame();
+  const [editing, setEditing] = useState<bigint | 'new' | null>(null);
+  if (editing !== null) {
+    return <TitleEditor key={String(editing)} title={editing === 'new' ? undefined : g.titles.find(t => t.id === editing)} onDone={() => setEditing(null)} />;
+  }
+  return (
+    <div className="space-y-1">
+      <Button size="sm" onClick={() => setEditing('new')}><Plus /> New title</Button>
+      {g.titles.map(t => {
+        const r = parseTitleYaml(t.yaml);
+        const bits = r.ok
+          ? [
+              r.spec.levels ? `+${r.spec.levels} levels` : '',
+              ...r.spec.skills.map(k => `${k.name} ${k.level}`),
+              r.spec.grants.length ? `grants ${r.spec.grants.length}` : '',
+              r.spec.revokes.length ? `revokes ${r.spec.revokes.length}` : '',
+            ].filter(Boolean)
+          : [];
+        return (
+          <div key={String(t.id)} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/50">
+            <button className="flex-1 text-left" onClick={() => setEditing(t.id)}>
+              <span className="font-medium">{t.name}</span>{' '}
+              <span className="text-muted-foreground">{bits.join(' · ') || 'prestige only'}</span>
+            </button>
+            <Button size="icon-sm" variant="ghost" onClick={() => confirm(`Delete ${t.name}? Every creature holding it loses it.`) && g.call(conn => conn.reducers.deleteTitle({ id: t.id }))}>
+              <Trash2 />
+            </Button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function PlayersTab() {
   const g = useGame();
   return (
@@ -419,6 +525,7 @@ export function AdminPage() {
         <TabsList>
           <TabsTrigger value="stats">Stats</TabsTrigger>
           <TabsTrigger value="skills">Skills</TabsTrigger>
+          <TabsTrigger value="titles">Titles</TabsTrigger>
           <TabsTrigger value="players">Players</TabsTrigger>
           <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
@@ -426,6 +533,7 @@ export function AdminPage() {
         </TabsList>
         <TabsContent value="stats" className="pt-3"><StatsTab /></TabsContent>
         <TabsContent value="skills" className="pt-3"><SkillsTab /></TabsContent>
+        <TabsContent value="titles" className="pt-3"><TitlesTab /></TabsContent>
         <TabsContent value="players" className="pt-3"><PlayersTab /></TabsContent>
         <TabsContent value="knowledge" className="pt-3"><KnowledgeTab /></TabsContent>
         <TabsContent value="settings" className="pt-3"><SettingsTab /></TabsContent>

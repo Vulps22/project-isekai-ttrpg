@@ -1,3 +1,4 @@
+import { parseTitleYaml } from './titles';
 import { describe, expect, it } from 'vitest';
 import { allowed, grantCovers, hasPermission, parsePermission, sheetPerm } from './permissions';
 import { evalExpr, parseDice, evalNode } from './expr';
@@ -125,5 +126,18 @@ describe('revokes', () => {
   it('parse like grants', () => {
     const r = parseSkillYaml('revokes: [entity.self.move]');
     expect(r.ok && revokesAt(r.spec, 1)).toEqual(['entity.self.move']);
+  });
+});
+
+describe('title yaml', () => {
+  it('reads levels, skills, grants and revokes', () => {
+    const r = parseTitleYaml('levels: 2\nskills:\n  fireball: 3\ngrants: [Table.Messaging]\nrevokes: entity.self.move', ['Fireball']);
+    expect(r).toEqual({ ok: true, spec: { levels: 2, skills: [{ name: 'Fireball', level: 3 }], grants: ['table.messaging'], revokes: ['entity.self.move'] } });
+  });
+
+  it('lists every mistake', () => {
+    const r = parseTitleYaml('levels: -1\nskills: [Nope]\nperks: 1', ['Fireball']);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.errors).toHaveLength(3);
   });
 });

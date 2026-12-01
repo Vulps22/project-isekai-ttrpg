@@ -89,7 +89,14 @@ export function SmSheetActions({ creatureId }: { creatureId: bigint }) {
               </SelectContent>
             </Select>
           ) : (
-            <Input placeholder={meta.text} value={text} onChange={e => setText(e.target.value)} />
+            <>
+              <Input placeholder={meta.text} value={text} onChange={e => setText(e.target.value)} list={kind === 'grant_title' ? 'title-defs' : undefined} />
+              {kind === 'grant_title' && (
+                <datalist id="title-defs">
+                  {g.titles.map(t => <option key={String(t.id)} value={t.name} />)}
+                </datalist>
+              )}
+            </>
           )
         ) : (
           <div />

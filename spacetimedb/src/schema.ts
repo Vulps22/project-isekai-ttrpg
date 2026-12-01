@@ -88,6 +88,30 @@ export const skillDef = table(
   }
 );
 
+/** Titles the SM has defined. `yaml` holds what the title gives (see skills/titles.ts). */
+export const titleDef = table(
+  { name: 'title_def', public: true },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    name: t.string(),
+    description: t.string(),
+    yaml: t.string(),
+  }
+);
+
+/** A skill a creature holds only because of a title. It goes when no title grants it. */
+export const titleSkill = table(
+  {
+    name: 'title_skill',
+    indexes: [{ accessor: 'byCreature', algorithm: 'btree', columns: ['creatureId'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    creatureId: t.u64(),
+    skillId: t.u64(),
+  }
+);
+
 /** Which stats a skill feeds, and how its XP splits between them. */
 export const skillStatLink = table(
   {
@@ -429,6 +453,8 @@ const spacetimedb = schema({
   statDef,
   skillDef,
   skillStatLink,
+  titleDef,
+  titleSkill,
   creature,
   creatureStat,
   creatureSkill,

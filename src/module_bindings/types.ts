@@ -309,6 +309,28 @@ export const StatDef = __t.object("StatDef", {
 });
 export type StatDef = __Infer<typeof StatDef>;
 
+export const TitleDef = __t.object("TitleDef", {
+  id: __t.u64(),
+  name: __t.string(),
+  description: __t.string(),
+  yaml: __t.string(),
+});
+export type TitleDef = __Infer<typeof TitleDef>;
+
+export const TitleInput = __t.object("TitleInput", {
+  name: __t.string(),
+  description: __t.string(),
+  yaml: __t.string(),
+});
+export type TitleInput = __Infer<typeof TitleInput>;
+
+export const TitleSkill = __t.object("TitleSkill", {
+  id: __t.u64(),
+  creatureId: __t.u64(),
+  skillId: __t.u64(),
+});
+export type TitleSkill = __Infer<typeof TitleSkill>;
+
 export const VisibleCreatureSkills = __t.object("VisibleCreatureSkills", {});
 export type VisibleCreatureSkills = __Infer<typeof VisibleCreatureSkills>;
 
