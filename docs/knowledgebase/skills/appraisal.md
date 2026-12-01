@@ -1,49 +1,41 @@
 # Appraisal
 
-**Starter skill** · Active · Feeds **Awareness** · Costs **1 AP**
+*Starter · Active · Feeds Awareness · 1 AP*
 
-> *Every living thing in this world carries a window, whether it knows it or not. Name. Age. Station. The titles the world has pinned to it, and the strengths it has earned. Most folk walk past one another blind to all of it. You need not.*
->
-> *Appraisal is the act of looking at a creature and asking the System to show you what it is. It is polite: the one you look upon is asked whether they will be seen, and may choose what to share. But politeness is not a wall. If your eye is keener than their shadow is deep, you will see what they meant to hide.*
+## What it does
 
-## What it lets you do
+- Read your own status window. Without Appraisal it shows ????.
+- Sets which fields of any window you can see: basics, pools, stats, skills, titles, items and XP.
+- Pick a creature and press Appraisal to look at their basics (name, species, age, class, level, titles) and stats.
 
-- **Read status windows.** Appraisal is what lets you read a status window at all, your own included. Without it, your own sheet is a row of question marks. It sets which parts of a window you're able to take in: basics, pools, stats, skills, titles, items and XP. Your own window shows them straight away. Another creature's only shows what a successful look gets past their Obscurity.
-- **Appraise a creature.** Press it with a target picked to formally look them over. You'll get their **basics** (name, species, age, class, level and titles) and their **stats**.
+When you press it:
 
-## How a look works
+1. The target is asked. They can say Yes, No, or Choose which parts to share.
+2. Your Appraisal level is Fated against their Obscurity.
+3. You get what they shared (**Revealed**), plus whatever their Obscurity failed to hide (**Perceived**).
 
-1. You pick a target and press **Appraisal**.
-2. They're asked: *"[you] would like to appraise [them]."* They can say **Yes**, **No**, or **Choose**, ticking exactly which parts of their window to share.
-3. Whatever they answer, the System Fates your **Appraisal level** against their **Obscurity**: a roll from 1 to their Obscurity, needing your Appraisal level or under.
-4. What you learn comes in two parts:
-   - **Revealed:** what they chose to share.
-   - **Perceived:** what they tried to hide, but their Obscurity couldn't.
-5. The result is kept in your Knowledge tab. If a later look fails, you keep what you saw before, marked **Remembered** in amber, because it may have changed.
-
-A refusal only means nothing is *Revealed*; your Fate against their Obscurity still decides what you *Perceive*.
+The result goes in your Knowledge tab. If a later look fails, you keep the old result, marked **Remembered**.
 
 ## How to get it
 
-Every new creature starts with Appraisal at level 1.
+Every creature starts with it.
 
 ## Costs
 
-**1 AP** in an encounter, whatever your Appraisal level. No MP or Stamina, and nothing at all outside an encounter.
+1 AP in an encounter, at any level. Nothing outside one.
 
-## What it feeds
+## Feeds
 
-**Awareness**, your passive sense of the world. Every look you take sharpens it.
+Awareness.
 
-## How it levels
+## Levelling
 
-By use. Each Appraisal outside an encounter earns use XP (1 XP by default). Inside an encounter, each look counts towards how the kill XP is split. Its XP flows on into Awareness.
+By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
 
-## What higher levels bring
+## Higher levels
 
-- **Better odds against hidden creatures.** Your Fate succeeds when the roll lands at or under your Appraisal level, so the higher it is, the deeper the Obscurity you can see through. Level 10 against Obscurity 20 is a coin flip; level 20 against it always works.
-- **A sharper Awareness**, through the XP it feeds.
+Your Fate is a roll from 1 to their Obscurity, needing your Appraisal level or under. Higher Appraisal sees through more Obscurity.
 
 ## See also
 
-[Insight](insight.md) · [Obscurity](../stats/obscurity.md) · [Awareness](../stats/awareness.md) · [Revealed, Perceived and Remembered](../rules/revealed-perceived-remembered.md) · [Fate rolls](../rules/fate-rolls.md)
+[Insight](insight.md) · [Obscurity](../stats/obscurity.md) · [Revealed, Perceived and Remembered](../rules/revealed-perceived-remembered.md)

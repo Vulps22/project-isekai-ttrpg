@@ -1,33 +1,25 @@
 # Skills
 
-Rules
+A skill is something you do: Sword, Fireball, Appraisal, Cooking. Each has its own level.
 
-> *Skills. The things you have learned to do.*
->
-> *A swing of the sword, a word of fire, a pot of stew. Each is a skill, and each has a level of its own. The System watches every time you use one and remembers. Use it enough and it grows; let it rest and it waits for you.*
+- Outside an encounter, each use earns 1 XP.
+- In an encounter, each use is counted, and the counts decide how kill XP is split.
+- Each skill feeds one or more stats.
 
-A skill is something you choose to do, like pressing a button: Fireball, Appraisal, Sword, Cooking. Skills cover life as well as combat: farming, cooking, carpentry, swimming.
+Kinds of skill:
 
-- **Every skill has its own level**, read off the same XP curve as everything else.
-- **Skills grow by use.** Outside an encounter, each use earns **1 XP** (by default). Inside an encounter, your uses are counted and decide how the kill XP is split.
-- **Every skill feeds stats.** Its XP flows on into one or more stats, so using a skill also grows them.
+- **Active:** you press it.
+- **Reactive:** the System uses it for you. Reaction, Luck and resistances.
+- **Passive:** always on. Sight, Body, Memory.
+- **Condition:** takes something away. Paralysis.
 
-## Kinds of skill
+New creatures start with Sight, Body, Memory, Appraisal, Luck, Reaction, Running and Punch. The SM grants every other skill.
 
-- **Active** skills are pressed: attacks, spells, crafts.
-- **Reactive** skills are called on by the System for you: Reaction when you're attacked or a fight starts, Luck after a failed roll, resistances when something hits you.
-- **Passive** skills are always on and give you something to see or do: Sight, Body, Memory.
-- **Conditions** are passive skills that take something away, like Paralysis.
+Costs by default:
 
-## Getting skills
-
-Every new creature starts with the starter skills: Sight, Body, Memory, Appraisal, Luck, Reaction, Running and Punch. Every other skill is granted by the System Master, usually when you've done enough of something for the System to notice.
-
-## What using one costs
-
-- **AP** in an encounter: 1 per level of the skill, by default (Appraisal is a flat 1 AP, and Insight is free).
-- **MP** for magic: 1 per level, by default.
-- **Stamina** for physical exertion like Running: 1 per level, by default.
+- AP in an encounter: 1 per skill level. Appraisal is a flat 1 AP. Insight is free.
+- MP for magic: 1 per skill level.
+- Stamina for physical skills like Running: 1 per skill level.
 
 ## See also
 

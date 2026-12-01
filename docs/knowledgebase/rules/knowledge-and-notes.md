@@ -1,23 +1,15 @@
 # Knowledge and notes
 
-Rules
+The Knowledge tab comes from Memory. You can search everything in it:
 
-> *Your Knowledge. Everything you have learned, waiting to be asked.*
->
-> *Every creature you have studied, every skill you have seen used, every scrap you have written down: it is all here. Ask, and it will answer, as I am answering now.*
+- creatures you've appraised
+- skills you have or have seen used
+- items those skills use
+- your notes
+- lore the SM shares
+- these rules
 
-The Knowledge tab (from **Memory**) holds everything you know, and it's all searchable:
-
-- **Creatures** you've appraised, as you last saw them.
-- **Skills** you have, and skills you've seen others use.
-- **Items** those skills use.
-- **Your notes.**
-- **Lore** the System Master shares with you.
-- **These rules.**
-
-## Notes
-
-Notes are private to you, though the System Master can always read them. Write one with the **Note** button on the map.
+Notes are private, though the SM can read them. Write one with the Note button on the map.
 
 ## See also
 

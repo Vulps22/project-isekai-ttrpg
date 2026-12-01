@@ -1,27 +1,21 @@
 # Intelligence
 
-Stat · Passive · All the thinky jobs. Drives MP. (Wisdom is folded in.)
-
-> *Intelligence. The mind, and everything the mind can do.*
->
-> *Reason, memory, wisdom, cunning: here they are one. It is the depth of the well your mana is drawn from, and the force your spells strike with.*
+*Stat · Passive*
 
 ## What it does
 
-- **MP.** Each time Intelligence levels up, your maximum MP grows by a Fate from 1 to Intelligence's new level.
-- **Damage dice for spells.** When Fireball lands, you roll **one die per point of Intelligence**.
-- Knowledge, reasoning and perception of the subtle, which the System Master adjudicates.
+- Each time Intelligence levels up, your maximum MP goes up by a roll of 1 to the new level.
+- Spells like Fireball roll one damage die per point of Intelligence.
+- The SM uses it for knowledge and reasoning.
 
 ## How it grows
 
-Stats are never pressed and have no points to spend. They grow when the **skills that feed them** earn XP: each skill's XP flows on into its stats, split evenly unless the System Master reweights it.
+Stats have no points to spend. When a skill earns XP, that XP also goes to the stats it feeds.
 
-Skills that feed it: **Fireball, Invisibility, Telepathy, Memory, Reaction, Cooking, Lockpicking**. Any skill that uses mana feeds it.
+Skills that feed it: Fireball, Invisibility, Telepathy, Memory, Reaction, Cooking, Lockpicking. Any skill that uses MP should feed it.
 
-## What higher levels bring
-
-A stat's level is read off the same XP curve as everything else. Every stat level also adds to your **overall level**, which comes from the combined XP of all your stats.
+Every stat's XP also counts toward your overall level.
 
 ## See also
 
-[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md) · [Skills](../rules/skills.md)
+[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md)

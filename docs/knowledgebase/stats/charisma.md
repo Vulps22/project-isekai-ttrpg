@@ -1,25 +1,19 @@
 # Charisma
 
-Stat · Passive · Convincing people.
-
-> *Charisma. The weight of your presence.*
->
-> *Some voices are listened to and some are not. Charisma is why. It is the merchant's smile, the captain's command, the stranger whose word you take without knowing why.*
+*Stat · Passive*
 
 ## What it does
 
-- Persuading, leading, bargaining, deceiving and charming, which the System Master adjudicates.
+- The SM uses it for persuading, leading, bargaining and lying.
 
 ## How it grows
 
-Stats are never pressed and have no points to spend. They grow when the **skills that feed them** earn XP: each skill's XP flows on into its stats, split evenly unless the System Master reweights it.
+Stats have no points to spend. When a skill earns XP, that XP also goes to the stats it feeds.
 
-Skills that feed it: **Telepathy**.
+Skills that feed it: Telepathy.
 
-## What higher levels bring
-
-A stat's level is read off the same XP curve as everything else. Every stat level also adds to your **overall level**, which comes from the combined XP of all your stats.
+Every stat's XP also counts toward your overall level.
 
 ## See also
 
-[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md) · [Skills](../rules/skills.md)
+[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md)

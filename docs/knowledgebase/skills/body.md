@@ -1,43 +1,39 @@
 # Body
 
-**Starter skill** · Passive
+*Starter · Passive*
 
-> *Body. The vessel you were given.*
->
-> *Legs to carry you, hands to act, a throat to speak. A mind without a body may know a great many things and do none of them.*
+## What it does
 
-## What it lets you do
+Always on. You can:
 
-Body is always on. It lets a creature:
+- move your token
+- use skills
+- speak down an open link, such as Telepathy
 
-- **Move** its token on the map.
-- **Act**: press any skill at all. Without this, no skill can be used.
-- **Speak** down an open link, such as one made by Telepathy.
+## Conditions
+
+A condition can take part of Body away. Paralysis stops you moving but you can still act and speak.
 
 ## How to get it
 
-Every new creature starts with Body at level 1.
+Every creature starts with it.
 
 ## Costs
 
-None. There's nothing to press.
+None.
 
-## What it feeds
+## Feeds
 
 Nothing.
 
-## How it levels
+## Levelling
 
-It doesn't, by use. Only the System Master can raise it.
+It has nothing to press, so it doesn't level by use. The SM can award it XP.
 
-## What higher levels bring
+## Higher levels
 
-Nothing yet. Body works the same at every level.
-
-## Losing parts of it
-
-Conditions take pieces of Body away. **Paralysis**, for example, takes away movement: the creature can still act and speak, but can't move. Whatever a condition takes away beats what Body grants, for as long as the condition lasts.
+Nothing yet.
 
 ## See also
 
-[Paralysis](paralysis.md) · [What you can see and do](../rules/permissions.md) · [Sight](sight.md)
+[Paralysis](paralysis.md) · [What you can see and do](../rules/permissions.md)

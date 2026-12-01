@@ -1,39 +1,31 @@
 # Paralysis
 
-**Condition** · Passive · Feeds nothing
-
-> *Some things in this world are given to you whether you want them or not. A spider's bite, a hex, a nerve struck just so. Your mind stays clear and your eyes still see, but your body will not answer when you tell it to walk. You can still speak. You can still act, if the act needs no step. But you are rooted where you stand until it passes, or until someone lifts it.*
+*Condition · Passive*
 
 ## What it does
 
-While a creature has Paralysis, it **can't move**. Its token stays where it is.
+While you have it you can't move your token. You can still use skills and speak. It overrides Body.
 
-It can still act (use skills) and speak. Paralysis takes away only movement, and what a condition takes away beats what any skill grants, even Body.
+## How to get it
 
-## How you get it
-
-Conditions are given, not learned. The System Master applies Paralysis when something paralyses you: a venom, a spell, a blow. The System Master also removes it when it wears off or is cured.
+The SM applies it, and removes it.
 
 ## Costs
 
-None. There's nothing to press.
+None.
 
-## What it feeds
+## Feeds
 
 Nothing.
 
-## How it levels
+## Levelling
 
 It doesn't.
 
-## What higher levels bring
+## Higher levels
 
-Nothing. Paralysis does the same at every level.
-
-## Getting rid of it
-
-Your **Recovery** stat is how fast conditions like this wear off, and a resistance (such as Poison Resistance against a venom) decides how hard it is to land in the first place. For now, the System Master decides when it lifts.
+Nothing.
 
 ## See also
 
-[Body](body.md) · [Conditions](../rules/conditions.md) · [Recovery](../stats/recovery.md)
+[Body](body.md) · [Conditions](../rules/conditions.md)

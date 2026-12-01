@@ -1,29 +1,23 @@
 # Resistance
 
-Stat · Passive · Passive armour against every attack. Replaces Constitution.
-
-> *Resistance. The armour you wear beneath your skin.*
->
-> *Everyone has it. Every attack aimed at you must get through it. Not by dodging, not by blocking, but by the simple fact that you are hard to hurt.*
+*Stat · Passive*
 
 ## What it does
 
-- **Every attack must get through it.** The attacker rolls from 1 up to your Resistance level and lands only on a roll at or under their skill level.
-- **It softens what lands.** The same roll sets the damage: a 1 does full damage, a roll at your Resistance level does only 10%, sliding evenly between. You always take at least 10% of a hit that lands.
-- A **named resistance** (Heat, Cold, Poison and so on) is used instead when the attack matches and it's higher.
+- Every attack on you rolls 1 to your Resistance and needs the attacker's skill level or under to hit.
+- The same roll sets the damage. A 1 does full damage, a roll equal to your Resistance does 10%.
+- A matching named resistance is used instead if it's higher.
 
-> **Example.** A level 10 Fireball against Resistance 20 rolls 1 to 20 and needs 10 or under: a 50% chance to land.
+> A level 10 Fireball against Resistance 20 hits half the time.
 
 ## How it grows
 
-Stats are never pressed and have no points to spend. They grow when the **skills that feed them** earn XP: each skill's XP flows on into its stats, split evenly unless the System Master reweights it.
+Stats have no points to spend. When a skill earns XP, that XP also goes to the stats it feeds.
 
-Skills that feed it: **Shield Block and every named resistance: Heat, Cold, Lightning, Holy, Unholy, Poison, Physical and Mental Resistance**.
+Skills that feed it: Shield Block and all the named resistances.
 
-## What higher levels bring
-
-A stat's level is read off the same XP curve as everything else. Every stat level also adds to your **overall level**, which comes from the combined XP of all your stats.
+Every stat's XP also counts toward your overall level.
 
 ## See also
 
-[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md) · [Skills](../rules/skills.md)
+[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md)

@@ -1,18 +1,8 @@
 # Zero HP and death
 
-Rules
+At zero HP you get turns equal to your level divided by 10, at least one. You can't use skills.
 
-> *Zero. The edge of the world.*
->
-> *When your life runs out, the System does not close your window at once. It gives you a few last moments, more if you have lived long and grown mighty, and in each one you may ask Fortune for a reprieve. Most who ask are refused. Some are not.*
-
-At zero HP you get a number of turns equal to your **overall level divided by 10**, at least one. You can't act while you're down.
-
-Once each turn, you can use **Luck** to Fate your way back: the usual 50/50 roll. A success leaves you on **1 HP**, alive by sheer dumb luck.
-
-Run out of turns without a success, and the character is **dead**. The player makes a new one.
-
-The System Master can still bring someone back.
+Once each turn you can roll Luck (50/50). If it works you're back on 1 HP. If you run out of turns you die, and the player makes a new character. The SM can still bring someone back.
 
 ## See also
 

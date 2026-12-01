@@ -1,35 +1,23 @@
 # What you can see and do
 
-Rules
+Everything you can see or do comes from one of your skills. A creature with no skills can't see or do anything.
 
-> *Because you were given the eyes for it. Nothing in this world is simply yours. The map, your own window, the power to step forward or speak a word: each is a gift from a skill. Take the skill away, and the gift goes with it.*
+New creatures start with:
 
-Everything you see and do comes from your skills. There is no base set: a creature with no skills sees nothing and can do nothing.
-
-Every new creature starts with skills that cover the basics:
-
-| Skill | What it gives |
+| Skill | Gives |
 |---|---|
-| **Sight** | The map, the turn order, and the Fate log |
-| **Body** | Moving, acting (using skills), and speaking |
-| **Memory** | Your notes and the Knowledge tab |
-| **Appraisal** | Reading status windows: which parts of a window you can take in (another creature's still needs a look to beat their Obscurity) |
+| Sight | the map, the turn order, the Fate log |
+| Body | moving, using skills, speaking |
+| Memory | notes and the Knowledge tab |
+| Appraisal | which parts of a status window you can see |
 
-## Who you can see
+You know a creature is there if it's yours, it's on the map and you have Sight, or it's in an encounter you can see.
 
-You know a creature is there if it's yours, if it's standing on the map (and you have Sight), or if it's fighting in an encounter (and you can see the turn order).
+Conditions are skills that take things away. Paralysis takes away moving. A condition beats any skill that gives the same thing.
 
-## Losing things
+Some rare skills give powers that normally only the SM has.
 
-**Conditions** are skills that take permissions away. Paralysis takes away movement. Anything a condition takes away beats what any skill gives, for as long as you have the condition.
-
-## Gifts beyond the ordinary
-
-Some skills give far more than the basics. A rare few, the kind of gift a soul might be reincarnated with, can even grant powers that normally belong to the System Master. If you ever have one of those, the System Master will tell you what it does.
-
-## More than one creature
-
-If you control several creatures (a summon, a familiar), you see what any of them can see.
+If you control more than one creature, you get everything any of them can see.
 
 ## See also
 

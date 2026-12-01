@@ -1,59 +1,36 @@
 # Reaction
 
-**Starter skill** · Reactive · Feeds **Agility** and **Intelligence**
+*Starter · Reactive · Feeds Agility and Intelligence*
 
-> *Reaction. The space between a threat and your answer to it.*
->
-> *It is not strength and it is not wit. It is the bridge between the two: the body moving because the mind has already seen. The swordsman who steps aside before the blow has left the shoulder. The mage whose ward is up before the arrow is loosed.*
->
-> *When the fight begins, Reaction decides who moves first. When the blow falls, Reaction decides whether you are still standing where it lands.*
+## What it does
 
-## What it lets you do
+You don't press it. It's used for:
 
-Reaction is never pressed on its own. The System calls on it for you:
-
-- **Turn order.** When an encounter starts, everyone makes a **Speed roll** from 1 up to their Reaction level. The highest number goes first.
-- **Defence.** When you're attacked, you can choose to **defend**. Your Reaction is Fated against the attack's skill level: a roll from 1 to the attacker's level, needing your Reaction level or under. If it works, the attack misses outright.
-
-## Turn order odds
-
-Speed is read **high**: the bigger number wins. It isn't pass or fail; it only decides *when* you act.
-
-| Matchup | Higher level goes first |
-|---|---|
-| Level 20 vs level 20 | 50% |
-| Level 20 vs level 15 | about 63% |
-| Level 30 vs level 10 | about 83% |
-| Level 50 vs level 5 | about 95% |
-
-## Defending
-
-- Defending costs AP like any other skill: **your Reaction level in AP** (1 AP per level by default). A drained fighter can't react.
-- If the defence fails, the attack still has to get through your Resistance (see Damage and Resistance).
-- You can always choose to **take it** instead, and save your AP.
+- **Turn order.** At the start of an encounter everyone rolls 1 to their Reaction. Highest goes first.
+- **Defence.** When attacked, you can defend. Your Reaction is Fated against the attack's level. If it works, the attack misses.
 
 ## How to get it
 
-Every new creature starts with Reaction at level 1.
+Every creature starts with it.
 
 ## Costs
 
-Nothing for turn order. A defence costs your Reaction level in AP, in an encounter only.
+A defence costs your Reaction level in AP. With too little AP you can't defend. Turn order is free.
 
-## What it feeds
+## Feeds
 
-**Agility** and **Intelligence**, one for body and one for mind.
+Agility and Intelligence.
 
-## How it levels
+## Levelling
 
-Every defence counts as a use: it earns use XP outside an encounter, and counts towards the kill XP split inside one. Turn order rolls don't earn XP.
+Each defence counts as a use. Turn order rolls don't.
 
-## What higher levels bring
+## Higher levels
 
-- **Earlier turns:** a bigger Speed ceiling.
-- **Surer defences:** your defence succeeds on a roll at or under your Reaction, so against attacks at or below your level, it always works.
-- **A higher AP price per defence.** A mighty Reaction costs a lot of AP each time.
+- You'll go first more often.
+- You'll stop more attacks. An attack at or below your Reaction level always misses when you defend.
+- Each defence costs more AP.
 
 ## See also
 
-[Speed and turn order](../rules/speed-and-turn-order.md) · [Attacking and defending](../rules/attacking-and-defending.md) · [Action Points](../rules/action-points.md)
+[Speed and turn order](../rules/speed-and-turn-order.md) · [Attacking and defending](../rules/attacking-and-defending.md)

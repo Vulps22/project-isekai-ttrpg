@@ -1,47 +1,42 @@
 # Punch
 
-**Starter skill** · Attack · Uses **Fists** · Physical · Feeds **Strength**
+*Starter · Attack · Fists · Physical · Feeds Strength*
 
-> *Punch. The first weapon anyone ever had.*
->
-> *No blade, no spell, no training. Just a closed hand and the will to use it.*
+## What it does
 
-## What it lets you do
+Pick a target and press Punch. Physical damage.
 
-Attack a creature with your bare hands. Physical damage.
+1. The target can defend with Reaction. If that works, you miss.
+2. Otherwise you roll 1 to their Resistance (or a matching named resistance, if higher) and need your Punch level or under to hit.
+3. On a hit, roll one die per point of Strength, each die the size of your Punch level. The roll from step 2 cuts it down: a 1 does full damage, a roll equal to their Resistance does 10%.
 
-## How an attack works
+## Example
 
-1. Pick a target and press **Punch** (shown as the Fists' **Attack**).
-2. The target chooses to **defend** (Fating their Reaction against your Punch level) or **take it**.
-3. If it gets past their defence, your Punch must get through their **Resistance** (or their Physical Resistance, if that's higher): a roll from 1 to their Resistance, needing your Punch level or under.
-4. If it lands, roll the damage: **one die per point of Strength, each die the size of your Punch level**. The same roll from step 3 trims it: a 1 does full damage, a roll at their Resistance level does 10%.
-
-> **Example.** Strength 4, Punch 6: four d6s, about 14 damage before Resistance trims it.
+Strength 4, Punch 6: four d6, about 14 damage before Resistance.
 
 ## How to get it
 
-Everyone can punch. Every new creature starts with it at level 1.
+Every creature starts with it.
 
 ## Costs
 
-AP in an encounter: your Punch level × 1 (by default). No MP or Stamina.
+1 AP per level in an encounter.
 
-## What it feeds
+## Feeds
 
-**Strength.**
+Strength.
 
-## How it levels
+## Levelling
 
-By use. Each punch outside an encounter earns use XP (1 XP by default); in an encounter, each one counts towards the kill XP split.
+By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
 
-## What higher levels bring
+## Higher levels
 
-- **Bigger dice.** Your Punch level is the size of each die: level 1 rolls d1s (one point per die), level 10 rolls d10s.
-- **Surer hits** against tough hides, since you land on a roll at or under your Punch level.
-- **More Strength**, which means more dice, for Punch and every other Strength attack.
-- A higher AP cost per punch.
+- Bigger dice.
+- You hit through more Resistance.
+- More Strength means more dice.
+- A higher AP cost.
 
 ## See also
 
-[Sword](sword.md) · [Attacking and defending](../rules/attacking-and-defending.md) · [Damage and Resistance](../rules/damage-and-resistance.md) · [Strength](../stats/strength.md)
+[Sword](sword.md) · [Damage and Resistance](../rules/damage-and-resistance.md)

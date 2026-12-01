@@ -1,42 +1,31 @@
 # Cooking
 
-Active · Craft · Feeds **Intelligence** and **Agility**
+*Active · Feeds Intelligence and Agility*
 
-> *Cooking.*
->
-> *The cook knows which roots are food and which are poison, how long the meat must hang, how to make a meal from what the forest gives. The System counts every one of those lessons as surely as it counts sword strokes.*
+## What it does
 
-## What it lets you do
-
-Make food worth eating. Press **Cooking** with a note on what you're making, and the System Master decides how it turns out: Accept, Decline, or a Fate roll against how hard the dish is.
-
-What a good meal does is up to the System Master: lift spirits, help a party recover, win over a sceptical innkeeper, or impress a noble.
+Press Cooking and say what you're making. The SM accepts, declines, or calls for a Fate roll. What a good meal does is up to the SM.
 
 ## How to get it
 
-Not a starter skill. The System Master grants it, usually once you've spent time at a fire and a pot.
+The SM grants it.
 
 ## Costs
 
-AP in an encounter: your Cooking level × 1 (by default). No MP or Stamina.
+1 AP per level in an encounter.
 
-## What it feeds
+## Feeds
 
-**Intelligence** (knowing what to do) and **Agility** (doing it with your hands).
+Intelligence and Agility.
 
-## How it levels
+## Levelling
 
-By use. Each dish outside an encounter earns use XP (1 XP by default).
+By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
 
-## What higher levels bring
+## Higher levels
 
-- Harder dishes, and better odds when the System Master calls for a Fate.
-- More Intelligence and Agility over time.
-
-## When it goes wrong
-
-If a Fate fails and Luck misses, the System Master turns the margin into a consequence. Miss by 2 and it's a bit salty. Miss by 25 and the soup is on fire.
+Harder dishes and better odds.
 
 ## See also
 
-[Doing things](../rules/doing-things.md) · [Luck](luck.md) · [Skills](../rules/skills.md)
+[Doing things](../rules/doing-things.md) · [Luck](luck.md)

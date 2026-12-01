@@ -1,26 +1,20 @@
 # Strength
 
-Stat · Passive · Physical power.
-
-> *Strength. The force behind the blow.*
->
-> *It is the weight you can lift, the door you can break, the depth of the wound your blade can open. It does not make you skilled. It makes your skill hurt.*
+*Stat · Passive*
 
 ## What it does
 
-- **Damage dice for physical attacks.** When a skill like Punch or Sword lands, you roll **one die per point of Strength**. More Strength, more dice.
-- Feats of raw power the System Master adjudicates: forcing a door, lifting a portcullis, arm-wrestling an ogre.
+- Physical attacks like Punch and Sword roll one damage die per point of Strength.
+- The SM uses it for feats of force: breaking doors, lifting, grappling.
 
 ## How it grows
 
-Stats are never pressed and have no points to spend. They grow when the **skills that feed them** earn XP: each skill's XP flows on into its stats, split evenly unless the System Master reweights it.
+Stats have no points to spend. When a skill earns XP, that XP also goes to the stats it feeds.
 
-Skills that feed it: **Punch, Sword, Shield Block**.
+Skills that feed it: Punch, Sword, Shield Block.
 
-## What higher levels bring
-
-A stat's level is read off the same XP curve as everything else. Every stat level also adds to your **overall level**, which comes from the combined XP of all your stats.
+Every stat's XP also counts toward your overall level.
 
 ## See also
 
-[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md) · [Skills](../rules/skills.md)
+[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md)

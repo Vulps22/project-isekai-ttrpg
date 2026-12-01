@@ -1,38 +1,31 @@
 # Shield Block
 
-Active · Uses a **Shield** · Feeds **Resistance** and **Strength**
+*Active · Uses a Shield · Feeds Resistance and Strength*
 
-> *Shield Block. Meeting the blow rather than fleeing it.*
->
-> *There is a kind of courage in a shield. The dodger trusts their feet; the blocker trusts their arm, their footing, and a slab of wood or steel between them and death. Every blow you catch teaches your body how to take the next one.*
+## What it does
 
-## What it lets you do
-
-Take a hit on your shield. Press **Shield Block** (it shows on your sheet as the Shield's action) and the System Master decides how it plays out: whether the blow is caught, softened, or slips past.
+Press Shield Block. The SM decides how it plays out.
 
 ## How to get it
 
-Not a starter skill. The System Master grants it, usually once you've picked up a shield and used it in anger.
+The SM grants it.
 
 ## Costs
 
-AP in an encounter: your Shield Block level × 1 (by default). No MP or Stamina.
+1 AP per level in an encounter.
 
-## What it feeds
+## Feeds
 
-**Resistance** and **Strength**.
+Resistance and Strength.
 
-## How it levels
+## Levelling
 
-By use. Each block outside an encounter earns use XP (1 XP by default); in an encounter, each one counts towards the kill XP split.
+By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
 
-> **Example.** In one fight you swing your sword 100 times and block 20 times. The kill XP splits 5/6 to Sword and 1/6 to Shield Block.
+## Higher levels
 
-## What higher levels bring
-
-- A better chance whenever the System Master calls for a Fate.
-- More Resistance and Strength over time, through the XP it feeds.
+Better odds when the SM calls for a roll. More Resistance and Strength over time.
 
 ## See also
 
-[Reaction](reaction.md) · [Resistance](../stats/resistance.md) · [Attacking and defending](../rules/attacking-and-defending.md)
+[Reaction](reaction.md) · [Resistance](../stats/resistance.md)

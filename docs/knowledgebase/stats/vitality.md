@@ -1,25 +1,19 @@
 # Vitality
 
-Stat · Passive · Drives HP.
-
-> *Vitality. The stubbornness of life.*
->
-> *It is the thickness of your blood, the strength of your heart, the sheer refusal of your body to stop. Vitality is how much the world must take from you before you fall.*
+*Stat · Passive*
 
 ## What it does
 
-- **HP.** Each time Vitality levels up, your maximum HP grows by a Fate from 1 to Vitality's new level. A higher Vitality gains more each time, and a single gain never exceeds the new level.
+- Each time Vitality levels up, your maximum HP goes up by a roll of 1 to the new level.
 
 ## How it grows
 
-Stats are never pressed and have no points to spend. They grow when the **skills that feed them** earn XP: each skill's XP flows on into its stats, split evenly unless the System Master reweights it.
+Stats have no points to spend. When a skill earns XP, that XP also goes to the stats it feeds.
 
-**No skill feeds it yet.** For now, it only grows when the System Master awards XP to it or sets it directly.
+No skill feeds it yet. Only the SM can raise it.
 
-## What higher levels bring
-
-A stat's level is read off the same XP curve as everything else. Every stat level also adds to your **overall level**, which comes from the combined XP of all your stats.
+Every stat's XP also counts toward your overall level.
 
 ## See also
 
-[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md) · [Skills](../rules/skills.md)
+[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md)

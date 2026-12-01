@@ -1,42 +1,36 @@
 # Sight
 
-**Starter skill** · Passive · Feeds **Awareness**
+*Starter · Passive · Feeds Awareness*
 
-> *The world does not owe you a picture of itself. What you see of it, the ground beneath you and the shapes that move upon it, is a gift the System gives through this skill. Lose it, and the world goes dark: no map, no faces, no sense of who acts before whom.*
+## What it does
 
-## What it lets you do
+Always on. You can see:
 
-Sight is always on. It lets you see:
+- the map and the tokens on it
+- the turn order in an encounter
+- the Fate log
 
-- **The map**, and every token standing on it.
-- **The encounter's turn order**, and who is fighting in it.
-- **The Fate log**, every roll made at the table as it happens.
-
-Without Sight a creature sees none of this. Creatures you can see on the map or in a fight are the ones whose status windows you can read (if you also have Appraisal).
+You can only read the windows of creatures you can see.
 
 ## How to get it
 
-Every new creature starts with Sight at level 1.
+Every creature starts with it.
 
 ## Costs
 
-None. There's nothing to press.
+None.
 
-## What it feeds
+## Feeds
 
-**Awareness.**
+Awareness.
 
-## How it levels
+## Levelling
 
-Sight is passive, so it doesn't earn XP by use. It only grows if the System Master awards XP to it directly.
+It has nothing to press, so it doesn't level by use. The SM can award it XP.
 
-## What higher levels bring
+## Higher levels
 
-Nothing yet: Sight works the same at every level.
-
-## Losing it
-
-A condition (such as blindness) can take Sight's permissions away.
+Nothing yet.
 
 ## See also
 

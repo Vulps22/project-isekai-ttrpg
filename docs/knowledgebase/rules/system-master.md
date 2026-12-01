@@ -1,18 +1,12 @@
 # The System Master
 
-Rules
+The System Master (SM) runs the game.
 
-> *Above the System, there is one who may rewrite it.*
->
-> *The System Master sees every window, hears every roll, and holds every rule in their hand. They may give and they may take: skills, titles, items, life. When the System has no answer, theirs is the answer.*
-
-The System Master (SM) is the human who runs the game, and is in charge at all times.
-
-- They can give or take **skills, titles and items**, and overwrite any stat.
-- They set the **challenge** on rolls that have no opponent, and decide what happens when you try something.
-- They can put you at a **disadvantage**, guaranteeing your next roll fails.
-- They note **kills** and who earned them, and queue up XP, new skills and other changes, which land when the encounter ends or they push the queue.
-- They can tune every number in the rules on their admin page. The numbers in this knowledgebase are the defaults.
+- They give and take skills, titles and items, and can change any stat.
+- They set the challenge for rolls with no opponent, and decide what happens when you try something.
+- They can put you at a disadvantage.
+- They record kills and queue XP and other changes. These land when the encounter ends or the SM pushes the queue.
+- They can change every number in these rules. The numbers here are the defaults.
 
 ## See also
 

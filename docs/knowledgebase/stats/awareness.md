@@ -1,26 +1,20 @@
 # Awareness
 
-Stat · Passive · Your passive sense of the world.
-
-> *Awareness. The prickle on the back of your neck.*
->
-> *It is not sight, and not thought. It is the sense that something is wrong before you know what. Awareness is how you notice the eyes on you, the footstep that should not be there, the hand moving towards a pocket.*
+*Stat · Passive*
 
 ## What it does
 
-- **Catches Insight.** When someone uses Insight on you, your Awareness is Fated against their Obscurity. Win, and you're told who is reading you.
-- Noticing things, which the System Master adjudicates: ambushes, traps, pickpockets.
+- When someone uses Insight on you, your Awareness is Fated against their Obscurity. If you win, you're told who it is.
+- The SM uses it for noticing things: ambushes, traps, pickpockets.
 
 ## How it grows
 
-Stats are never pressed and have no points to spend. They grow when the **skills that feed them** earn XP: each skill's XP flows on into its stats, split evenly unless the System Master reweights it.
+Stats have no points to spend. When a skill earns XP, that XP also goes to the stats it feeds.
 
-Skills that feed it: **Appraisal, Insight, Sight**.
+Skills that feed it: Appraisal, Insight.
 
-## What higher levels bring
-
-A stat's level is read off the same XP curve as everything else. Every stat level also adds to your **overall level**, which comes from the combined XP of all your stats.
+Every stat's XP also counts toward your overall level.
 
 ## See also
 
-[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md) · [Skills](../rules/skills.md)
+[Stats](../rules/stats.md) · [Levels and the XP curve](../rules/levels-and-xp.md)

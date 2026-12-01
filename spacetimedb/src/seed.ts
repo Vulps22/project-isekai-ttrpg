@@ -41,7 +41,7 @@ const SKILLS: SeedSkill[] = [
     yaml: 'grants:\n  - entity.self.move\n  - entity.self.act\n  - entity.self.speak\n' },
   { name: 'Memory', description: 'Keep notes and recall what you know', starter: true, feeds: ['Intelligence'],
     yaml: 'grants:\n  - table.notes\n  - table.knowledge\n' },
-  { name: 'Luck', description: 'After a failed Fate roll, try to shave the number down', starter: true, feeds: [],
+  { name: 'Luck', description: 'After a failed Fate roll, try to bring the number down', starter: true, feeds: [],
     yaml: 'hooks:\n  - luck\n' },
   { name: 'Reaction', description: 'Sets turn order, and defends against attacks', starter: true, feeds: ['Agility', 'Intelligence'],
     yaml: 'hooks:\n  - defend\n  - initiative\n' },
@@ -49,24 +49,24 @@ const SKILLS: SeedSkill[] = [
     yaml: 'grants:\n  - entity.sheet.*\ncosts:\n  ap: 1\non_use:\n  - reveal:\n      show: [basics, stats]\n      ask_target: true\n' },
   { name: 'Insight', description: 'Covertly read a whole status window', feeds: ['Awareness'],
     yaml: 'costs:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, pools, stats, skills, xp]\n      covert: true\n' },
-  { name: 'Running', description: 'Run. Drains Stamina', starter: true, feeds: ['Agility'],
+  { name: 'Running', description: 'Run. Costs Stamina', starter: true, feeds: ['Agility'],
     yaml: 'item: Legs\ntarget: none\n' + STAMINA + 'on_use:\n  - ask_sm\n' },
-  { name: 'Sneak', description: 'Slip past unseen', feeds: ['Obscurity'], yaml: 'on_use:\n  - ask_sm\n' },
-  { name: 'Invisibility', description: 'Vanish outright', feeds: ['Obscurity', 'Intelligence'],
+  { name: 'Sneak', description: 'Move quietly and stay out of sight', feeds: ['Obscurity'], yaml: 'on_use:\n  - ask_sm\n' },
+  { name: 'Invisibility', description: 'Turn invisible', feeds: ['Obscurity', 'Intelligence'],
     yaml: 'target: self\n' + MANA + 'on_use:\n  - ask_sm\n' },
-  { name: 'Shield Block', description: 'Take the hit on a shield', feeds: ['Resistance', 'Strength'],
+  { name: 'Shield Block', description: 'Block a hit with a shield', feeds: ['Resistance', 'Strength'],
     yaml: 'item: Shield\non_use:\n  - ask_sm\n' },
-  { name: 'Punch', description: 'Throw a punch. Everyone can', starter: true, feeds: ['Strength'],
+  { name: 'Punch', description: 'Hit someone with your fist', starter: true, feeds: ['Strength'],
     yaml: 'item: Fists\n' + attack('{stat.strength}d{level}', 'physical') },
   { name: 'Sword', description: 'Swing a sword', feeds: ['Strength', 'Agility'],
     yaml: 'item: Sword\n' + attack('{stat.strength}d{level}', 'physical') },
-  { name: 'Fireball', description: 'Hurl a ball of fire. It spreads as you level', feeds: ['Intelligence'],
+  { name: 'Fireball', description: 'Throw a ball of fire. It hits a wider area at higher levels', feeds: ['Intelligence'],
     yaml: 'target: area(floor(level / 5))\n' + MANA + attack('{stat.intelligence}d{level}', 'heat') },
-  { name: 'Telepathy', description: 'Speak mind to mind', feeds: ['Intelligence', 'Charisma'],
+  { name: 'Telepathy', description: 'Talk to another creature mind to mind', feeds: ['Intelligence', 'Charisma'],
     yaml: 'grants:\n  - table.messaging\n' + MANA + 'on_use:\n  - message:\n      minutes: level * 5\n' },
-  { name: 'Cooking', description: 'Make food worth eating', feeds: ['Intelligence', 'Agility'],
+  { name: 'Cooking', description: 'Cook food', feeds: ['Intelligence', 'Agility'],
     yaml: 'target: none\non_use:\n  - ask_sm\n' },
-  { name: 'Lockpicking', description: 'Open what was meant to stay shut', feeds: ['Agility', 'Intelligence'],
+  { name: 'Lockpicking', description: 'Open a lock without the key', feeds: ['Agility', 'Intelligence'],
     yaml: 'item: Lockpicks\ntarget: none\non_use:\n  - ask_sm\n' },
   { name: 'Paralysis', description: 'A condition: the creature cannot move', feeds: [],
     yaml: 'revokes:\n  - entity.self.move\n' },
@@ -161,6 +161,27 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     if (yaml !== def.yaml) ctx.db.skillDef.id.update({ ...def, yaml });
   }
 
+  // Plainer seed descriptions (2026-12-01): replace ones the SM hasn't changed.
+  const plainer: Record<string, string> = {
+    'Throw a punch. Everyone can': 'Hit someone with your fist',
+    'Open what was meant to stay shut': 'Open a lock without the key',
+    'Make food worth eating': 'Cook food',
+    'Vanish outright': 'Turn invisible',
+    'Slip past unseen': 'Move quietly and stay out of sight',
+    'Hurl a ball of fire. It spreads as you level': 'Throw a ball of fire. It hits a wider area at higher levels',
+    'Speak mind to mind': 'Talk to another creature mind to mind',
+    'Run. Drains Stamina': 'Run. Costs Stamina',
+    'After a failed Fate roll, try to shave the number down': 'After a failed Fate roll, try to bring the number down',
+    'Take the hit on a shield': 'Block a hit with a shield',
+  };
+  for (const def of [...ctx.db.skillDef.iter()]) {
+    const key = `desc-plain:${def.id}`;
+    if (ctx.db.seedApplied.name.find(key)) continue;
+    ctx.db.seedApplied.insert({ name: key });
+    const next = plainer[def.description];
+    if (next) ctx.db.skillDef.id.update({ ...def, description: next });
+  }
+
   // Appraisal costs a flat 1 AP (2026-12-01), not nothing: any skill that asks the target to be appraised.
   for (const def of [...ctx.db.skillDef.iter()]) {
     const key = `appraisal-ap:${def.id}`;
@@ -188,6 +209,7 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     ctx.db.seedApplied.insert({ name: `yaml:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `sheetperm:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `appraisal-ap:${skill.id}` });
+    ctx.db.seedApplied.insert({ name: `desc-plain:${skill.id}` });
     for (const stat of s.feeds) {
       const statId = statIds.get(stat);
       if (statId !== undefined) ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId, weight: 1 });
