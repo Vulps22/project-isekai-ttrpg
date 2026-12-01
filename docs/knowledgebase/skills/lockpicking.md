@@ -1,27 +1,14 @@
 # Lockpicking
 
-*Active · Uses Lockpicks · Feeds Agility and Intelligence*
+Lockpicking opens locks without the key.
 
-## What it does
+**Type:** Active
+**Cost:** 1 AP per level
+**Feeds:** Agility, Intelligence
+**Requires:** Lockpicks
 
-Press Lockpicking and say what you're picking. The SM accepts, declines, or calls for a Fate roll and sets the lock's level.
+**What it does:** Pick a lock and use Lockpicking. The SM sets the lock's level, and your Lockpicking is Fated against it. If you succeed, the lock opens.
 
-## How to get it
+**Levelling:** Each use earns XP equal to the lock's level if the Fate succeeds, and half the lock's level if it fails.
 
-The SM grants it.
-
-## Costs
-
-1 AP per level in an encounter.
-
-## Feeds
-
-Agility and Intelligence.
-
-## Levelling
-
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
-
-## Higher levels
-
-Better odds. A lock at or below your level always opens.
+**Higher levels:** You can open higher-level locks with better odds.

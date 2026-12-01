@@ -1,37 +1,21 @@
 # Luck
 
-*Starter · Reactive*
+Luck turns a failed Fate into a second chance.
 
-## What it does
+**Type:** Reactive
+**Cost:** None, and no cooldown
+**Feeds:** Nothing
 
-Press Luck after a failed Fate roll. It rolls from 1 to double your Luck level and works on your Luck level or under, so it's always 50/50.
+**What it does:** After a failed Fate, you can use Luck. The System picks a random number from 1 up to double your Luck level. If it's at or under your Luck level, it works, which makes it a 50/50.
 
-- **It works:** the number rolled comes off your failed roll. If that gets you to your level or under, you pass.
-- **It misses:** the amount it missed by becomes a penalty. Against a creature, they take that off their next roll. With no opponent, the SM decides what goes wrong.
+- **If it works:** that number comes off your failed result. If that gets you to your level or under, you succeed.
+- **If it misses:** the amount it missed by becomes a penalty. An opponent can take it off their next result. With no opponent, the SM decides what goes wrong.
 
-At zero HP, Luck is how you get back up.
+At zero HP, you can use Luck to get back up. See Zero HP and death.
 
-## Limits
+**Limits:**
+- It can't save a Fate made at a disadvantage.
 
-- It can't save a roll made at a disadvantage.
-- It can't undo a failed defence.
+**Levelling:** Each use counts as a use.
 
-## How to get it
-
-Every creature starts with it.
-
-## Costs
-
-None. No cooldown.
-
-## Feeds
-
-Nothing.
-
-## Levelling
-
-By use. Each Luck roll counts as a use.
-
-## Higher levels
-
-A success takes off more: about 3 on average at level 5, about 25 at level 50. A miss costs more too.
+**Higher levels:** A success takes off more, about 3 on average at level 5 and about 25 at level 50. A miss costs more too.

@@ -1,27 +1,13 @@
 # Shield Block
 
-*Active · Uses a Shield · Feeds Resistance and Strength*
+Shield Block raises your shield as you defend.
 
-## What it does
+**Type:** Active
+**Cost:** 1 AP and 1 Stamina per level
+**Feeds:** Strength, Agility, Resistance
 
-Press Shield Block. The SM decides how it plays out.
+**What it does:** Requires a shield. When you choose to defend, you can also use Shield Block, and you commit to it whether or not your Reaction succeeds. If your Reaction Fate fails, your Shield Block is Fated against the attack's level, and if it succeeds, the number comes off your failed Reaction result. If that gets you to your Reaction level or under, the attack misses.
 
-## How to get it
+**Levelling:** Each time it turns a failed defence into a miss, it earns XP equal to the attack's level.
 
-The SM grants it.
-
-## Costs
-
-1 AP per level in an encounter.
-
-## Feeds
-
-Resistance and Strength.
-
-## Levelling
-
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
-
-## Higher levels
-
-Better odds when the SM calls for a roll.
+**Higher levels:** A higher level takes more off your failed Reaction.

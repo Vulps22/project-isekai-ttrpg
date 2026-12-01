@@ -1,29 +1,26 @@
 # Telepathy
 
-*Active · Magic · Feeds Intelligence and Charisma · MP*
+Reach into minds, or join with one.
 
-## What it does
+**Type:** Active
+**Cost:** 1 AP per level, plus MP equal to your level
+**Feeds:** Intelligence, Awareness
 
-Pick a creature and press Telepathy. A link opens for 5 minutes per Telepathy level.
+**What it does:**
 
-The other creature can answer without having Telepathy.
+- **Mind reading:** pick a target and Fate Telepathy against their Obscurity. If you succeed, you see their thoughts. The target isn't told unless their Awareness is Fated against your Obscurity and wins.
+- **Mind link:** pick a target. They're asked: "[Name] would like to form a mind link with you." If they say yes, the link is permanent. Linked creatures can send each other messages freely, and the other creature doesn't need Telepathy to answer.
 
-## How to get it
+**Levelling:** Each use of either action counts as a use.
 
-The SM grants it.
+**Higher levels:** More links.
 
-## Costs
+| Telepathy level | Links you can hold |
+|---|---|
+| 1 to 2 | 1 |
+| 3 to 4 | 2 |
+| 5 to 8 | 3 |
+| 9 to 16 | 4 |
+| 17 to 32 | 5 |
 
-MP equal to your level, each time you open a link. 1 AP per level in an encounter. Messages are free.
-
-## Feeds
-
-Intelligence and Charisma.
-
-## Levelling
-
-By use. Each link you open counts as a use.
-
-## Higher levels
-
-Longer links. A higher MP cost.
+Each further link needs double the levels of the last.

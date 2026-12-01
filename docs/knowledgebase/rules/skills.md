@@ -11,7 +11,6 @@ Kinds of skill:
 - **Active:** you press it.
 - **Reactive:** the System uses it for you. Reaction, Luck and resistances.
 - **Passive:** always on. Sight, Body, Memory.
-- **Condition:** takes something away. Paralysis.
 
 The System decides what skills a creature is born with 
 

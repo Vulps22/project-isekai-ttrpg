@@ -1,27 +1,13 @@
 # Sneak
 
-*Active · Feeds Obscurity*
+Sneak lets you slip past unseen.
 
-## What it does
+**Type:** Active
+**Cost:** 1 AP and 1 Stamina per level
+**Feeds:** Obscurity, Agility
 
-Press Sneak and say what you're trying. The SM accepts, declines, or calls for a Fate roll.
+**What it does:** Use Sneak while others could notice you. Your Sneak is Fated against the Awareness of each creature who might see you, and if you succeed, they don't notice you.
 
-## How to get it
+**Levelling:** Each time you slip past a creature, it earns XP equal to that creature's Awareness level.
 
-The SM grants it.
-
-## Costs
-
-1 AP per level in an encounter.
-
-## Feeds
-
-Obscurity.
-
-## Levelling
-
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
-
-## Higher levels
-
-Better odds when the SM calls for a roll.
+**Higher levels:** A higher level gets you past more watchful creatures.

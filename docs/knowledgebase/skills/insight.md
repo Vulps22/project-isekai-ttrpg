@@ -1,30 +1,15 @@
 # Insight
 
-*Active · Feeds Awareness · Free*
+Insight reveals what a creature can do and what they carry.
 
-## What it does
+**Type:** Active
+**Cost:** Free
+**Feeds:** Awareness
 
-Pick a creature and press Insight. You see their basics, pools, stats, skills, and the XP on each, if your Insight beats their Obscurity.
+**What it does:** Pick a target and use Insight. Your Insight is Fated against their Obscurity, and if you succeed, you see their actions, skills and items.
 
-Nobody is asked. Their Awareness is Fated against your Obscurity, and if it wins they're told who is reading them.
+Insight is covert. The target isn't asked, and isn't told unless their Awareness is Fated against your Obscurity and wins.
 
-## How to get it
+**Levelling:** Each use earns XP equal to the target's Obscurity level if the Fate succeeds, and nothing if it fails.
 
-The SM grants it.
-
-## Costs
-
-None.
-
-## Feeds
-
-Awareness.
-
-## Levelling
-
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
-
-## Higher levels
-
-- Better odds against high Obscurity.
-- From level 50, XP shows to three decimal places.
+**Higher levels:** A higher level sees through more Obscurity.

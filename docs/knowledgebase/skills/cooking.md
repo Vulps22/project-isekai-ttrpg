@@ -1,27 +1,13 @@
 # Cooking
 
-*Active · Feeds Intelligence and Agility*
+Cooking turns ingredients into food.
 
-## What it does
+**Type:** Active
+**Cost:** 1 AP per level
+**Feeds:** Intelligence, Agility
 
-Press Cooking and say what you're making. The SM accepts, declines, or calls for a Fate roll.
+**What it does:** Pick what you're making and use Cooking. The SM sets the challenge, and your Cooking is Fated against it. The harder the dish, the higher the challenge.
 
-## How to get it
+**Levelling:** Each use earns XP equal to the challenge's level if the Fate succeeds, and half the challenge's level if it fails.
 
-The SM grants it.
-
-## Costs
-
-1 AP per level in an encounter.
-
-## Feeds
-
-Intelligence and Agility.
-
-## Levelling
-
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
-
-## Higher levels
-
-Harder dishes and better odds.
+**Higher levels:** You can attempt harder dishes with better odds.

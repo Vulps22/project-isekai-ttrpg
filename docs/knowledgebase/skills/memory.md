@@ -1,30 +1,17 @@
 # Memory
 
-*Starter · Passive · Feeds Intelligence*
+Memory lets you keep and search what you know, though not perfectly.
 
-## What it does
+**Type:** Passive
+**Cost:** None
+**Feeds:** Intelligence
 
-Always on. It gives you:
+**What it does:** Always on. It gives you the Knowledge tab and your notes. Knowledge fades if you don't use it. Each entry has a staleness, which starts at 1 and climbs the longer the entry goes unopened. When you open a stale entry, your Memory is Fated against its staleness. If you succeed, you see the entry. If you fail, you only see a blurry hint, such as "a phone number, starts with 07".
 
-- the Knowledge tab, searchable
-- your notes, which only you and the SM can read
+Opening an entry, in the Knowledge tab or on the map, resets its staleness to 1. Searching doesn't. A higher Memory level keeps old knowledge readable for longer.
 
-## How to get it
+If Memory is taken away, you lose the Knowledge tab and your notes.
 
-Every creature starts with it.
+**Levelling:** Each time you successfully recall a stale entry, it earns XP equal to that entry's staleness.
 
-## Costs
-
-None.
-
-## Feeds
-
-Intelligence.
-
-## Levelling
-
-Doesn't level by use.
-
-## Higher levels
-
-None.
+**Higher levels:** Old knowledge stays readable for longer.

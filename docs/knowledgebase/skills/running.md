@@ -1,27 +1,13 @@
 # Running
 
-*Starter · Active · Feeds Agility · Stamina*
+Running pushes you past your limit.
 
-## What it does
+**Type:** Active
+**Cost:** 1 AP per level, plus Stamina for the distance you cover
+**Feeds:** Agility
 
-Press Running and say what you're doing. The SM accepts, declines, or calls for a Fate roll.
+**What it does:** Use Running to move up to double your Stamina limit this turn, at half the Stamina cost per metre. See Moving.
 
-## How to get it
+**Levelling:** Each time you use it, it earns XP equal to the distance you ran, in metres.
 
-Every creature starts with it.
-
-## Costs
-
-Stamina equal to your level. 1 AP per level in an encounter.
-
-## Feeds
-
-Agility.
-
-## Levelling
-
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
-
-## Higher levels
-
-Better odds when the SM calls for a roll. A higher Stamina cost.
+**Higher levels:** A higher level costs more AP per use.

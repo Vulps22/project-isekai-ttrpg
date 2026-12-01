@@ -1,31 +1,11 @@
 # Body
 
-*Starter · Passive*
+Body is what lets you act in the world, and what gives you your pools.
 
-## What it does
+**Type:** Passive
+**Cost:** None
+**Feeds:** Nothing
 
-Always on. You can:
+**What it does:** Always on. It lets you move your token and use skills, and it gives you your HP and Stamina pools. If Body is taken away, you lose all of that.
 
-- move your token
-- use skills
-- speak down an open link, such as Telepathy
-
-## How to get it
-
-Every creature starts with it.
-
-## Costs
-
-None.
-
-## Feeds
-
-Nothing.
-
-## Levelling
-
-Doesn't level by use.
-
-## Higher levels
-
-None.
+**Higher levels:** None. Body doesn't level by use.

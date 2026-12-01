@@ -1,32 +1,14 @@
 # Reaction
 
-*Starter · Reactive · Feeds Agility and Intelligence*
+Reaction is how quickly you respond to what's happening around you.
 
-## What it does
+**Type:** Reactive
+**Cost:** Your Reaction level in AP, when you defend. Free for turn order.
+**Feeds:** Agility, Intelligence
 
-You don't press it. It's used for:
+**What it does:** The System uses it for you in two places.
 
-- **Turn order.** At the start of an encounter everyone rolls 1 to their Reaction. Highest goes first.
-- **Defence.** When attacked, you can defend. Your Reaction is Fated against the attack's level. If it works, the attack misses.
+- **Turn order:** at the start of an encounter, everyone makes a speed check against their Reaction level. See Turn order.
+- **Defence:** when you're attacked, you can choose to defend by Fating your Reaction against the attack's level. If you succeed, the attack misses. If you don't have enough AP, you can't defend. See Attacking.
 
-## How to get it
-
-Every creature starts with it.
-
-## Costs
-
-A defence costs your Reaction level in AP. With too little AP you can't defend. Turn order is free.
-
-## Feeds
-
-Agility and Intelligence.
-
-## Levelling
-
-Each defence counts as a use. Turn order rolls don't.
-
-## Higher levels
-
-- You'll go first more often.
-- You'll stop more attacks. An attack at or below your Reaction level always misses when you defend.
-- Each defence costs more AP.
+**Levelling:** Each defence counts as a use. Turn order speed checks don't.

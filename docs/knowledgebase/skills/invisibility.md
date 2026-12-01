@@ -1,27 +1,21 @@
 # Invisibility
 
-*Active · Magic · Feeds Obscurity and Intelligence · MP*
+Invisibility makes you vanish outright.
 
-## What it does
+**Type:** Active
+**Cost:** 1 AP and MP equal to your level
+**Feeds:** Obscurity, Intelligence
+**Duration:** The SM decides how long it lasts.
 
-Press Invisibility and say what you're doing. The SM decides how it plays out and how long it lasts.
+**What it does:** Use Invisibility and creatures can no longer see you. While it lasts, your Obscurity is multiplied by 1 plus a tenth of your Invisibility level, and any creature trying to see you has to Fate their Awareness against it.
 
-## How to get it
+| Invisibility level | Obscurity multiplied by |
+|---|---|
+| 10 | 2 |
+| 20 | 3 |
+| 50 | 6 |
+| 100 | 11 |
 
-The SM grants it.
+**Levelling:** Each time a creature fails to see you, it earns XP equal to that creature's Awareness level.
 
-## Costs
-
-MP equal to your level. 1 AP per level in an encounter.
-
-## Feeds
-
-Obscurity and Intelligence.
-
-## Levelling
-
-By use. Outside an encounter each use earns 1 XP. In an encounter, each use counts toward the kill XP split.
-
-## Higher levels
-
-Better odds when the SM calls for a roll. A higher MP cost.
+**Higher levels:** A higher level multiplies your Obscurity by more.

@@ -1,31 +1,13 @@
 # Sight
 
-*Starter · Passive · Feeds Awareness*
+Sight lets you see the world around you.
 
-## What it does
+**Type:** Passive
+**Cost:** None
+**Feeds:** Awareness
 
-Always on. You can see:
+**What it does:** Always on. It lets you see the map and the tokens on it, and whatever is visible about a creature without Appraisal: their current health, species, clothing and roughly how old they are. If Sight is taken away, you lose all of that.
 
-- the map and the tokens on it
-- the turn order in an encounter
-- the Fate log
+**Levelling:** Doesn't level by use.
 
-## How to get it
-
-Every creature starts with it.
-
-## Costs
-
-None.
-
-## Feeds
-
-Awareness.
-
-## Levelling
-
-Doesn't level by use.
-
-## Higher levels
-
-None.
+**Higher levels:** None.
