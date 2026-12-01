@@ -1,9 +1,10 @@
 # The System Master
 
-The System Master (SM) runs the game.
+The System Master (SM) is the personification of The System. Acting as the voice of The System at the table, their decisions are final.
 
+- They decide what happens when you do something.
+- They set the challenge for a Fate when nobody's opposing you.
+- They can bend or create any rule to serve the story in a fun yet challenging way.
 - They give and take skills, titles and items, and can change any stat.
-- They set the challenge for rolls with no opponent, and decide what happens when you try something.
 - They can put you at a disadvantage.
-- They record kills and queue XP and other changes. These land when the encounter ends or the SM pushes the queue.
-- They can change every number in these rules.
+- They can add their own events to the queue. See the event queue page.

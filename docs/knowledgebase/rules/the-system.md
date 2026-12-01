@@ -1,10 +1,7 @@
 # The System
 
-The System is the set of rules everyone in the world lives under, players and monsters alike. It rolls Fate, tracks XP, levels your skills and stats, and shows you your status window.
+The System is the world's rules made real. Players and monsters alike live under it.
 
-- No modifiers. Your level against the challenge's level decides a roll.
-- No level cap.
-- Players and monsters use the same stats, skills and levels.
-- You level by doing things. There are no points to spend.
-- Everything you can see and do comes from a skill.
-- The SM can overrule any of it.
+It runs every Fate, keeps track of everything you do, and awards the XP that levels your skills and stats. It shows you your status window, and it tells you when something about you changes.
+
+The System Master (SM) is its personification at the table.

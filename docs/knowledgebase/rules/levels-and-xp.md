@@ -1,6 +1,10 @@
 # Levels and the XP curve
 
-Skills, stats and your overall level all use the same curve. Level 1 to 2 costs 100 XP. Each level after that costs 11% more than the last.
+Every Skill and Stat has its own XP and level, tracked individually by The System.
+
+Skills, stats and your overall level all use the same progression, with each level typically costing 11% more than the last.
+
+Progression comes about naturally from use, with every skill gaining XP from The System based on how often you use it and the difficulty of what you are doing. Every Skill also feeds XP to one or more stats.
 
 | Level | Total XP | For scale |
 |---|---|---|

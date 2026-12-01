@@ -9,4 +9,5 @@ The Knowledge tab comes from Memory. You can search everything in it:
 - lore the SM shares
 - these rules
 
-Notes are private, though the SM can read them. Write one with the Note button on the map.
+Notes are private and only the creature who wrote them can see them. (but remember that the SM _is_ the system you are writing the note on)
+You can create new notes with the Note button on the map

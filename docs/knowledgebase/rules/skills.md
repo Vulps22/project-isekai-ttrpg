@@ -13,7 +13,7 @@ Kinds of skill:
 - **Passive:** always on. Sight, Body, Memory.
 - **Condition:** takes something away. Paralysis.
 
-New creatures start with Sight, Body, Memory, Appraisal, Luck, Reaction, Running and Punch. The SM grants every other skill.
+The System decides what skills a creature is born with 
 
 Costs by default:
 

@@ -1,3 +1,10 @@
 # Immunities
 
-The SM grants immunities. An immunity is a skill with a level, Fated against the attack's level. If it wins you take no damage. If it loses, the attack goes on to your Resistance. It levels each time it's tested.
+The System may grant immunities.
+
+Immunities are skills that bestow a creature with the ability to entirely negate specific damage types
+
+As part of an attack, creatures Fate their immunities against the attacking skill
+
+A successful Immunity Fate will entirely negate the attack and any conditions it may apply
+On a failed Fate the attack proceeds to the Resistance step of the attack

@@ -1,5 +1,7 @@
 # Conditions
 
-A condition is a skill that takes something away. Paralysis takes away moving. A condition beats any skill that gives the same thing.
+A condition is a temporary effect and alters your character's state
 
-The SM applies and removes conditions.
+For example Paralysis reduces your speed to 0
+
+A condition can be applied either from a skill, or by the System Master

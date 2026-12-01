@@ -1,10 +1,10 @@
 # Luck
 
-After a failed Fate roll you can use Luck. It rolls 1 to double your Luck level and works on your Luck level or under, so it's 50/50.
+If you fail a Fate, you can use Luck. The System picks a random number from 1 up to double your Luck level. If it's at or under your Luck level, it works, which makes it a 50/50.
 
-- If it works, the number comes off your failed roll. If that gets you to your level or under, you pass.
-- If it misses, the amount it missed by becomes a penalty. An opponent takes it off their next roll. With no opponent, the SM decides what goes wrong.
+- **If it works,** that number comes off your failed result. If that gets you to your level or under, you succeed.
+- **If it misses,** the amount it missed by becomes a penalty. An opponent can take it off their next result. With no opponent, the SM decides what goes wrong.
 
-Higher Luck takes more off. It has no cooldown.
+Higher Luck levels take more off, and Luck has no cooldown. The only limit is the cost of a miss.
 
-At zero HP you use Luck to get back up.
+At zero HP, you can use Luck each turn to Fate your way back. If it works, you're back on 1 HP.

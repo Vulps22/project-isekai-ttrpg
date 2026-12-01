@@ -2,16 +2,14 @@
 
 Stats are things you are, like strong or quick. You don't use a stat. Skills feed them.
 
-| Stat | What it does |
+| Stat | What you are |
 |---|---|
-| Strength | damage dice for physical attacks |
-| Agility | Stamina, and your AP is your Agility level |
-| Intelligence | MP, and damage dice for spells |
-| Charisma | dealing with people |
+| Strength | how strong you are |
+| Agility | how quick and nimble you are |
+| Intelligence | how sharp your mind is |
+| Charisma | how convincing you are |
 | Obscurity | how hard you are to see or read |
-| Awareness | noticing things, including Insight on you |
-| Recovery | how fast pools refill |
-| Vitality | HP |
-| Resistance | armour against every attack |
-
-When a skill earns XP, the stats it feeds get the same XP, split evenly unless the SM changes the split. Your overall level comes from the total XP of all your stats.
+| Awareness | how much you notice about the world |
+| Recovery | how quickly you bounce back |
+| Vitality | how hardy you are |
+| Resistance | how well you weather attacks |
