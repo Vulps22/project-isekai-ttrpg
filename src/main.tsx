@@ -10,8 +10,8 @@ import './index.css';
 
 const HOST = import.meta.env.VITE_SPACETIMEDB_HOST ?? 'ws://localhost:3000';
 const DB_NAME = import.meta.env.VITE_SPACETIMEDB_DB_NAME ?? 'isekai-dev';
-// Lets you open a second browser tab as a different player: ?seat=2
-const SEAT = new URLSearchParams(location.search).get('seat') ?? '1';
+const PARAMS = new URLSearchParams(location.search);
+const SEAT = PARAMS.get('sess') ?? PARAMS.get('seat') ?? '1';
 const TOKEN_KEY = `${HOST}/${DB_NAME}/auth_token/${SEAT}`;
 
 function Root() {
