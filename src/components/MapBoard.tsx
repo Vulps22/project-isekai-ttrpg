@@ -5,7 +5,7 @@ import { useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
 import { snapToCell, type Grid } from '@/game/rules';
 import { ScenesStrip } from '@/components/ScenesStrip';
-import { CREATURE_DRAG } from '@/components/CreatureRoster';
+import { CREATURE_DRAG, tokenOnScreen } from '@/game/drag';
 import { toast } from 'sonner';
 
 /** Size used for the board when there's no map image yet. */
@@ -143,6 +143,7 @@ export function MapBoard({
     void g.call(conn => conn.reducers.placeToken({ sceneId: scene.id, creatureId: id, x, y }));
   };
 
+  tokenOnScreen.px = Math.min(grid.cellW, grid.cellH) * 0.85 * view.scale;
   const strip = g.can('admin.map.scenes') && <ScenesStrip />;
   const stop = { onPointerDown: (e: PointerEvent) => e.stopPropagation(), onDoubleClick: (e: { stopPropagation: () => void }) => e.stopPropagation() };
   const sideEl = side && (

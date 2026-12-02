@@ -2,9 +2,7 @@ import type { DragEvent, ReactNode } from 'react';
 import { ChevronRight, MapPin } from 'lucide-react';
 import { sameId, useGame } from '@/game/GameContext';
 import type { Creature } from '@/module_bindings/types';
-
-/** Drag data type for a creature dropped on the map. */
-export const CREATURE_DRAG = 'text/x-creature';
+import { CREATURE_DRAG, tokenOnScreen } from '@/game/drag';
 
 /**
  * The SM's list of every creature, beside the map when no sheet is open:
@@ -77,12 +75,22 @@ function RosterRow({ c, onSelect }: { c: Creature; onSelect: (id: bigint) => voi
       draggable
       onDragStart={(e: DragEvent) => {
         e.dataTransfer.setData(CREATURE_DRAG, String(c.id));
+        // Drag the token itself, at the size it'll be on the map.
+        const ghost = (e.currentTarget as HTMLElement).querySelector('[data-token]')!.cloneNode(true) as HTMLElement;
+        const px = Math.round(tokenOnScreen.px);
+        Object.assign(ghost.style, { position: 'fixed', top: '-1000px', left: '0', width: `${px}px`, height: `${px}px`, fontSize: `${px * 0.32}px`, borderWidth: '2px' });
+        document.body.appendChild(ghost);
+        e.dataTransfer.setDragImage(ghost, px / 2, px / 2);
+        setTimeout(() => ghost.remove());
         e.dataTransfer.effectAllowed = 'copyMove';
       }}
       onClick={() => onSelect(c.id)}
       className="flex w-full cursor-grab items-center gap-2 rounded px-1.5 py-1 text-left text-sm hover:bg-accent active:cursor-grabbing"
     >
-      <span className="grid size-7 shrink-0 place-items-center overflow-hidden rounded-full border bg-secondary text-[10px] font-bold">
+      <span
+        data-token
+        className={`grid size-7 shrink-0 place-items-center overflow-hidden rounded-full border bg-secondary text-[10px] font-bold ${c.owner ? 'border-primary' : 'border-red-400'}`}
+      >
         {c.tokenUrl ? <img src={c.tokenUrl} alt="" className="size-full object-cover" draggable={false} /> : c.name.slice(0, 2)}
       </span>
       <span className={c.alive ? 'flex-1 truncate' : 'flex-1 truncate text-muted-foreground line-through'}>{c.name}</span>
