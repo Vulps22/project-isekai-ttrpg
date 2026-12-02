@@ -9,6 +9,7 @@ import spacetimedb, {
   encounter,
   scene,
   sceneToken,
+  movePlan,
   playerScene,
   note,
   article,
@@ -331,6 +332,23 @@ export const visibleSceneTokens = spacetimedb.view(
     if (!here || !v.can('table.map')) return [];
     const known = knownCreatures(ctx, v);
     return [...ctx.db.sceneToken.byScene.filter(here.sceneId)].filter(t => known.has(t.creatureId));
+  }
+);
+
+/**
+ * Moves being planned: your own creatures', and, with inner thought
+ * (entity.inner_thought), those of creatures you can see on your scene. The SM sees all.
+ */
+export const visibleMovePlans = spacetimedb.view(
+  { name: 'visible_move_plans', public: true },
+  t.array(movePlan.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const v = viewerOf(vctx);
+    if (v.isSm) return [...ctx.db.movePlan.iter()];
+    const here = ctx.db.playerScene.identity.find(vctx.sender);
+    const known = here && v.can('table.map') && v.can('entity.inner_thought') ? knownCreatures(ctx, v) : new Set<bigint>();
+    return [...ctx.db.movePlan.iter()].filter(p => v.owns(p.creatureId) || (p.sceneId === here?.sceneId && known.has(p.creatureId)));
   }
 );
 

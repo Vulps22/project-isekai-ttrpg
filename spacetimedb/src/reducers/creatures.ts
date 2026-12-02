@@ -186,6 +186,7 @@ export const deleteCreature = spacetimedb.reducer({ creatureId: t.u64() }, (ctx,
   for (const r of [...ctx.db.skillRun.iter()]) if (r.creatureId === creatureId || r.targetId === creatureId) ctx.db.skillRun.id.delete(r.id);
   for (const p of [...ctx.db.participant.iter()]) if (p.creatureId === creatureId) ctx.db.participant.id.delete(p.id);
   for (const r of [...ctx.db.sceneToken.byCreature.filter(creatureId)]) ctx.db.sceneToken.id.delete(r.id);
+  ctx.db.movePlan.creatureId.delete(creatureId);
   ctx.db.creature.id.delete(creatureId);
 });
 
@@ -210,6 +211,57 @@ export const placeToken = spacetimedb.reducer(
     }
     if (activeEncounterFor(ctx, creatureId)) payForMove(ctx, creatureId, sceneMetres(scene, tok.x, tok.y, x, y));
     ctx.db.sceneToken.id.update({ ...tok, x, y });
+    ctx.db.movePlan.creatureId.delete(creatureId);
+  }
+);
+
+/** Check a mover may move this token on this scene, and return the token. */
+function movableToken(ctx: Ctx, sceneId: bigint, creatureId: bigint) {
+  const c = requireControl(ctx, creatureId);
+  const scene = getScene(ctx, sceneId);
+  const tok = tokenOn(ctx, sceneId, creatureId);
+  if (!tok) throw new SenderError(`${c.name} isn't on ${scene.name}.`);
+  if (!isSm(ctx)) {
+    if (sceneIdOf(ctx, ctx.sender) !== sceneId) throw new SenderError(`You're not in ${scene.name}.`);
+    if (!creatureCan(ctx, creatureId, 'entity.self.move')) throw new SenderError(`${c.name} can't move.`);
+  }
+  return { c, scene, tok };
+}
+
+function readPath(path: number[]) {
+  if (path.length % 2 !== 0 || path.some(n => !Number.isFinite(n))) throw new SenderError('That path makes no sense.');
+  const out: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < path.length; i += 2) out.push({ x: path[i], y: path[i + 1] });
+  return out;
+}
+
+/** Plan a move without paying for it: waypoints the token would walk. An empty path cancels. */
+export const planMove = spacetimedb.reducer(
+  { sceneId: t.u64(), creatureId: t.u64(), path: t.array(t.f64()) },
+  (ctx, { sceneId, creatureId, path }) => {
+    movableToken(ctx, sceneId, creatureId);
+    readPath(path);
+    ctx.db.movePlan.creatureId.delete(creatureId);
+    if (path.length > 0) ctx.db.movePlan.insert({ creatureId, sceneId, path });
+  }
+);
+
+/** Walk the waypoints: one move's AP, Stamina for the whole distance, and the token ends at the last point. */
+export const moveAlong = spacetimedb.reducer(
+  { sceneId: t.u64(), creatureId: t.u64(), path: t.array(t.f64()) },
+  (ctx, { sceneId, creatureId, path }) => {
+    const { scene, tok } = movableToken(ctx, sceneId, creatureId);
+    const points = readPath(path);
+    if (points.length === 0) return;
+    let metres = 0;
+    let at = { x: tok.x, y: tok.y };
+    for (const p of points) {
+      metres += sceneMetres(scene, at.x, at.y, p.x, p.y);
+      at = p;
+    }
+    if (activeEncounterFor(ctx, creatureId)) payForMove(ctx, creatureId, metres);
+    ctx.db.sceneToken.id.update({ ...tok, x: at.x, y: at.y });
+    ctx.db.movePlan.creatureId.delete(creatureId);
   }
 );
 

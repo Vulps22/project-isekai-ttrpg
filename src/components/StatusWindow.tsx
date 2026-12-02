@@ -9,20 +9,23 @@ import { useCreatureSheet, useGame } from '@/game/GameContext';
 import { cn, fmt } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ActionsTable } from './ActionsTable';
+import { moveCost, pathMetres, toPoints } from '@/game/moves';
 import type { Detail } from './DetailPanel';
 import { FateDialog } from './SkillDialogs';
 import { SmSheetActions } from './SmSheetActions';
 
-function Bar({ label, value, max, className }: { label: string; value: number; max: number; className: string }) {
+function Bar({ label, value, max, className, pending = 0 }: { label: string; value: number; max: number; className: string; pending?: number }) {
   const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
+  const after = max > 0 ? Math.max(0, Math.min(100, ((value - pending) / max) * 100)) : 0;
   return (
     <div className="flex items-center gap-2 text-xs">
       <span className="w-14 font-semibold tracking-wider text-muted-foreground">{label}</span>
       <div className="relative h-3 flex-1 overflow-hidden rounded-sm bg-muted">
-        <div className={cn('h-full transition-all', className)} style={{ width: `${pct}%` }} />
+        <div className={cn('h-full transition-all', className, pending > 0 && 'opacity-40')} style={{ width: `${pct}%` }} />
+        {pending > 0 && <div className={cn('absolute inset-y-0 left-0 transition-all', className)} style={{ width: `${after}%` }} />}
       </div>
       <span className="w-24 text-right tabular-nums">
-        {fmt(value, 2)} / {fmt(max, 2)}
+        {pending > 0 ? <span className="text-amber-300">{fmt(value - pending, 2)}</span> : fmt(value, 2)} / {fmt(max, 2)}
       </span>
     </div>
   );
@@ -53,6 +56,12 @@ export function StatusWindow({
   if (!c) return null;
   const mine = g.controls(c);
   const effects = g.effects.filter(e => e.creatureId === c.id);
+  // Stamina the planned move would cost, if it were done now.
+  const plan = g.movePlans.find(p => p.creatureId === c.id);
+  const planScene = plan && g.scenes.find(s => s.id === plan.sceneId);
+  const planTok = plan && g.sceneTokens.find(t => t.sceneId === plan.sceneId && t.creatureId === c.id);
+  const plannedStamina =
+    plan && planScene && planTok ? moveCost(g, c.id, pathMetres(planScene, planTok, toPoints(plan.path))).stamina : 0;
   // Items are labels on skills for now: each item and what it lets you do.
   const items = [...sheet.skills.reduce((m, s) => {
     // An item shows only if this creature knows it has it (entity.sheet.items.<item>).
@@ -104,7 +113,7 @@ export function StatusWindow({
           </div>
         )}
         {c.maxMp >= 0 && <Bar label="MP" value={c.mp} max={c.maxMp} className="bg-sky-500" />}
-        {c.maxStamina >= 0 && <Bar label="STAMINA" value={c.stamina} max={c.maxStamina} className="bg-emerald-500" />}
+        {c.maxStamina >= 0 && <Bar label="STAMINA" value={c.stamina} max={c.maxStamina} className="bg-emerald-500" pending={plannedStamina} />}
         {sheet.encounter && c.ap >= 0 && <Bar label="AP" value={c.ap} max={sheet.apMax} className="bg-amber-400" />}
         {c.maxHp === -1 && c.maxMp < 0 && c.maxStamina < 0 && (
           <p className="text-xs text-muted-foreground">HP, MP and Stamina are hidden from you.</p>

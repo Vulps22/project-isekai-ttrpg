@@ -51,6 +51,19 @@ export const scene = table(
   }
 );
 
+/**
+ * A move being planned in an encounter: the waypoints (flat x, y pairs, map
+ * pixels) from the token to where it would end up. Nothing is paid until it's done.
+ */
+export const movePlan = table(
+  { name: 'move_plan' },
+  {
+    creatureId: t.u64().primaryKey(),
+    sceneId: t.u64(),
+    path: t.array(t.f64()),
+  }
+);
+
 /** A token on a scene. Each scene keeps its own; a creature can be on several. */
 export const sceneToken = table(
   {
@@ -593,6 +606,7 @@ const spacetimedb = schema({
   effect,
   sighting,
   knowledgeSeen,
+  movePlan,
   creature,
   creatureStat,
   creatureSkill,

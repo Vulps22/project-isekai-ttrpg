@@ -483,6 +483,26 @@ describe('module', () => {
       expect([...test.db.queuedEvent.iter()].find(e => e.defId === skill('Running').id)?.amount).toBe(6);
     });
 
+    it('plans a move for free, then pays for the whole path when it is done', () => {
+      const { test, sm, pl, robert } = setup();
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
+      const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 0, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.startEncounter(ctx, { name: 'Chase', creatureIds: [robert.id, grub.id] }));
+      test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: robert.id, hp: 10, maxHp: 10, mp: 10, maxMp: 10, stamina: 10, maxStamina: 10, ap: 10, alive: true }));
+      // Round a corner: 2 squares right, 2 down = 6 m.
+      const path = [100, 0, 100, 100];
+      test.withReducerTx(pl, ctx => mod.planMove(ctx, { sceneId: 1n, creatureId: robert.id, path }));
+      expect(test.db.movePlan.creatureId.find(robert.id)?.path).toEqual(path);
+      expect(test.db.creature.id.find(robert.id)!.ap).toBe(10);
+      test.withReducerTx(pl, ctx => mod.moveAlong(ctx, { sceneId: 1n, creatureId: robert.id, path }));
+      const r = test.db.creature.id.find(robert.id)!;
+      expect([r.ap, r.stamina, r.moved]).toEqual([9, 4, 6]);
+      const tok = [...test.db.sceneToken.iter()].find(t => t.creatureId === robert.id)!;
+      expect([tok.x, tok.y]).toEqual([100, 100]);
+      expect(test.db.movePlan.count()).toBe(0n);
+    });
+
     it('hides a sneaking creature from those it slips past', () => {
       const { test, sm, pl, robert, skill } = setup();
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Sneak').id, amount: 40, text: '', applyNow: true }));

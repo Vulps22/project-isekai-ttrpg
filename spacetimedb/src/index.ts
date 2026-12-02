@@ -28,6 +28,8 @@ export {
   setPools,
   deleteCreature,
   placeToken,
+  planMove,
+  moveAlong,
   endCreatureEffect,
   removeToken,
 } from './reducers/creatures';
@@ -70,6 +72,7 @@ export {
   visibleCreatureSkills,
   visibleScenes,
   visibleSceneTokens,
+  visibleMovePlans,
   visiblePlayerScenes,
   visibleEncounters,
   visibleParticipants,

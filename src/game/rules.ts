@@ -3,4 +3,4 @@ export function plainText(md: string): string {
   return md.replace(/^\s*(?:[-*]|\d+\.)\s+/gm, '').replace(/[*_>#|`]/g, ' ').replace(/-{3,}/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-export { gridFromBox, snapToCell, type Grid } from '../../spacetimedb/src/rules/rules';
+export { gridFromBox, gridMetres, snapToCell, type Grid } from '../../spacetimedb/src/rules/rules';

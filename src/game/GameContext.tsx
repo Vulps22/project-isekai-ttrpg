@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { DbConnection, tables } from '@/module_bindings';
 import type {
   Article,
+  MovePlan,
   Effect,
   KnowledgeSeen,
   Appraisal,
@@ -58,6 +59,8 @@ export interface Game {
   /** Scenes I can see: all of them for the SM. */
   scenes: readonly Scene[];
   sceneTokens: readonly SceneToken[];
+  /** Moves being planned that I may see (mine, or others' with inner thought). */
+  movePlans: readonly MovePlan[];
   /** Who's in which scene (just me, for players). */
   playerScenes: readonly PlayerScene[];
   /** The scene I'm in. */
@@ -118,6 +121,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [settingRows] = useTable(tables.setting);
   const [scenes] = useTable(tables.visibleScenes);
   const [sceneTokens] = useTable(tables.visibleSceneTokens);
+  const [movePlans] = useTable(tables.visibleMovePlans);
   const [playerScenes] = useTable(tables.visiblePlayerScenes);
   const [statRows, sReady] = useTable(tables.statDef);
   const [skillRows] = useTable(tables.skillDef);
@@ -180,6 +184,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       settings: new Map(settingRows.map(s => [s.key, s])),
       scenes: [...scenes].sort((a, b) => Number(a.id - b.id)),
       sceneTokens,
+      movePlans,
       playerScenes,
       scene: scenes.find(s => s.id === playerScenes.find(p => sameId(p.identity, identity))?.sceneId),
       stats,
@@ -225,7 +230,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
     };
   }, [
-    players, pReady, sReady, isActive, identity, settingRows, scenes, sceneTokens, playerScenes, statRows, skillRows, titleRows, links, creatures,
+    players, pReady, sReady, isActive, identity, settingRows, scenes, sceneTokens, movePlans, playerScenes, statRows, skillRows, titleRows, links, creatures,
     creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, notes, articles, queue, effects, knowledge,
     channels, messages, permRows, getConnection,
   ]);

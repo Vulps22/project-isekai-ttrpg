@@ -61,6 +61,8 @@ import JoinReducer from "./join_reducer";
 import JoinEncounterReducer from "./join_encounter_reducer";
 import NextTurnReducer from "./next_turn_reducer";
 import PlaceTokenReducer from "./place_token_reducer";
+import PlanMoveReducer from "./plan_move_reducer";
+import MoveAlongReducer from "./move_along_reducer";
 import PushQueueReducer from "./push_queue_reducer";
 import QueueEventReducer from "./queue_event_reducer";
 import RecallKnowledgeReducer from "./recall_knowledge_reducer";
@@ -114,6 +116,7 @@ import VisibleParticipantsRow from "./visible_participants_table";
 import VisiblePlayerScenesRow from "./visible_player_scenes_table";
 import VisibleRollsRow from "./visible_rolls_table";
 import VisibleSceneTokensRow from "./visible_scene_tokens_table";
+import VisibleMovePlansRow from "./visible_move_plans_table";
 import VisibleScenesRow from "./visible_scenes_table";
 
 /** Type-only namespace exports for generated type groups. */
@@ -315,6 +318,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, VisibleRollsRow),
+  visibleMovePlans: __table({
+    name: 'visible_move_plans',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleMovePlansRow),
   visibleSceneTokens: __table({
     name: 'visible_scene_tokens',
     indexes: [
@@ -360,6 +370,8 @@ const reducersSchema = __reducers(
   __reducerSchema("join_encounter", JoinEncounterReducer),
   __reducerSchema("next_turn", NextTurnReducer),
   __reducerSchema("place_token", PlaceTokenReducer),
+  __reducerSchema("plan_move", PlanMoveReducer),
+  __reducerSchema("move_along", MoveAlongReducer),
   __reducerSchema("push_queue", PushQueueReducer),
   __reducerSchema("queue_event", QueueEventReducer),
   __reducerSchema("recall_knowledge", RecallKnowledgeReducer),

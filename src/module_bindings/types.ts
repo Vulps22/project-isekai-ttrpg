@@ -302,6 +302,13 @@ export const Scene = __t.object("Scene", {
 });
 export type Scene = __Infer<typeof Scene>;
 
+export const MovePlan = __t.object("MovePlan", {
+  creatureId: __t.u64(),
+  sceneId: __t.u64(),
+  path: __t.array(__t.f64()),
+});
+export type MovePlan = __Infer<typeof MovePlan>;
+
 export const SceneToken = __t.object("SceneToken", {
   id: __t.u64(),
   sceneId: __t.u64(),
