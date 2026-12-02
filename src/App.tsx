@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { AdminPage } from '@/components/AdminPage';
 import { FateClips } from '@/components/FateClip';
 import { DetailPanel, type Detail } from '@/components/DetailPanel';
-import { EncounterTracker } from '@/components/EncounterTracker';
+import { EncounterButton, EncounterTracker } from '@/components/EncounterTracker';
 import { KnowledgePage } from '@/components/KnowledgePage';
 import { MapBoard } from '@/components/MapBoard';
 import { CreatureRoster } from '@/components/CreatureRoster';
@@ -80,7 +80,8 @@ function TablePage() {
   const [actorSel, setActorSel] = useState<bigint>();
   const [targetSel, setTargetSel] = useState<bigint>();
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [logOpen, setLogOpen] = useState(false);
+  const [panel, setPanel] = useState<'log' | 'encounter' | null>(null);
+  const toggle = (which: 'log' | 'encounter') => setPanel(p => (p === which ? null : which));
 
   // Whose turn is it? If it's a creature I control, its sheet is the one up.
   const enc = g.encounters.find(e => e.active);
@@ -121,54 +122,52 @@ function TablePage() {
 
   return (
     <>
-      <div
-        className={cn(
-          'grid items-start gap-4 lg:grid-cols-[440px_minmax(0,1fr)]',
-          detail && 'xl:grid-cols-[440px_minmax(0,1fr)_400px]'
-        )}
-      >
-        {/* My side: the sheet stays put while the map scrolls. */}
-        <aside className="space-y-2 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
-          {mine.length > 1 && (
-            <div className="flex flex-wrap gap-1">
-              {mine.map(c => (
-                <Button key={String(c.id)} size="sm" variant={c.id === actor?.id ? 'default' : 'outline'} onClick={() => setActorSel(c.id)}>
-                  {c.name}
+      <div className={cn('grid h-[calc(100dvh-5.25rem)] min-h-[32rem] gap-4', detail && 'xl:grid-cols-[minmax(0,1fr)_400px]')}>
+        <MapBoard
+          selected={actor?.id}
+          target={target?.id}
+          onSelect={select}
+          side={
+            // My side sits over the map's left edge.
+            <>
+              {mine.length > 1 && (
+                <div className="flex flex-wrap gap-1">
+                  {mine.map(c => (
+                    <Button key={String(c.id)} size="sm" variant={c.id === actor?.id ? 'default' : 'outline'} onClick={() => setActorSel(c.id)}>
+                      {c.name}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {g.isSm && actor && !onTurn && (
+                <Button size="sm" variant="secondary" onClick={() => setActorSel(undefined)}>
+                  <ChevronLeft /> All creatures
                 </Button>
-              ))}
-            </div>
-          )}
-          {g.isSm && actor && !onTurn && (
-            <Button size="sm" variant="ghost" onClick={() => setActorSel(undefined)}>
-              <ChevronLeft /> All creatures
-            </Button>
-          )}
-          {actor && (
-            <StatusWindow creatureId={actor.id} targetId={target?.id} onTarget={setTarget} onDetail={setDetail} />
-          )}
-          {g.isSm && !actor && <CreatureRoster onSelect={select} />}
-          {mine.length === 0 && !g.isSm && <NewCharacter />}
-        </aside>
-
-        <div className="min-w-0 space-y-4">
-          <MapBoard
-            selected={actor?.id}
-            target={target?.id}
-            onSelect={select}
-            corner={
-              <>
-                {g.can('table.fate_log') && <RollLogButton open={logOpen} onClick={() => setLogOpen(o => !o)} />}
-                {(actor ? g.canSelf(actor.id, 'table.notes') : g.isSm) && <NoteButton creatureId={actor?.id} />}
-              </>
-            }
-            panel={logOpen && <RollLog onClose={() => setLogOpen(false)} />}
-          />
-          {g.can('table.encounter') && <EncounterTracker />}
-        </div>
+              )}
+              {actor && <StatusWindow creatureId={actor.id} targetId={target?.id} onTarget={setTarget} onDetail={setDetail} />}
+              {g.isSm && !actor && <CreatureRoster onSelect={select} />}
+              {mine.length === 0 && !g.isSm && <NewCharacter />}
+            </>
+          }
+          corner={
+            <>
+              {g.can('table.encounter') && <EncounterButton open={panel === 'encounter'} onClick={() => toggle('encounter')} />}
+              {g.can('table.fate_log') && <RollLogButton open={panel === 'log'} onClick={() => toggle('log')} />}
+              {(actor ? g.canSelf(actor.id, 'table.notes') : g.isSm) && <NoteButton creatureId={actor?.id} />}
+            </>
+          }
+          panel={
+            panel === 'log' ? (
+              <RollLog onClose={() => setPanel(null)} />
+            ) : panel === 'encounter' && g.can('table.encounter') ? (
+              <EncounterTracker onClose={() => setPanel(null)} />
+            ) : null
+          }
+        />
 
         {/* Not me: whatever I'm looking at that isn't my own character. */}
         {detail && (
-          <aside className="lg:col-span-2 xl:col-span-1 xl:sticky xl:top-4 xl:max-h-[calc(100vh-2rem)] xl:overflow-y-auto">
+          <aside className="min-h-0 overflow-y-auto">
             <DetailPanel detail={detail} actorId={actor?.id} onOpen={setDetail} onClose={() => setDetail(null)} />
           </aside>
         )}

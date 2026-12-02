@@ -35,14 +35,17 @@ export function MapBoard({
   onSelect,
   corner,
   panel,
+  side,
 }: {
   selected?: bigint;
   target?: bigint;
   onSelect: (id: bigint) => void;
   /** Buttons for the top-right corner. */
   corner?: ReactNode;
-  /** A panel laid over the map (the Fate log). */
+  /** A panel laid over the map's right side (the Fate log, the encounter). */
   panel?: ReactNode;
+  /** Laid over the map's left side (my status window, the SM's roster). */
+  side?: ReactNode;
 }) {
   const g = useGame();
   const boxRef = useRef<HTMLDivElement>(null);
@@ -140,28 +143,41 @@ export function MapBoard({
     void g.call(conn => conn.reducers.placeToken({ sceneId: scene.id, creatureId: id, x, y }));
   };
 
-  // Without Sight (table.map) there's nothing to see, though the corner buttons still work.
   const strip = g.can('admin.map.scenes') && <ScenesStrip />;
+  const stop = { onPointerDown: (e: PointerEvent) => e.stopPropagation(), onDoubleClick: (e: { stopPropagation: () => void }) => e.stopPropagation() };
+  const sideEl = side && (
+    <div data-map-ui className="absolute left-3 top-3 z-10 max-h-[calc(100%-1.5rem)] w-[min(440px,calc(100%-1.5rem))] cursor-auto space-y-2 overflow-y-auto" {...stop}>
+      {side}
+    </div>
+  );
+  const panelEl = panel && (
+    <div data-map-ui className="absolute bottom-16 right-3 top-36 z-10 flex w-[min(34rem,calc(100%-1.5rem))] cursor-auto flex-col justify-start" {...stop}>
+      {panel}
+    </div>
+  );
+
+  // Without Sight (table.map) there's nothing to see, though the corner buttons still work.
   if (!g.can('table.map')) {
     return (
-      <div>
-      {strip}
-      <div className="system-panel relative grid h-[70vh] min-h-96 place-items-center bg-black/60">
-        <p className="text-sm uppercase tracking-[0.3em] text-muted-foreground">[ You see nothing ]</p>
-        <div className="absolute right-3 top-3 flex flex-col items-end gap-2">{corner}</div>
-        {panel}
-      </div>
+      <div className="flex h-full min-h-0 flex-col">
+        {strip}
+        <div className="system-panel relative grid min-h-0 flex-1 place-items-center bg-black/60">
+          <p className="text-sm uppercase tracking-[0.3em] text-muted-foreground">[ You see nothing ]</p>
+          <div className="absolute right-3 top-3 z-20 flex flex-col items-end gap-1">{corner}</div>
+          {sideEl}
+          {panelEl}
+        </div>
       </div>
     );
   }
 
   return (
-    <div>
+    <div className="flex h-full min-h-0 flex-col">
     {strip}
     <div
       ref={boxRef}
       className={cn(
-        'system-panel relative h-[70vh] min-h-96 touch-none select-none overflow-hidden',
+        'system-panel relative min-h-0 flex-1 touch-none select-none overflow-hidden',
         pan.current ? 'cursor-grabbing' : 'cursor-grab'
       )}
       onPointerDown={onPointerDown}
@@ -265,16 +281,8 @@ export function MapBoard({
           {corner}
         </div>
       )}
-      {panel && (
-        <div
-          data-map-ui
-          className="absolute bottom-16 right-3 top-24 z-10 flex w-[min(34rem,calc(100%-1.5rem))] cursor-auto flex-col justify-start"
-          onPointerDown={e => e.stopPropagation()}
-          onDoubleClick={e => e.stopPropagation()}
-        >
-          {panel}
-        </div>
-      )}
+      {sideEl}
+      {panelEl}
 
       <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg bg-background/80 p-1 backdrop-blur" onPointerDown={e => e.stopPropagation()}>
         <Button size="icon-sm" variant="ghost" title="Zoom out" onClick={() => zoomAt(1 / 1.25)}><Minus /></Button>

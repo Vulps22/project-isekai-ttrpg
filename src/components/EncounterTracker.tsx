@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Swords } from 'lucide-react';
+import { Swords, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -41,29 +41,68 @@ function StartEncounter() {
   );
 }
 
+/** Whose turn it is in the active encounter, if there is one. */
+function useTurn() {
+  const g = useGame();
+  const enc = g.encounters.find(e => e.active);
+  const order = enc ? g.participants.filter(p => p.encounterId === enc.id).sort((a, b) => a.order - b.order) : [];
+  const current = enc ? order[enc.turnIndex % Math.max(1, order.length)] : undefined;
+  const currentCreature = current && g.creatureById.get(current.creatureId);
+  return { enc, order, current, currentCreature };
+}
+
+/** The map-corner button: "Encounter", or whose turn it is. Hidden from players when there's no fight. */
+export function EncounterButton({ open, onClick }: { open: boolean; onClick: () => void }) {
+  const g = useGame();
+  const { enc, currentCreature: c } = useTurn();
+  if (!enc && !g.isSm) return null;
+  return (
+    <Button size="sm" variant={open ? 'default' : 'secondary'} className="max-w-64 shadow-lg" onClick={onClick}>
+      {!enc ? (
+        <>
+          <Swords /> Encounter
+        </>
+      ) : (
+        <>
+          <span className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-full border bg-secondary text-[9px] font-bold">
+            {c?.tokenUrl ? <img src={c.tokenUrl} alt="" className="size-full object-cover" /> : c?.name ? c.name.slice(0, 2) : '?'}
+          </span>
+          <span className="truncate">{c?.name || '????'}'s turn</span>
+        </>
+      )}
+    </Button>
+  );
+}
+
 /** Turn order (Speed rolls, highest first), round counter and turn controls. */
-export function EncounterTracker() {
+export function EncounterTracker({ onClose }: { onClose: () => void }) {
   const g = useGame();
   const [joiner, setJoiner] = useState('0');
-  const enc = g.encounters.find(e => e.active);
+  const { enc, order, current, currentCreature } = useTurn();
+  const close = (
+    <Button size="icon-sm" variant="ghost" title="Close" onClick={onClose}>
+      <X />
+    </Button>
+  );
   if (!enc) {
     if (!g.isSm) return null;
     return (
-      <div className="system-panel p-3 space-y-2">
-        <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Encounter</h3>
+      <div className="system-panel w-80 max-w-full space-y-2 self-end bg-background/95 p-3 backdrop-blur">
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Encounter</h3>
+          {close}
+        </div>
         <StartEncounter />
       </div>
     );
   }
-  const order = g.participants.filter(p => p.encounterId === enc.id).sort((a, b) => a.order - b.order);
-  const current = order[enc.turnIndex % Math.max(1, order.length)];
-  const currentCreature = current && g.creatureById.get(current.creatureId);
 
   return (
-    <div className="system-panel p-3 space-y-2">
-      <div className="flex items-baseline justify-between">
+    <div className="system-panel w-80 max-w-full space-y-2 self-end overflow-y-auto bg-background/95 p-3 backdrop-blur">
+      <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-primary">{enc.name}</h3>
-        <span className="text-xs text-muted-foreground">Round {enc.round} · 10s a round</span>
+        <span className="ml-auto text-xs text-muted-foreground">Round {enc.round} · 10s a round</span>
+        {close}
       </div>
       <ol className="space-y-1">
         {order.map(p => {
@@ -74,7 +113,7 @@ export function EncounterTracker() {
               key={String(p.id)}
               className={cn('flex items-center justify-between rounded px-2 py-1 text-sm', isTurn && 'bg-primary/15 ring-1 ring-primary/40')}
             >
-              <span className={cn(!c?.alive && 'line-through opacity-50')}>{c?.name ?? '?'}</span>
+              <span className={cn(c && !c.alive && 'line-through opacity-50')}>{c?.name || '????'}</span>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {g.controls(c) && c && `AP ${c.ap} · `}speed {p.speedRoll}
               </span>
@@ -84,7 +123,7 @@ export function EncounterTracker() {
       </ol>
       {g.controls(currentCreature) && (
         <Button size="sm" className="w-full" onClick={() => g.call(conn => conn.reducers.nextTurn({ encounterId: enc.id }))}>
-          End {currentCreature?.name}'s turn
+          End {currentCreature?.name || '????'}'s turn
         </Button>
       )}
       {g.isSm && (
