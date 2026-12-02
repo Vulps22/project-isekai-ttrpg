@@ -51,6 +51,7 @@ export const Channel = __t.object("Channel", {
   via: __t.string(),
   openedAt: __t.timestamp(),
   expiresAtMicros: __t.i64(),
+  permanent: __t.bool(),
 });
 export type Channel = __Infer<typeof Channel>;
 
@@ -88,6 +89,7 @@ export const Creature = __t.object("Creature", {
   reviveTried: __t.bool(),
   luckBonus: __t.u32(),
   disadvantage: __t.bool(),
+  moved: __t.f64(),
 });
 export type Creature = __Infer<typeof Creature>;
 
@@ -231,6 +233,7 @@ export const Request = __t.object("Request", {
   statId: __t.u64(),
   note: __t.string(),
   rollId: __t.u64(),
+  runId: __t.u64(),
 });
 export type Request = __Infer<typeof Request>;
 
@@ -297,6 +300,28 @@ export const SkillStatLink = __t.object("SkillStatLink", {
   weight: __t.f64(),
 });
 export type SkillStatLink = __Infer<typeof SkillStatLink>;
+
+export const Effect = __t.object("Effect", {
+  id: __t.u64(),
+  creatureId: __t.u64(),
+  skillId: __t.u64(),
+  name: __t.string(),
+  mods: __t.string(),
+  hide: __t.string(),
+  lasts: __t.string(),
+  createdAt: __t.timestamp(),
+});
+export type Effect = __Infer<typeof Effect>;
+
+export const KnowledgeSeen = __t.object("KnowledgeSeen", {
+  id: __t.u64(),
+  creatureId: __t.u64(),
+  key: __t.string(),
+  openedAt: __t.timestamp(),
+  recalled: __t.bool(),
+  checkedAt: __t.timestamp(),
+});
+export type KnowledgeSeen = __Infer<typeof KnowledgeSeen>;
 
 export const SmQueue = __t.object("SmQueue", {});
 export type SmQueue = __Infer<typeof SmQueue>;

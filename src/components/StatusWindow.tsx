@@ -28,6 +28,9 @@ function Bar({ label, value, max, className }: { label: string; value: number; m
   );
 }
 
+/** What the Health sense shows for each band the server sends (0 to 4). */
+const HEALTH_WORDS = ['Down', 'Badly hurt', 'Hurt', 'Scratched', 'Unhurt'];
+
 /** The status window: the System's replacement for a character sheet. */
 export function StatusWindow({
   creatureId,
@@ -49,6 +52,7 @@ export function StatusWindow({
   const c = sheet.creature;
   if (!c) return null;
   const mine = g.controls(c);
+  const effects = g.effects.filter(e => e.creatureId === c.id);
   // Items are labels on skills for now: each item and what it lets you do.
   const items = [...sheet.skills.reduce((m, s) => {
     // An item shows only if this creature knows it has it (entity.sheet.items.<item>).
@@ -72,7 +76,7 @@ export function StatusWindow({
             <h2 className="text-lg font-bold tracking-wide">{c.name || '???'}</h2>
             <span className="text-primary font-semibold">Lv. {c.level > 0 ? c.level : '?'}</span>
             {!c.alive && <Badge variant="destructive">Dead</Badge>}
-            {c.alive && c.hp <= 0 && <Badge variant="destructive">0 HP · {c.zeroHpTurns} turns</Badge>}
+            {c.alive && c.maxHp !== -1 && c.hp <= 0 && <Badge variant="destructive">0 HP · {c.zeroHpTurns} turns</Badge>}
           </div>
           <div className="text-sm text-muted-foreground">
             {[c.species, c.className, c.age && `age ${c.age}`].filter(Boolean).join(' · ') || 'Unknown'}
@@ -93,11 +97,35 @@ export function StatusWindow({
       <div className="space-y-1">
         {/* Each pool shows only if this creature can sense it (hidden pools arrive as -1). */}
         {c.maxHp >= 0 && <Bar label="HP" value={c.hp} max={c.maxHp} className="bg-red-500" />}
+        {c.maxHp === -2 && (
+          <div className="flex items-center gap-2 text-xs">
+            <span className="w-14 font-semibold tracking-wider text-muted-foreground">HEALTH</span>
+            <span>{HEALTH_WORDS[c.hp] ?? '?'}</span>
+          </div>
+        )}
         {c.maxMp >= 0 && <Bar label="MP" value={c.mp} max={c.maxMp} className="bg-sky-500" />}
         {c.maxStamina >= 0 && <Bar label="STAMINA" value={c.stamina} max={c.maxStamina} className="bg-emerald-500" />}
         {sheet.encounter && c.ap >= 0 && <Bar label="AP" value={c.ap} max={sheet.apMax} className="bg-amber-400" />}
-        {c.maxHp < 0 && c.maxMp < 0 && c.maxStamina < 0 && (
+        {c.maxHp === -1 && c.maxMp < 0 && c.maxStamina < 0 && (
           <p className="text-xs text-muted-foreground">HP, MP and Stamina are hidden from you.</p>
+        )}
+        {effects.length > 0 && (
+          <div className="flex flex-wrap gap-1 pt-1">
+            {effects.map(e => (
+              <Badge key={String(e.id)} variant="outline" className="gap-1 border-violet-400/50 text-violet-300">
+                {e.name}
+                {g.isSm && (
+                  <button
+                    className="ml-1 text-muted-foreground hover:text-foreground"
+                    title="End this effect"
+                    onClick={() => g.call(conn => conn.reducers.endCreatureEffect({ effectId: e.id }))}
+                  >
+                    ×
+                  </button>
+                )}
+              </Badge>
+            ))}
+          </div>
         )}
         {(c.disadvantage || g.isSm) && (
           <div

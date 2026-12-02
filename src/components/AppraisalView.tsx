@@ -9,13 +9,17 @@ import { useGame } from '@/game/GameContext';
 import { cn, fmt } from '@/lib/utils';
 
 interface Snapshot {
-  basics?: { name: string; species: string; age: string; className: string; titles: string[]; level: number };
+  basics?: { name: string; species: string; age: string; className: string };
+  level?: number;
+  titles?: string[];
   stats?: Array<{ name: string; level: number; xp?: number }>;
+  actions?: Array<{ name: string; level: number; xp?: number }>;
   skills?: Array<{ name: string; level: number; xp?: number }>;
+  items?: Array<{ name: string }>;
   pools?: { hp: number; maxHp: number; mp: number; maxMp: number; stamina: number; maxStamina: number };
 }
 
-type Section = 'basics' | 'pools' | 'stats' | 'skills';
+type Section = 'basics' | 'level' | 'titles' | 'pools' | 'stats' | 'actions' | 'skills' | 'items';
 /** Fresh from the latest look (shared or seen through), or remembered from an earlier one. */
 type Status = 'revealed' | 'perceived' | 'remembered';
 
@@ -45,6 +49,31 @@ function Heading({ children, tag }: { children: string; tag?: React.ReactNode })
     <h3 className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
       {children} {tag}
     </h3>
+  );
+}
+
+type Row = { name: string; level: number; xp?: number };
+
+function LevelList({ title, known, tone }: { title: string; known: { value?: Row[]; status?: Status }; tone: (s?: Status) => string }) {
+  return (
+    <div>
+      <Heading tag={<StatusBadge status={known.status} />}>{title}</Heading>
+      {known.value ? (
+        <div className="space-y-0.5 text-sm">
+          {known.value.map(s => (
+            <div key={s.name} className="flex justify-between">
+              <span>{s.name}</span>
+              <span className={cn('font-semibold tabular-nums', tone(known.status))}>
+                {s.level}
+                {s.xp !== undefined && <span className="ml-1 text-xs text-muted-foreground">{fmt(s.xp, 3)} XP</span>}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Hidden />
+      )}
+    </div>
   );
 }
 
@@ -78,6 +107,10 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
   const pools = known('pools');
   const stats = known('stats');
   const skills = known('skills');
+  const actions = known('actions');
+  const items = known('items');
+  const level = known('level');
+  const titles = known('titles');
   const b = basics.value;
   const tone = (st?: Status) => (st ? STATUS_STYLE[st].value : 'text-primary');
 
@@ -89,7 +122,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
   const appraisal = skillOf('appraisal');
   const insight = skillOf('insight');
   const use = (skillId: bigint) =>
-    g.call(conn => conn.reducers.useSkill({ creatureId: viewerId!, skillId, targetId: creatureId, note: '' }));
+    g.call(conn => conn.reducers.useSkill({ creatureId: viewerId!, skillId, action: '', targetId: creatureId, choices: [], note: '' }));
 
   return (
     <div className="space-y-3">
@@ -100,15 +133,15 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
             <h2 className="text-lg font-bold tracking-wide">{b?.name ?? c.name}</h2>
-            <span className={cn('font-semibold', tone(basics.status))}>Lv. {b ? b.level : <Hidden />}</span>
+            <span className={cn('font-semibold', tone(level.status))}>Lv. {level.value !== undefined ? level.value : <Hidden />}</span>
             <StatusBadge status={basics.status} />
           </div>
           <div className="text-sm text-muted-foreground">
             {b ? [b.species, b.className, b.age && `age ${b.age}`].filter(Boolean).join(' · ') || 'Unknown' : <Hidden />}
           </div>
-          {b && b.titles.length > 0 && (
+          {titles.value && titles.value.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1">
-              {b.titles.map(t => (
+              {titles.value.map(t => (
                 <Badge key={t} variant="outline" className="border-primary/40 text-primary">{t}</Badge>
               ))}
             </div>
@@ -179,31 +212,22 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
 
       <Separator />
 
+      <LevelList title="Actions" known={actions} tone={tone} />
+      <Separator />
+      <LevelList title="Skills" known={skills} tone={tone} />
+      <Separator />
       <div>
-        <Heading tag={<StatusBadge status={skills.status} />}>Skills</Heading>
-        {skills.value ? (
-          <div className="space-y-0.5 text-sm">
-            {skills.value.map(s => (
-              <div key={s.name} className="flex justify-between">
-                <span>{s.name}</span>
-                <span className={cn('font-semibold tabular-nums', tone(skills.status))}>
-                  {s.level}
-                  {s.xp !== undefined && <span className="ml-1 text-xs text-muted-foreground">{fmt(s.xp, 3)} XP</span>}
-                </span>
-              </div>
-            ))}
-          </div>
+        <Heading tag={<StatusBadge status={items.status} />}>Items</Heading>
+        {items.value ? (
+          items.value.length > 0 ? (
+            <div className="space-y-0.5 text-sm">
+              {items.value.map((it, i) => <div key={i}>{it.name}</div>)}
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">None</p>
+          )
         ) : (
-          <div className="space-y-0.5 text-sm">
-            {g.creatureSkills
-              .filter(r => r.creatureId === creatureId)
-              .map(r => (
-                <div key={String(r.id)} className="flex justify-between">
-                  <Hidden />
-                  <Hidden />
-                </div>
-              ))}
-          </div>
+          <Hidden />
         )}
       </div>
 

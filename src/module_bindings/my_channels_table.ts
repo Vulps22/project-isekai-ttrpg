@@ -17,4 +17,5 @@ export default __t.row({
   via: __t.string(),
   openedAt: __t.timestamp().name("opened_at"),
   expiresAtMicros: __t.i64().name("expires_at_micros"),
+  permanent: __t.bool(),
 });

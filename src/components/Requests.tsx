@@ -6,16 +6,38 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { sameId, useGame } from '@/game/GameContext';
 import type { Request } from '@/module_bindings/types';
+import { specFor } from '@/game/skills';
+import { allSteps } from '../../spacetimedb/src/skills/spec';
 
-const SECTIONS = [
-  { key: 'basics', label: 'Name, level, age and titles' },
-  { key: 'stats', label: 'Stats' },
-];
+const SECTION_LABEL: Record<string, string> = {
+  basics: 'Name, species, age and class',
+  level: 'Level',
+  titles: 'Titles',
+  pools: 'Health, mana and stamina',
+  stats: 'Stats',
+  actions: 'Actions',
+  skills: 'Skills',
+  items: 'Items',
+  xp: 'XP',
+};
+
+/** The sheet sections this appraisal asks to see. */
+function askedSections(def: Parameters<typeof specFor>[0]): string[] {
+  const step = allSteps(specFor(def)).find(s => s.kind === 'reveal' && s.askTarget);
+  return step && step.kind === 'reveal' ? step.show : ['basics'];
+}
 
 function RequestCard({ req }: { req: Request }) {
   const g = useGame();
   const [choosing, setChoosing] = useState(false);
-  const [picked, setPicked] = useState<string[]>(['basics']);
+  const asked = req.kind === 'appraisal' ? askedSections(g.skillById.get(req.skillId)) : [];
+  const [picked, setPicked] = useState<string[]>(asked);
+  // Defence skills the defender may add to Reaction.
+  const defences =
+    req.kind === 'attack'
+      ? g.creatureSkills.filter(r => r.creatureId === req.targetId && specFor(g.skillById.get(r.skillId)).defence)
+      : [];
+  const [committed, setCommitted] = useState<string[]>([]);
   const [level, setLevel] = useState('10');
   const answer = (response: string, sections: string[] = [], targetLevel = 0) =>
     g.call(conn => conn.reducers.respondRequest({ requestId: req.id, response, sections, targetLevel }));
@@ -32,13 +54,13 @@ function RequestCard({ req }: { req: Request }) {
       )}
       {req.kind === 'appraisal' && choosing && (
         <div className="space-y-2">
-          {SECTIONS.map(s => (
-            <label key={s.key} className="flex items-center gap-2 text-sm">
+          {asked.map(k => (
+            <label key={k} className="flex items-center gap-2 text-sm">
               <Checkbox
-                checked={picked.includes(s.key)}
-                onCheckedChange={v => setPicked(p => (v ? [...p, s.key] : p.filter(x => x !== s.key)))}
+                checked={picked.includes(k)}
+                onCheckedChange={v => setPicked(p => (v ? [...p, k] : p.filter(x => x !== k)))}
               />
-              {s.label}
+              {SECTION_LABEL[k] ?? k}
             </label>
           ))}
           <Button size="sm" onClick={() => answer('choose', picked)}>Share these</Button>
@@ -59,7 +81,13 @@ function RequestCard({ req }: { req: Request }) {
           </div>
         </div>
       )}
-      {req.kind === 'fate' && (
+      {req.kind === 'link' && (
+        <div className="flex gap-2">
+          <Button size="sm" onClick={() => answer('yes')}>Accept</Button>
+          <Button size="sm" variant="outline" onClick={() => answer('no')}>Refuse</Button>
+        </div>
+      )}
+      {(req.kind === 'fate' || req.kind === 'challenge') && (
         <form
           className="flex flex-wrap items-end gap-2"
           onSubmit={e => {
@@ -78,9 +106,28 @@ function RequestCard({ req }: { req: Request }) {
         </form>
       )}
       {req.kind === 'attack' && (
-        <div className="flex gap-2">
-          <Button size="sm" onClick={() => answer('defend')}>Defend (Reaction)</Button>
-          <Button size="sm" variant="outline" onClick={() => answer('take')}>Take it</Button>
+        <div className="space-y-2">
+          {defences.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">Add to Reaction:</p>
+              {defences.map(r => {
+                const id = String(r.skillId);
+                return (
+                  <label key={id} className="flex items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={committed.includes(id)}
+                      onCheckedChange={v => setCommitted(p => (v ? [...p, id] : p.filter(x => x !== id)))}
+                    />
+                    {g.skillById.get(r.skillId)?.name} {r.level}
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => answer('defend', committed)}>Defend</Button>
+            <Button size="sm" variant="outline" onClick={() => answer('take')}>Take it</Button>
+          </div>
         </div>
       )}
       {req.kind === 'luck' && (
@@ -99,6 +146,8 @@ const TITLES: Record<string, string> = {
   appraisal: 'Appraisal request',
   action: 'Action to judge',
   fate: 'Set the challenge',
+  challenge: 'Set the challenge',
+  link: 'Mind link',
 };
 
 /**
@@ -117,6 +166,12 @@ export function Requests() {
     .sort((a, b) => Number(a.id - b.id));
   const req = mine[0];
   if (!req) return null;
+  // One area attack hitting several of the SM's creatures comes as one card.
+  const group =
+    req.kind === 'attack'
+      ? mine.filter(r => r.kind === 'attack' && r.actorId === req.actorId && r.skillId === req.skillId && r.note === req.note)
+      : [req];
+  const after = mine.length - group.length;
   return (
     <Dialog open>
       <DialogContent
@@ -128,10 +183,14 @@ export function Requests() {
         <DialogHeader>
           <DialogTitle className="text-primary">{TITLES[req.kind] ?? 'The System asks'}</DialogTitle>
           <DialogDescription>
-            {mine.length > 1 ? `${mine.length - 1} more waiting after this.` : 'Answer to carry on.'}
+            {after > 0 ? `${after} more waiting after this.` : 'Answer to carry on.'}
           </DialogDescription>
         </DialogHeader>
-        <RequestCard key={String(req.id)} req={req} />
+        <div className="space-y-4 divide-y divide-border/50 [&>*:not(:first-child)]:pt-4">
+          {group.map(r => (
+            <RequestCard key={String(r.id)} req={r} />
+          ))}
+        </div>
       </DialogContent>
     </Dialog>
   );

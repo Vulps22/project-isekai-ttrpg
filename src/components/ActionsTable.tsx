@@ -25,21 +25,20 @@ export function ActionsTable({
 }) {
   const g = useGame();
   const sheet = useCreatureSheet(creatureId);
-  const [dialogFor, setDialogFor] = useState<bigint | null>(null);
+  const [dialogFor, setDialogFor] = useState<{ skillId: bigint; name: string } | null>(null);
   const c = sheet.creature;
   if (!c) return null;
   const target = targetId !== undefined && targetId !== creatureId ? g.creatureById.get(targetId) : undefined;
   const setting = (key: string) => g.settings.get(key)?.value ?? 1;
 
-  // Passive skills (grants, revokes, hooks) have nothing to press.
+  // Passive skills (grants, revokes, hooks) have nothing to press. A skill with actions gets a row for each.
   const actions = sheet.skills
-    .map(({ row, def }) => ({ row, def: def!, info: skillInfo(def) }))
-    .filter(s => !s.info.passive)
-    .map(({ row, def: d, info }) => {
+    .flatMap(({ row, def }) => skillInfo(def).actions.map(name => ({ row, def: def!, name, info: skillInfo(def, name) })))
+    .map(({ row, def: d, name, info }) => {
       const level = row.level;
       // Level hidden (no Appraisal): the System knows the cost, you don't.
       const known = level > 0;
-      const cost = known ? costsFor(info.spec, level, sheet.statLevels, setting, !!sheet.encounter) : { ap: 0, mp: 0, stamina: 0 };
+      const cost = known ? costsFor(info.act, level, sheet.statLevels, setting, !!sheet.encounter) : { ap: 0, mp: 0, stamina: 0 };
       const blocked = !c.alive
         ? `${c.name} is dead.`
         : c.hp <= 0
@@ -54,9 +53,9 @@ export function ActionsTable({
                   ? 'Pick a target first.'
                   : '';
       // "Sword | Sword" reads oddly, so a skill named after its item is just the attack.
-      const action = info.item && info.item.toLowerCase() === d.name.toLowerCase() ? (info.attack ? 'Attack' : 'Use') : d.name;
+      const label = name || (info.item && info.item.toLowerCase() === d.name.toLowerCase() ? (info.attack ? 'Attack' : 'Use') : d.name);
       const costs = !known ? '?' : [cost.ap && `${cost.ap} AP`, cost.mp && `${cost.mp} MP`, cost.stamina && `${cost.stamina} ST`].filter(Boolean).join(', ') || 'free';
-      return { def: d, info, level, item: info.item || '—', action, costs, blocked };
+      return { def: d, name, info, level, item: info.item || '—', action: label, costs, blocked };
     })
     // Attacks first, then by item, then by name.
     .sort(
@@ -67,11 +66,11 @@ export function ActionsTable({
         a.action.localeCompare(b.action)
     );
 
-  const act = (skillId: bigint, attack: boolean) => {
-    if (attack && target) {
-      void g.call(conn => conn.reducers.useSkill({ creatureId, skillId, targetId: target.id, note: '' }));
+  const act = (skillId: bigint, name: string, quick: boolean) => {
+    if (quick && target) {
+      void g.call(conn => conn.reducers.useSkill({ creatureId, skillId, action: name, targetId: target.id, choices: [], note: '' }));
     } else {
-      setDialogFor(skillId);
+      setDialogFor({ skillId, name });
     }
   };
 
@@ -103,7 +102,7 @@ export function ActionsTable({
           </thead>
           <tbody>
             {actions.map(a => (
-              <tr key={String(a.def.id)} className={cn('border-t border-border/50', a.blocked && 'text-muted-foreground')}>
+              <tr key={`${a.def.id}:${a.name}`} className={cn('border-t border-border/50', a.blocked && 'text-muted-foreground')}>
                 <td className="py-1">
                   {a.info.item ? (
                     <button className="hover:text-primary hover:underline" onClick={() => onDetail?.({ kind: 'item', name: a.info.item })}>
@@ -124,7 +123,7 @@ export function ActionsTable({
                           disabled={!!a.blocked}
                           aria-label={`Use ${a.def.name}`}
                           className={cn(a.blocked && 'pointer-events-none')}
-                          onClick={() => act(a.def.id, a.info.attack)}
+                          onClick={() => act(a.def.id, a.name, a.info.attack && a.info.act.choose.length === 0)}
                         >
                           {a.action}
                         </Button>
@@ -145,7 +144,7 @@ export function ActionsTable({
         </table>
       )}
       {dialogFor !== null && (
-        <UseSkillDialog creatureId={creatureId} skillId={dialogFor} initialTarget={target?.id} onClose={() => setDialogFor(null)} />
+        <UseSkillDialog creatureId={creatureId} skillId={dialogFor.skillId} action={dialogFor.name} initialTarget={target?.id} onClose={() => setDialogFor(null)} />
       )}
     </div>
   );

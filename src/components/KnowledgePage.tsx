@@ -18,6 +18,8 @@ interface Entry {
 }
 
 const KIND_ICON = { note: NotebookPen, creature: Eye, skill: Sparkles, item: Swords, lore: BookOpen, rule: Gavel } as const;
+/** Entries a creature has to remember (Memory vs staleness); notes and rules are written down. */
+const REMEMBERED = new Set<Entry['kind']>(['creature', 'skill', 'item', 'lore']);
 const KIND_LABEL = { note: 'Notes', creature: 'Creatures', skill: 'Skills', item: 'Items', lore: 'Lore', rule: 'Rules' } as const;
 
 /**
@@ -40,13 +42,15 @@ export function KnowledgePage() {
     const seen = new Map<bigint, { name: string; words: string; at: number }>();
     for (const a of [...g.appraisals].sort((x, y) => Number(y.id - x.id))) {
       const snap = JSON.parse(a.snapshot) as {
-        basics?: { name: string; species: string; className: string; titles: string[]; level: number };
+        basics?: { name: string; species: string; className: string };
+        titles?: string[];
+        actions?: Array<{ name: string }>;
         skills?: Array<{ name: string }>;
       };
-      for (const s of snap.skills ?? []) skillNames.add(s.name);
+      for (const s of [...(snap.actions ?? []), ...(snap.skills ?? [])]) skillNames.add(s.name);
       const prev = seen.get(a.targetId);
       const b = snap.basics;
-      const words = b ? [b.name, b.species, b.className, ...b.titles].join(' ') : '';
+      const words = [...(b ? [b.name, b.species, b.className] : []), ...(snap.titles ?? [])].join(' ');
       if (!prev) {
         seen.set(a.targetId, {
           name: b?.name ?? g.creatureById.get(a.targetId)?.name ?? 'Someone',
@@ -129,6 +133,13 @@ export function KnowledgePage() {
     return out;
   }, [g]);
 
+  const openKind = entries.find(e => e.key === openKey)?.kind;
+  const forgotten =
+    !g.isSm &&
+    !!openKind &&
+    REMEMBERED.has(openKind) &&
+    g.knowledge.find(k => k.creatureId === actorId && k.key === openKey)?.recalled === false;
+
   const q = query.trim().toLowerCase();
   const hits = q ? entries.filter(e => `${e.title} ${e.words}`.toLowerCase().includes(q)) : entries;
   const groups = (['note', 'creature', 'skill', 'item', 'lore', 'rule'] as const).map(kind => ({ kind, list: hits.filter(e => e.kind === kind) }));
@@ -167,6 +178,9 @@ export function KnowledgePage() {
                         onClick={() => {
                           setOpen(e.detail);
                           setOpenKey(e.key);
+                          if (!g.isSm && actorId !== undefined && REMEMBERED.has(e.kind)) {
+                            void g.call(conn => conn.reducers.recallKnowledge({ creatureId: actorId, key: e.key }));
+                          }
                         }}
                       >
                         <div className="font-medium">{e.title}</div>
@@ -188,7 +202,11 @@ export function KnowledgePage() {
       </div>
 
       <aside className="lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
-        {open ? (
+        {open && forgotten ? (
+          <p className="system-panel p-4 text-sm text-muted-foreground">
+            {mine[0]?.name} can't remember this. Try again later.
+          </p>
+        ) : open ? (
           <DetailPanel detail={open} actorId={actorId} onOpen={setOpen} onClose={() => setOpen(null)} />
         ) : (
           <p className="system-panel p-4 text-sm text-muted-foreground">Pick something to recall it.</p>

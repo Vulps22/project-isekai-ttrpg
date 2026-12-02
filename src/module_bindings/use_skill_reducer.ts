@@ -13,6 +13,8 @@ import {
 export default {
   creatureId: __t.u64(),
   skillId: __t.u64(),
+  action: __t.string(),
   targetId: __t.u64(),
+  choices: __t.array(__t.f64()),
   note: __t.string(),
 };

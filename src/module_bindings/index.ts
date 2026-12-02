@@ -67,6 +67,8 @@ import RespondRequestReducer from "./respond_request_reducer";
 import ReviveWithLuckReducer from "./revive_with_luck_reducer";
 import SaveLoreReducer from "./save_lore_reducer";
 import SendMessageReducer from "./send_message_reducer";
+import EndCreatureEffectReducer from "./end_creature_effect_reducer";
+import RecallKnowledgeReducer from "./recall_knowledge_reducer";
 import SetDisadvantageReducer from "./set_disadvantage_reducer";
 import SetMapReducer from "./set_map_reducer";
 import SetPoolsReducer from "./set_pools_reducer";
@@ -91,6 +93,8 @@ import MyMessagesRow from "./my_messages_table";
 import MyNotesRow from "./my_notes_table";
 import MyNotificationsRow from "./my_notifications_table";
 import MyPermissionsRow from "./my_permissions_table";
+import MyEffectsRow from "./my_effects_table";
+import MyKnowledgeRow from "./my_knowledge_table";
 import MyRequestsRow from "./my_requests_table";
 import PlayerRow from "./player_table";
 import SettingRow from "./setting_table";
@@ -229,6 +233,20 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyPermissionsRow),
+  myEffects: __table({
+    name: 'my_effects',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyEffectsRow),
+  myKnowledge: __table({
+    name: 'my_knowledge',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyKnowledgeRow),
   myRequests: __table({
     name: 'my_requests',
     indexes: [
@@ -329,6 +347,8 @@ const reducersSchema = __reducers(
   __reducerSchema("revive_with_luck", ReviveWithLuckReducer),
   __reducerSchema("save_lore", SaveLoreReducer),
   __reducerSchema("send_message", SendMessageReducer),
+  __reducerSchema("end_creature_effect", EndCreatureEffectReducer),
+  __reducerSchema("recall_knowledge", RecallKnowledgeReducer),
   __reducerSchema("set_disadvantage", SetDisadvantageReducer),
   __reducerSchema("set_map", SetMapReducer),
   __reducerSchema("set_pools", SetPoolsReducer),

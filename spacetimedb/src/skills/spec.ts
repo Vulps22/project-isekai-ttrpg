@@ -138,7 +138,7 @@ export function parseSkillYaml(src: string, knownNames?: string[]): ParseResult 
     const chosen: string[] = [];
     if (obj.choose !== undefined) {
       if (!isMap(obj.choose)) errors.push(`${at('choose')}: expected names, like "radius: { max: level }".`);
-      else for (const [name, body] of Object.entries(obj.choose)) {
+      else for (const name of Object.keys(obj.choose)) {
         if (!/^[a-z_][a-z0-9_]*$/.test(name)) { errors.push(`${at('choose')}: "${name}" isn't a plain name.`); continue; }
         chosen.push(name);
       }

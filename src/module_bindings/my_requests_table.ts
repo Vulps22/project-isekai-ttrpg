@@ -25,4 +25,5 @@ export default __t.row({
   statId: __t.u64().name("stat_id"),
   note: __t.string(),
   rollId: __t.u64().name("roll_id"),
+  runId: __t.u64().name("run_id"),
 });

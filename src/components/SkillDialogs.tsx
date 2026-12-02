@@ -1,4 +1,4 @@
-import { costsFor, skillInfo } from '@/game/skills';
+import { costsFor, evalFor, skillInfo } from '@/game/skills';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -43,11 +43,14 @@ export function CreaturePicker({
 export function UseSkillDialog({
   creatureId,
   skillId,
+  action = '',
   initialTarget,
   onClose,
 }: {
   creatureId: bigint;
   skillId: bigint;
+  /** Which of the skill's actions ('' for the skill itself). */
+  action?: string;
   initialTarget?: bigint;
   onClose: () => void;
 }) {
@@ -57,16 +60,32 @@ export function UseSkillDialog({
   const level = sheet.skills.find(s => s.row.skillId === skillId)?.row.level ?? 0;
   const [target, setTarget] = useState(initialTarget !== undefined ? String(initialTarget) : '0');
   const [note, setNote] = useState('');
+  const [picks, setPicks] = useState<Record<string, string>>({});
   if (!def) return null;
-  const info = skillInfo(def);
-  const cost = costsFor(info.spec, level, sheet.statLevels, k => g.settings.get(k)?.value ?? 1, !!sheet.encounter);
+  const info = skillInfo(def, action);
+  const limits = info.act.choose.map(ch => ({
+    name: ch.name,
+    min: evalFor(ch.min, level, sheet.statLevels, 0),
+    max: evalFor(ch.max, level, sheet.statLevels, level),
+  }));
+  const chosen = Object.fromEntries(limits.map(l => [l.name, Number(picks[l.name] ?? l.min) || 0]));
+  const cost = costsFor(info.act, level, sheet.statLevels, k => g.settings.get(k)?.value ?? 1, !!sheet.encounter, chosen);
   const needsTarget = info.needsTarget;
   const costs = [cost.ap && `${cost.ap} AP`, cost.mp && `${cost.mp} MP`, cost.stamina && `${cost.stamina} Stamina`].filter(Boolean);
-  const asksSm = info.spec.onUse.some(s => s.kind === 'ask_sm');
+  const asksSm = info.asksSm || info.fateSm;
+  const badPick = limits.some(l => chosen[l.name] < l.min || chosen[l.name] > l.max);
+  const title = action ? `${def.name}: ${action}` : def.name;
 
   const submit = async () => {
     await g.call(conn =>
-      conn.reducers.useSkill({ creatureId, skillId, targetId: info.targeted ? BigInt(target) : 0n, note: note.trim() })
+      conn.reducers.useSkill({
+        creatureId,
+        skillId,
+        action,
+        targetId: info.targeted ? BigInt(target) : 0n,
+        choices: limits.map(l => chosen[l.name]),
+        note: note.trim(),
+      })
     );
     onClose();
   };
@@ -76,7 +95,7 @@ export function UseSkillDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {def.name} <span className="text-primary">Lv. {level || "?"}</span>
+            {title} <span className="text-primary">Lv. {level || "?"}</span>
           </DialogTitle>
           <DialogDescription>
             {def.description && !/[.!?]$/.test(def.description.trim()) ? `${def.description.trim()}.` : def.description}
@@ -90,6 +109,19 @@ export function UseSkillDialog({
               <CreaturePicker value={target} onChange={setTarget} exclude={creatureId} />
             </div>
           )}
+          {limits.map(l => (
+            <div key={l.name} className="space-y-1">
+              <Label className="capitalize">{l.name.replace(/_/g, ' ')} ({l.min} to {l.max})</Label>
+              <Input
+                type="number"
+                min={l.min}
+                max={l.max}
+                step="any"
+                value={picks[l.name] ?? String(l.min)}
+                onChange={e => setPicks(p => ({ ...p, [l.name]: e.target.value }))}
+              />
+            </div>
+          ))}
           {asksSm && (
             <div className="space-y-1">
               <Label>What are you trying to do?</Label>
@@ -103,8 +135,16 @@ export function UseSkillDialog({
                 : 'The target gets to defend or take it.'
               : info.covert
                 ? `${def.name} is covert. The target only finds out if their Awareness beats your Obscurity.`
-                : info.reveal
-                  ? 'The target is asked whether to share. Obscurity is Fated either way.'
+                : info.reveal && info.fate
+                  ? 'The target is asked whether to share. Then your skill is Fated against their Obscurity for the rest.'
+                  : info.reveal
+                    ? 'The target is asked whether to share.'
+                  : info.link
+                    ? 'The target is asked whether to form a mind link.'
+                  : info.fateSm
+                    ? 'The System Master sets the challenge, then the System rolls.'
+                  : info.hides
+                    ? 'Everyone around is checked for whether they can still see you.'
                   : info.message
                     ? 'Opens a private link you can both message through.'
                     : info.heal && !asksSm
@@ -118,8 +158,8 @@ export function UseSkillDialog({
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={submit} disabled={needsTarget && target === '0'}>
-            Use {def.name}
+          <Button onClick={submit} disabled={(needsTarget && target === '0') || badPick}>
+            Use {action || def.name}
           </Button>
         </DialogFooter>
       </DialogContent>

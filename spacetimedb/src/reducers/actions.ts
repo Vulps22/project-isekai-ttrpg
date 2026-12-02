@@ -1348,8 +1348,8 @@ export const recallKnowledge = spacetimedb.reducer({ creatureId: t.u64(), key: t
   const { row, staleness } = stalenessOf(ctx, creatureId, key);
   const memory = bestHook(ctx, creatureId, 'memory');
   let recalled = true;
-  if (staleness > 1 && !bestHook(ctx, creatureId, 'recall')) {
-    if (!memory) throw new SenderError(`${c.name} has no Memory.`);
+  if (staleness > 1 && !bestHook(ctx, creatureId, 'recall') && !memory) recalled = false;
+  else if (staleness > 1 && memory && !bestHook(ctx, creatureId, 'recall')) {
     const f = fate(rngOf(ctx), memory.level, staleness);
     const locked = takeDisadvantage(ctx, creatureId);
     recalled = !locked && f.success;

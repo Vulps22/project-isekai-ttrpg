@@ -95,24 +95,38 @@ const blankSkill = { name: '', description: '', starter: false, yaml: 'on_use:\n
 
 /** A reminder of what skill YAML can say, beside the editor. */
 const YAML_HELP = `item: Fists                # shown in the actions table
-target: one                # one | self | none | any | area(1 + level/5)
+target: one                # one | self | none | any | area(radius)
+choose:                    # numbers the player picks on use
+  radius: { min: 0, max: level }
 costs:                     # AP defaults to level × ap_cost_per_level
-  mana: level * setting.mana_cost_per_level
+  ap: 1
+  mana: radius
+xp: damage                 # use XP formula; default 1 per use
+                           # success, challenge, damage, absorbed, fraction,
+                           # attack, distance, staleness, target.<stat role>
+defence: true              # offered beside Reaction when defending
 grants:                    # or by level:  1: [...]  10: [...]
   - table.messaging
 revokes:                   # beat grants (Paralysis)
   - entity.self.move
 on_use:                    # what pressing it does, in order
-  - attack: { roll: "{stat.strength}d{level}", type: physical }
-  - reveal: { show: [basics, stats], ask_target: true }   # covert: true for Insight
+  - attack: { roll: "{stat.strength}d{level}", type: "magic (fire)" }
+  - reveal: { show: [basics, stats], ask_target: true }   # covert: true
+  - fate: { against: target.obscurity, covert: true }     # or against: sm
   - heal: { roll: "{level}d4", pool: hp }
   - message: { minutes: level * 5 }
+  - link: { max: 1 }       # permanent mind link, target consents
+  - effect: { obscurity: 1 + level/10, hide: obscurity, lasts: turn }
+                           # move_limit, move_cost; hide: skill | obscurity
   - ask_sm                 # the SM accepts, declines or rolls Fate
+actions:                   # several buttons, each with its own keys
+  Mind link: { on_use: [link] }
 hooks:                     # called by the game, not pressed
-  - luck | defend | initiative
+  - luck | defend | initiative | memory | recall
   - resist: heat
   - immune: poison
-# No on_use means passive: it only grants, revokes or answers hooks.`;
+# No on_use means passive: it only grants, revokes or answers hooks.
+# Comparisons and if(a, b, c), log2, ceil, max work in any formula.`;
 
 function SkillEditor({ skill, onDone }: { skill?: SkillDef; onDone: () => void }) {
   const g = useGame();

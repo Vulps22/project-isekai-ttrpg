@@ -35,4 +35,5 @@ export default __t.row({
   reviveTried: __t.bool().name("revive_tried"),
   luckBonus: __t.u32().name("luck_bonus"),
   disadvantage: __t.bool(),
+  moved: __t.f64(),
 });

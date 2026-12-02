@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { DbConnection, tables } from '@/module_bindings';
 import type {
   Article,
+  Effect,
+  KnowledgeSeen,
   Appraisal,
   Note,
   Creature,
@@ -75,6 +77,10 @@ export interface Game {
   /** Knowledgebase articles I may read. */
   articles: readonly Article[];
   queue: readonly QueuedEvent[];
+  /** Effects on my creatures (the SM sees every effect). */
+  effects: readonly Effect[];
+  /** When my creatures last recalled each knowledge entry. */
+  knowledge: readonly KnowledgeSeen[];
   /** Links (Telepathy) with one of my creatures at either end, and what's been said. */
   channels: readonly Channel[];
   messages: readonly ChatMessage[];
@@ -118,6 +124,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [notes] = useTable(tables.myNotes);
   const [articles] = useTable(tables.myArticles);
   const [queue] = useTable(tables.smQueue);
+  const [effects] = useTable(tables.myEffects);
+  const [knowledge] = useTable(tables.myKnowledge);
   const [channels] = useTable(tables.myChannels);
   const [messages] = useTable(tables.myMessages);
   const [permRows] = useTable(tables.myPermissions);
@@ -181,6 +189,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       notes,
       articles,
       queue,
+      effects,
+      knowledge,
       channels,
       messages,
       can,
@@ -203,7 +213,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
     };
   }, [
     players, pReady, sReady, isActive, identity, settingRows, mapRows, statRows, skillRows, titleRows, links, creatures,
-    creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, notes, articles, queue,
+    creatureStats, creatureSkills, encounters, participants, rolls, rollsReady, notifications, requests, appraisals, notes, articles, queue, effects, knowledge,
     channels, messages, permRows, getConnection,
   ]);
 
