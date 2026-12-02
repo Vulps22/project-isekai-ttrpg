@@ -88,10 +88,11 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
   const [viewer, setViewer] = useState(() =>
     asId !== undefined && asId !== creatureId ? String(asId) : myCreatures[0] ? String(myCreatures[0].id) : ''
   );
-  // Every look I've had at this creature, newest first. Each section shows the
-  // newest look that saw it: knowledge isn't forgotten when a later one is refused.
+  const viewerId = viewer ? BigInt(viewer) : undefined;
+  // Every look the chosen creature has had at this one, newest first. Each section
+  // shows the newest look that saw it: knowledge isn't forgotten when a later one is refused.
   const looks = [...g.appraisals]
-    .filter(a => a.targetId === creatureId)
+    .filter(a => a.targetId === creatureId && (viewerId === undefined || a.viewerCreatureId === viewerId))
     .sort((a, b) => Number(b.id - a.id))
     .map(a => ({ row: a, snap: JSON.parse(a.snapshot) as Snapshot }));
   const last = looks[0]?.row;
@@ -114,7 +115,6 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
   const b = basics.value;
   const tone = (st?: Status) => (st ? STATUS_STYLE[st].value : 'text-primary');
 
-  const viewerId = viewer ? BigInt(viewer) : undefined;
   const skillOf = (role: string) =>
     viewerId !== undefined
       ? g.creatureSkills.find(r => r.creatureId === viewerId && skillDoes(g.skillById.get(r.skillId), role))
@@ -182,8 +182,10 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
 
       <p className="text-xs text-muted-foreground">
         {last
-          ? `${last.skillName}: rolled ${last.roll} of ${last.ceiling}. ${last.success ? 'Obscurity failed to hide it.' : 'Obscurity held.'}`
-          : `You haven't appraised ${c.name} yet.`}
+          ? last.ceiling > 0
+            ? `${last.skillName}: rolled ${last.roll} of ${last.ceiling}. ${last.success ? 'Obscurity failed to hide it.' : 'Obscurity held.'}`
+            : `${last.skillName}: ${last.revealed.length > 0 ? `${c.name} shared it.` : `${c.name} refused.`}`
+          : `${myCreatures.find(m => m.id === viewerId)?.name ?? 'You'} hasn't looked at ${c.name} yet.`}
       </p>
 
       <Separator />

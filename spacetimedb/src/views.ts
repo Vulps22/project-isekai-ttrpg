@@ -46,7 +46,8 @@ export const myRequests = spacetimedb.view(
 export const myAppraisals = spacetimedb.view(
   { name: 'my_appraisals', public: true },
   t.array(appraisal.rowType),
-  ctx => [...ctx.db.appraisal.byViewer.filter(ctx.sender)]
+  ctx =>
+    ctx.db.player.identity.find(ctx.sender)?.isSm ? [...ctx.db.appraisal.iter()] : [...ctx.db.appraisal.byViewer.filter(ctx.sender)]
 );
 
 /** The SM's queue. Empty for players, so changes stay behind the scenes. */
