@@ -51,6 +51,7 @@ import DeleteSkillReducer from "./delete_skill_reducer";
 import DeleteStatReducer from "./delete_stat_reducer";
 import DeleteTitleReducer from "./delete_title_reducer";
 import DismissNotificationReducer from "./dismiss_notification_reducer";
+import EndCreatureEffectReducer from "./end_creature_effect_reducer";
 import EndEncounterReducer from "./end_encounter_reducer";
 import FateRollReducer from "./fate_roll_reducer";
 import GenerateCreatureReducer from "./generate_creature_reducer";
@@ -60,6 +61,7 @@ import NextTurnReducer from "./next_turn_reducer";
 import PlaceTokenReducer from "./place_token_reducer";
 import PushQueueReducer from "./push_queue_reducer";
 import QueueEventReducer from "./queue_event_reducer";
+import RecallKnowledgeReducer from "./recall_knowledge_reducer";
 import RecordKillReducer from "./record_kill_reducer";
 import RemovePlayerReducer from "./remove_player_reducer";
 import RemoveTokenReducer from "./remove_token_reducer";
@@ -67,8 +69,6 @@ import RespondRequestReducer from "./respond_request_reducer";
 import ReviveWithLuckReducer from "./revive_with_luck_reducer";
 import SaveLoreReducer from "./save_lore_reducer";
 import SendMessageReducer from "./send_message_reducer";
-import EndCreatureEffectReducer from "./end_creature_effect_reducer";
-import RecallKnowledgeReducer from "./recall_knowledge_reducer";
 import SetDisadvantageReducer from "./set_disadvantage_reducer";
 import SetMapReducer from "./set_map_reducer";
 import SetPoolsReducer from "./set_pools_reducer";
@@ -89,12 +89,12 @@ import UseSkillReducer from "./use_skill_reducer";
 import MyAppraisalsRow from "./my_appraisals_table";
 import MyArticlesRow from "./my_articles_table";
 import MyChannelsRow from "./my_channels_table";
+import MyEffectsRow from "./my_effects_table";
+import MyKnowledgeRow from "./my_knowledge_table";
 import MyMessagesRow from "./my_messages_table";
 import MyNotesRow from "./my_notes_table";
 import MyNotificationsRow from "./my_notifications_table";
 import MyPermissionsRow from "./my_permissions_table";
-import MyEffectsRow from "./my_effects_table";
-import MyKnowledgeRow from "./my_knowledge_table";
 import MyRequestsRow from "./my_requests_table";
 import PlayerRow from "./player_table";
 import SettingRow from "./setting_table";
@@ -205,6 +205,20 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyChannelsRow),
+  myEffects: __table({
+    name: 'my_effects',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyEffectsRow),
+  myKnowledge: __table({
+    name: 'my_knowledge',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyKnowledgeRow),
   myMessages: __table({
     name: 'my_messages',
     indexes: [
@@ -233,20 +247,6 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyPermissionsRow),
-  myEffects: __table({
-    name: 'my_effects',
-    indexes: [
-    ],
-    constraints: [
-    ],
-  }, MyEffectsRow),
-  myKnowledge: __table({
-    name: 'my_knowledge',
-    indexes: [
-    ],
-    constraints: [
-    ],
-  }, MyKnowledgeRow),
   myRequests: __table({
     name: 'my_requests',
     indexes: [
@@ -331,6 +331,7 @@ const reducersSchema = __reducers(
   __reducerSchema("delete_stat", DeleteStatReducer),
   __reducerSchema("delete_title", DeleteTitleReducer),
   __reducerSchema("dismiss_notification", DismissNotificationReducer),
+  __reducerSchema("end_creature_effect", EndCreatureEffectReducer),
   __reducerSchema("end_encounter", EndEncounterReducer),
   __reducerSchema("fate_roll", FateRollReducer),
   __reducerSchema("generate_creature", GenerateCreatureReducer),
@@ -340,6 +341,7 @@ const reducersSchema = __reducers(
   __reducerSchema("place_token", PlaceTokenReducer),
   __reducerSchema("push_queue", PushQueueReducer),
   __reducerSchema("queue_event", QueueEventReducer),
+  __reducerSchema("recall_knowledge", RecallKnowledgeReducer),
   __reducerSchema("record_kill", RecordKillReducer),
   __reducerSchema("remove_player", RemovePlayerReducer),
   __reducerSchema("remove_token", RemoveTokenReducer),
@@ -347,8 +349,6 @@ const reducersSchema = __reducers(
   __reducerSchema("revive_with_luck", ReviveWithLuckReducer),
   __reducerSchema("save_lore", SaveLoreReducer),
   __reducerSchema("send_message", SendMessageReducer),
-  __reducerSchema("end_creature_effect", EndCreatureEffectReducer),
-  __reducerSchema("recall_knowledge", RecallKnowledgeReducer),
   __reducerSchema("set_disadvantage", SetDisadvantageReducer),
   __reducerSchema("set_map", SetMapReducer),
   __reducerSchema("set_pools", SetPoolsReducer),

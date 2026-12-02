@@ -118,6 +118,18 @@ export const CreatureStat = __t.object("CreatureStat", {
 });
 export type CreatureStat = __Infer<typeof CreatureStat>;
 
+export const Effect = __t.object("Effect", {
+  id: __t.u64(),
+  creatureId: __t.u64(),
+  skillId: __t.u64(),
+  name: __t.string(),
+  mods: __t.string(),
+  hide: __t.string(),
+  lasts: __t.string(),
+  createdAt: __t.timestamp(),
+});
+export type Effect = __Infer<typeof Effect>;
+
 export const Encounter = __t.object("Encounter", {
   id: __t.u64(),
   name: __t.string(),
@@ -127,6 +139,16 @@ export const Encounter = __t.object("Encounter", {
   startedAt: __t.timestamp(),
 });
 export type Encounter = __Infer<typeof Encounter>;
+
+export const KnowledgeSeen = __t.object("KnowledgeSeen", {
+  id: __t.u64(),
+  creatureId: __t.u64(),
+  key: __t.string(),
+  openedAt: __t.timestamp(),
+  recalled: __t.bool(),
+  checkedAt: __t.timestamp(),
+});
+export type KnowledgeSeen = __Infer<typeof KnowledgeSeen>;
 
 export const LinkInput = __t.object("LinkInput", {
   statId: __t.u64(),
@@ -149,6 +171,12 @@ export type MyArticles = __Infer<typeof MyArticles>;
 
 export const MyChannels = __t.object("MyChannels", {});
 export type MyChannels = __Infer<typeof MyChannels>;
+
+export const MyEffects = __t.object("MyEffects", {});
+export type MyEffects = __Infer<typeof MyEffects>;
+
+export const MyKnowledge = __t.object("MyKnowledge", {});
+export type MyKnowledge = __Infer<typeof MyKnowledge>;
 
 export const MyMessages = __t.object("MyMessages", {});
 export type MyMessages = __Infer<typeof MyMessages>;
@@ -268,6 +296,15 @@ export const Setting = __t.object("Setting", {
 });
 export type Setting = __Infer<typeof Setting>;
 
+export const Sighting = __t.object("Sighting", {
+  id: __t.u64(),
+  effectId: __t.u64(),
+  hiderId: __t.u64(),
+  viewerId: __t.u64(),
+  seen: __t.bool(),
+});
+export type Sighting = __Infer<typeof Sighting>;
+
 export const SkillDef = __t.object("SkillDef", {
   id: __t.u64(),
   name: __t.string(),
@@ -293,6 +330,19 @@ export const SkillInput = __t.object("SkillInput", {
 });
 export type SkillInput = __Infer<typeof SkillInput>;
 
+export const SkillRun = __t.object("SkillRun", {
+  id: __t.u64(),
+  creatureId: __t.u64(),
+  skillId: __t.u64(),
+  action: __t.string(),
+  targetId: __t.u64(),
+  branch: __t.string(),
+  step: __t.u32(),
+  vars: __t.string(),
+  requester: __t.identity(),
+});
+export type SkillRun = __Infer<typeof SkillRun>;
+
 export const SkillStatLink = __t.object("SkillStatLink", {
   id: __t.u64(),
   skillId: __t.u64(),
@@ -300,28 +350,6 @@ export const SkillStatLink = __t.object("SkillStatLink", {
   weight: __t.f64(),
 });
 export type SkillStatLink = __Infer<typeof SkillStatLink>;
-
-export const Effect = __t.object("Effect", {
-  id: __t.u64(),
-  creatureId: __t.u64(),
-  skillId: __t.u64(),
-  name: __t.string(),
-  mods: __t.string(),
-  hide: __t.string(),
-  lasts: __t.string(),
-  createdAt: __t.timestamp(),
-});
-export type Effect = __Infer<typeof Effect>;
-
-export const KnowledgeSeen = __t.object("KnowledgeSeen", {
-  id: __t.u64(),
-  creatureId: __t.u64(),
-  key: __t.string(),
-  openedAt: __t.timestamp(),
-  recalled: __t.bool(),
-  checkedAt: __t.timestamp(),
-});
-export type KnowledgeSeen = __Infer<typeof KnowledgeSeen>;
 
 export const SmQueue = __t.object("SmQueue", {});
 export type SmQueue = __Infer<typeof SmQueue>;
