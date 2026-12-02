@@ -10,11 +10,6 @@ import {
   type Infer as __Infer,
 } from "spacetimedb";
 
-export default __t.row({
-  id: __t.u64().primaryKey(),
-  name: __t.string(),
-  active: __t.bool(),
-  round: __t.u32(),
-  turnIndex: __t.u32().name("turn_index"),
-  startedAt: __t.timestamp().name("started_at"),
-});
+export default {
+  sceneId: __t.u64(),
+};

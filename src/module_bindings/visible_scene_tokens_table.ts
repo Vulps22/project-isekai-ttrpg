@@ -12,18 +12,8 @@ import {
 
 export default __t.row({
   id: __t.u64().primaryKey(),
-  at: __t.timestamp(),
+  sceneId: __t.u64().name("scene_id"),
   creatureId: __t.u64().name("creature_id"),
-  skillId: __t.u64().name("skill_id"),
-  kind: __t.string(),
-  text: __t.string(),
-  roll: __t.u32(),
-  ceiling: __t.u32(),
-  level: __t.u32(),
-  success: __t.bool(),
-  luckable: __t.bool(),
-  locked: __t.bool(),
-  opponentId: __t.u64().name("opponent_id"),
-  description: __t.string(),
-  pending: __t.bool(),
+  x: __t.f64(),
+  y: __t.f64(),
 });

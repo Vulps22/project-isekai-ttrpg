@@ -9,7 +9,6 @@ export {
   setSetting,
   saveLore,
   deleteLore,
-  setMap,
   createStat,
   updateStat,
   deleteStat,
@@ -56,6 +55,7 @@ export {
   pushQueue,
 } from './reducers/encounters';
 export { createNote, deleteNote } from './reducers/notes';
+export { createScene, updateScene, deleteScene, sendToScene } from './reducers/scenes';
 export {
   myNotifications,
   myRequests,
@@ -68,7 +68,9 @@ export {
   visibleCreatures,
   visibleCreatureStats,
   visibleCreatureSkills,
-  visibleMap,
+  visibleScenes,
+  visibleSceneTokens,
+  visiblePlayerScenes,
   visibleEncounters,
   visibleParticipants,
   visibleRolls,

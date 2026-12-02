@@ -2,6 +2,7 @@ import type { Ctx } from './schema';
 import { DEFAULT_SETTINGS } from './helpers';
 import { KB_RULES, KB_VERSION } from './knowledgebase.generated';
 import { statKey } from './skills/engine';
+import { migrateToScenes } from './reducers/scenes';
 import { EMPTY_SPEC, cachedSpec as specOf, parseSkillYaml, summaryColumns } from './skills/spec';
 
 function summaryOf(yaml: string) {
@@ -130,6 +131,7 @@ export function seedDefaults(ctx: Ctx) {
   // Settings no rule uses any more.
   for (const key of ['fine_grained_level']) if (ctx.db.setting.key.find(key)) ctx.db.setting.key.delete(key);
   if (!ctx.db.mapState.id.find(0)) ctx.db.mapState.insert({ id: 0, imageUrl: '', gridSize: 50 });
+  migrateToScenes(ctx);
 
   const fresh = ctx.db.statDef.count() === 0n;
   if (fresh) {

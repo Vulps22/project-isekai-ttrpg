@@ -19,7 +19,8 @@ import {
 } from '../helpers';
 import { creatureCan, requirePerm, specOf } from '../skills/engine';
 import { actionsOf } from '../skills/spec';
-import { awardXp, metresBetween } from './actions';
+import { awardXp } from './actions';
+import { getScene, sceneIdOf, sceneMetres, tokenOn } from './scenes';
 import { randomParts } from '../rules/rules';
 
 interface CreatureInfo {
@@ -184,22 +185,31 @@ export const deleteCreature = spacetimedb.reducer({ creatureId: t.u64() }, (ctx,
   for (const r of [...ctx.db.knowledgeSeen.byCreature.filter(creatureId)]) ctx.db.knowledgeSeen.id.delete(r.id);
   for (const r of [...ctx.db.skillRun.iter()]) if (r.creatureId === creatureId || r.targetId === creatureId) ctx.db.skillRun.id.delete(r.id);
   for (const p of [...ctx.db.participant.iter()]) if (p.creatureId === creatureId) ctx.db.participant.id.delete(p.id);
+  for (const r of [...ctx.db.sceneToken.byCreature.filter(creatureId)]) ctx.db.sceneToken.id.delete(r.id);
   ctx.db.creature.id.delete(creatureId);
 });
 
 // --- Map tokens ---------------------------------------------------------------
 
+/** Drop a creature's token on a scene, or move the one already there. Players move only on the scene they're in. */
 export const placeToken = spacetimedb.reducer(
-  { creatureId: t.u64(), x: t.f64(), y: t.f64() },
-  (ctx, { creatureId, x, y }) => {
+  { sceneId: t.u64(), creatureId: t.u64(), x: t.f64(), y: t.f64() },
+  (ctx, { sceneId, creatureId, x, y }) => {
     const c = requireControl(ctx, creatureId);
-    // Players may move their own token, but only the SM drops new ones on the map.
-    if (!c.onMap) requirePerm(ctx, 'admin.map.tokens');
-    if (!isSm(ctx) && !creatureCan(ctx, creatureId, 'entity.self.move')) throw new SenderError(`${c.name} can't move.`);
-    if (c.onMap && activeEncounterFor(ctx, creatureId)) {
-      payForMove(ctx, creatureId, metresBetween(ctx, c.mapX, c.mapY, x, y));
+    const scene = getScene(ctx, sceneId);
+    const tok = tokenOn(ctx, sceneId, creatureId);
+    // Only the SM drops new tokens.
+    if (!tok) {
+      requirePerm(ctx, 'admin.map.tokens');
+      ctx.db.sceneToken.insert({ id: 0n, sceneId, creatureId, x, y });
+      return;
     }
-    ctx.db.creature.id.update({ ...getCreature(ctx, creatureId), onMap: true, mapX: x, mapY: y });
+    if (!isSm(ctx)) {
+      if (sceneIdOf(ctx, ctx.sender) !== sceneId) throw new SenderError(`You're not in ${scene.name}.`);
+      if (!creatureCan(ctx, creatureId, 'entity.self.move')) throw new SenderError(`${c.name} can't move.`);
+    }
+    if (activeEncounterFor(ctx, creatureId)) payForMove(ctx, creatureId, sceneMetres(scene, tok.x, tok.y, x, y));
+    ctx.db.sceneToken.id.update({ ...tok, x, y });
   }
 );
 
@@ -232,10 +242,10 @@ function payForMove(ctx: Ctx, creatureId: bigint, metres: number) {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export const removeToken = spacetimedb.reducer({ creatureId: t.u64() }, (ctx, { creatureId }) => {
+export const removeToken = spacetimedb.reducer({ sceneId: t.u64(), creatureId: t.u64() }, (ctx, { sceneId, creatureId }) => {
   requirePerm(ctx, 'admin.map.tokens');
-  const c = getCreature(ctx, creatureId);
-  ctx.db.creature.id.update({ ...c, onMap: false });
+  const tok = tokenOn(ctx, sceneId, creatureId);
+  if (tok) ctx.db.sceneToken.id.delete(tok.id);
 });
 
 /** The SM ends an effect (Invisibility, Sneak). */

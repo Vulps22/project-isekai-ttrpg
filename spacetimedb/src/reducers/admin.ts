@@ -27,14 +27,6 @@ export const setSetting = spacetimedb.reducer(
   }
 );
 
-export const setMap = spacetimedb.reducer(
-  { imageUrl: t.string(), gridSize: t.u32() },
-  (ctx, { imageUrl, gridSize }) => {
-    requirePerm(ctx, 'admin.map.edit');
-    ctx.db.mapState.id.update({ id: 0, imageUrl: imageUrl.trim(), gridSize: Math.max(10, gridSize) });
-  }
-);
-
 // --- Stats ------------------------------------------------------------------
 
 function checkStatRole(ctx: Ctx, role: string, selfId: bigint) {

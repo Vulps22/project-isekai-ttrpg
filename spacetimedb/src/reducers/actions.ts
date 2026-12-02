@@ -28,6 +28,7 @@ import {
 import { fate, luck, resist, rollDice, zeroHpTurns } from '../rules/rules';
 import { bestHook, creatureCan, evalSafe, hookSkills, identityCan, specOf, varsFor, requirePerm } from '../skills/engine';
 import type { parseDice, Vars } from '../skills/expr';
+import { actingScene, sceneMetres, tokenOn } from './scenes';
 import { actionsOf, RUN_NAMES, type Action, type Step } from '../skills/spec';
 
 type Creature = NonNullable<ReturnType<Ctx['db']['creature']['id']['find']>>;
@@ -314,12 +315,6 @@ function payCosts(ctx: Ctx, creatureId: bigint, name: string, costs: Action['cos
   ctx.db.creature.id.update(next);
 }
 
-/** Metres between two map points. */
-export function metresBetween(ctx: Ctx, ax: number, ay: number, bx: number, by: number) {
-  const grid = ctx.db.mapState.id.find(0)?.gridSize ?? 50;
-  return (Math.hypot(ax - bx, ay - by) / grid) * getSetting(ctx, 'metres_per_square');
-}
-
 /** Who a skill lands on, from its `target:` and the creature the user picked. Areas are in metres. */
 function targetsFor(ctx: Ctx, user: Creature, act: Action, level: number, picked: Creature | undefined, state: RunState): Creature[] {
   const t = act.target;
@@ -333,12 +328,15 @@ function targetsFor(ctx: Ctx, user: Creature, act: Action, level: number, picked
   }
   const centre = picked ?? user;
   const radius = Math.max(0, evalSafe(t.radius, varsWith(ctx, user.id, level, state, 0n)));
-  if (!centre.onMap) return picked ? [picked] : [];
+  const scene = actingScene(ctx, centre.id);
+  const at = scene && tokenOn(ctx, scene.id, centre.id);
+  if (!scene || !at) return picked ? [picked] : [];
   const hit: Creature[] = [];
-  for (const c of ctx.db.creature.iter()) {
-    if (!c.onMap || !c.alive) continue;
+  for (const tok of ctx.db.sceneToken.byScene.filter(scene.id)) {
+    const c = ctx.db.creature.id.find(tok.creatureId);
+    if (!c || !c.alive) continue;
     if (!picked && c.id === user.id) continue;
-    if (metresBetween(ctx, c.mapX, c.mapY, centre.mapX, centre.mapY) <= radius + 1e-9) hit.push(c);
+    if (sceneMetres(scene, tok.x, tok.y, at.x, at.y) <= radius + 1e-9) hit.push(c);
   }
   if (picked && !hit.some(c => c.id === picked.id)) hit.unshift(picked);
   return hit;
@@ -692,8 +690,13 @@ export function rollSightings(ctx: Ctx, effectId: bigint) {
   const rng = rngOf(ctx);
   let fooled = 0;
   let total = 0;
+  // Watchers: anyone sharing a scene with the hider, and anyone in their fight.
+  const near = new Set(fighting);
+  for (const mine of ctx.db.sceneToken.byCreature.filter(hider.id)) {
+    for (const tok of ctx.db.sceneToken.byScene.filter(mine.sceneId)) near.add(tok.creatureId);
+  }
   for (const w of [...ctx.db.creature.iter()]) {
-    if (w.id === hider.id || !w.alive || !(w.onMap || fighting.has(w.id))) continue;
+    if (w.id === hider.id || !w.alive || !near.has(w.id)) continue;
     const awareness = statLevelByRole(ctx, w.id, 'awareness');
     const seen = e.hide === 'skill'
       ? !fate(rng, level, awareness).success

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Plus, Trash2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -9,7 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { sameId, useGame } from '@/game/GameContext';
-import type { Article, SkillDef, StatDef, TitleDef } from '@/module_bindings/types';
+import type { Identity } from 'spacetimedb';
+import type { Article, Scene, SkillDef, StatDef, TitleDef } from '@/module_bindings/types';
 import { knownNames, parseSkillYaml, parseTitleYaml, skillInfo, slug } from '@/game/skills';
 
 const STAT_ROLES = ['', 'vitality', 'intelligence', 'agility', 'recovery', 'resistance', 'obscurity', 'awareness'];
@@ -413,64 +413,144 @@ function SettingsTab() {
   );
 }
 
-function MapTab() {
+function ScenesTab() {
   const g = useGame();
-  const [url, setUrl] = useState(g.map?.imageUrl ?? '');
-  const [grid, setGrid] = useState(String(g.map?.gridSize ?? 50));
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const gridSize = Math.max(10, Number(grid) || 50);
-  const dirty = url.trim() !== (g.map?.imageUrl ?? '') || gridSize !== (g.map?.gridSize ?? 50);
-  useEffect(() => {
-    if (!saved) return;
-    const t = setTimeout(() => setSaved(false), 2000);
-    return () => clearTimeout(t);
-  }, [saved]);
-  const save = async () => {
-    setSaving(true);
+  const [selected, setSelected] = useState<bigint | null>(null);
+  const [name, setName] = useState('');
+  const scene = g.scenes.find(s => s.id === selected);
+  const create = async () => {
     const ok = await g.call(async conn => {
-      await conn.reducers.setMap({ imageUrl: url, gridSize });
+      await conn.reducers.createScene({ name, imageUrl: '' });
       return true;
     });
-    setSaving(false);
-    if (ok) {
-      setSaved(true);
-      toast.success('Map saved. Everyone at the table sees it now.');
-    }
+    if (ok) setName('');
   };
   return (
-    <div className="max-w-xl space-y-3">
-      <div className="space-y-1">
-        <Label>Map image URL (JPEG, PNG or GIF)</Label>
-        <Input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://…/dungeon.png" />
-      </div>
-      <div className="space-y-1">
-        <Label>Grid square size (pixels)</Label>
-        <Input type="number" min={10} value={grid} onChange={e => setGrid(e.target.value)} />
-      </div>
-      <div className="flex items-center gap-3">
-        <Button onClick={save} disabled={saving}>
-          {saved ? <><Check /> Saved</> : saving ? 'Saving…' : 'Save map'}
-        </Button>
-        {dirty && !saving && <span className="text-xs text-amber-300">Unsaved changes</span>}
-      </div>
-      {g.map?.imageUrl && (
-        <div className="space-y-1">
-          <Label>Current map</Label>
-          <img
-            key={g.map.imageUrl}
-            src={g.map.imageUrl}
-            alt="Current map"
-            className="max-h-48 rounded-lg border object-contain"
-            onError={e => (e.currentTarget.alt = "This image didn't load. Check the URL.")}
-          />
+    <div className="grid items-start gap-4 md:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="space-y-2">
+        <div className="flex gap-2">
+          <Input value={name} onChange={e => setName(e.target.value)} placeholder="New scene name" onKeyDown={e => e.key === 'Enter' && name.trim() && create()} />
+          <Button size="icon" title="Add scene" disabled={!name.trim()} onClick={create}><Plus /></Button>
         </div>
-      )}
+        {g.scenes.length === 0 && <p className="text-sm text-muted-foreground">No scenes yet.</p>}
+        {g.scenes.map(s => {
+          const count = g.playerScenes.filter(p => p.sceneId === s.id).length;
+          return (
+            <button
+              key={String(s.id)}
+              className={`flex w-full items-center gap-2 rounded-md border p-1.5 text-left text-sm hover:bg-accent ${s.id === selected ? 'border-primary bg-accent' : ''}`}
+              onClick={() => setSelected(s.id === selected ? null : s.id)}
+            >
+              <div className="h-9 w-16 shrink-0 overflow-hidden rounded bg-black/40">
+                {s.imageUrl && <img src={s.imageUrl} alt="" className="size-full object-cover" />}
+              </div>
+              <span className="flex-1 truncate">{s.name}</span>
+              <span className="text-xs text-muted-foreground">{count} {count === 1 ? 'person' : 'people'}</span>
+            </button>
+          );
+        })}
+      </div>
+      {scene && <SceneEditor key={String(scene.id)} scene={scene} onDeleted={() => setSelected(null)} />}
     </div>
   );
 }
 
-/** The admin page: every setting-driven feature adds a setting here. */
+function SceneEditor({ scene, onDeleted }: { scene: Scene; onDeleted: () => void }) {
+  const g = useGame();
+  const initial = {
+    name: scene.name,
+    imageUrl: scene.imageUrl,
+    cellW: String(scene.cellW),
+    cellH: String(scene.cellH),
+    offsetX: String(scene.offsetX),
+    offsetY: String(scene.offsetY),
+    metresPerSquare: String(scene.metresPerSquare),
+  };
+  const [f, setF] = useState(initial);
+  // Follow saves from elsewhere (the grid wizard).
+  useEffect(() => setF(initial), [scene]);
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
+  const dirty = (Object.keys(f) as Array<keyof typeof f>).some(k => f[k] !== initial[k]);
+  const save = () =>
+    g.call(conn =>
+      conn.reducers.updateScene({
+        sceneId: scene.id,
+        name: f.name,
+        imageUrl: f.imageUrl,
+        cellW: Number(f.cellW),
+        cellH: Number(f.cellH),
+        offsetX: Number(f.offsetX),
+        offsetY: Number(f.offsetY),
+        metresPerSquare: Number(f.metresPerSquare),
+      })
+    );
+  const num = (label: string, k: keyof typeof f) => (
+    <div className="space-y-1">
+      <Label>{label}</Label>
+      <Input type="number" step="any" value={f[k]} onChange={set(k)} />
+    </div>
+  );
+  const inScene = (identity: Identity) => g.playerScenes.some(p => sameId(p.identity, identity) && p.sceneId === scene.id);
+  return (
+    <div className="system-panel space-y-3 p-4">
+      <div className="space-y-1">
+        <Label>Name</Label>
+        <Input value={f.name} onChange={set('name')} />
+      </div>
+      <div className="space-y-1">
+        <Label>Map image URL (JPEG, PNG or GIF)</Label>
+        <Input value={f.imageUrl} onChange={set('imageUrl')} placeholder="https://…/dungeon.png" />
+      </div>
+      {f.imageUrl && (
+        <img
+          key={f.imageUrl}
+          src={f.imageUrl}
+          alt="This image didn't load. Check the URL."
+          className="max-h-48 rounded-lg border object-contain"
+        />
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {num('Square width (px)', 'cellW')}
+        {num('Square height (px)', 'cellH')}
+        {num('Grid offset X (px)', 'offsetX')}
+        {num('Grid offset Y (px)', 'offsetY')}
+      </div>
+      <div className="max-w-48">{num('Metres per square', 'metresPerSquare')}</div>
+      <div className="flex items-center gap-3">
+        <Button onClick={save} disabled={!dirty}>Save scene</Button>
+        {dirty && <span className="text-xs text-amber-300">Unsaved changes</span>}
+        <Button
+          variant="ghost"
+          className="ml-auto text-red-300"
+          onClick={async () => {
+            if (!confirm(`Delete ${scene.name}? Its tokens go with it.`)) return;
+            const ok = await g.call(async conn => {
+              await conn.reducers.deleteScene({ sceneId: scene.id });
+              return true;
+            });
+            if (ok) onDeleted();
+          }}
+        >
+          <Trash2 /> Delete
+        </Button>
+      </div>
+      <div className="space-y-1">
+        <Label>Players in this scene</Label>
+        {g.players.map(p => (
+          <label key={p.identity.toHexString()} className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={inScene(p.identity)}
+              onCheckedChange={v => g.call(conn => conn.reducers.sendToScene({ identity: p.identity, sceneId: v ? scene.id : 0n }))}
+            />
+            {p.name}
+            {p.isSm && <span className="text-xs text-muted-foreground">SM</span>}
+          </label>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function LoreEditor({ article, onDone }: { article?: Article; onDone: () => void }) {
   const g = useGame();
   const [title, setTitle] = useState(article?.title ?? '');
@@ -543,7 +623,7 @@ export function AdminPage() {
           <TabsTrigger value="players">Players</TabsTrigger>
           <TabsTrigger value="knowledge">Knowledge</TabsTrigger>
           <TabsTrigger value="settings">Settings</TabsTrigger>
-          <TabsTrigger value="map">Map</TabsTrigger>
+          <TabsTrigger value="map">Scenes</TabsTrigger>
         </TabsList>
         <TabsContent value="stats" className="pt-3"><StatsTab /></TabsContent>
         <TabsContent value="skills" className="pt-3"><SkillsTab /></TabsContent>
@@ -551,7 +631,7 @@ export function AdminPage() {
         <TabsContent value="players" className="pt-3"><PlayersTab /></TabsContent>
         <TabsContent value="knowledge" className="pt-3"><KnowledgeTab /></TabsContent>
         <TabsContent value="settings" className="pt-3"><SettingsTab /></TabsContent>
-        <TabsContent value="map" className="pt-3"><MapTab /></TabsContent>
+        <TabsContent value="map" className="pt-3"><ScenesTab /></TabsContent>
       </Tabs>
     </div>
   );

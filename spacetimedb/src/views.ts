@@ -7,7 +7,9 @@ import spacetimedb, {
   creatureSkill,
   creatureStat,
   encounter,
-  mapState,
+  scene,
+  sceneToken,
+  playerScene,
   note,
   article,
   notification,
@@ -136,6 +138,7 @@ function viewerOf(vctx: ViewCtx) {
   }
   return {
     isSm,
+    sender: vctx.sender,
     ids: [...mine.keys()],
     owns: (creatureId: bigint) => isSm || mine.has(creatureId),
     /** Any creature of mine may (senses, and looking at others). */
@@ -166,9 +169,12 @@ function knownCreatures(ctx: Ctx, v: Viewer): Set<bigint> {
   const fighting = v.can('table.encounter') ? activeParticipants(ctx) : new Set<bigint>();
   const out = new Set<bigint>();
   const hidden = hiddenFrom(ctx, v);
+  const onScene = new Set<bigint>();
+  const sceneId = map ? ctx.db.playerScene.identity.find(v.sender)?.sceneId : undefined;
+  if (sceneId !== undefined) for (const t of ctx.db.sceneToken.byScene.filter(sceneId)) onScene.add(t.creatureId);
   for (const c of ctx.db.creature.iter()) {
     if (v.owns(c.id)) out.add(c.id);
-    else if (!hidden.has(c.id) && ((map && c.onMap) || fighting.has(c.id))) out.add(c.id);
+    else if (!hidden.has(c.id) && (onScene.has(c.id) || fighting.has(c.id))) out.add(c.id);
   }
   return out;
 }
@@ -215,7 +221,6 @@ export const visibleCreatures = spacetimedb.view(
     const ctx = vctx as unknown as Ctx;
     const v = viewerOf(vctx);
     if (v.isSm) return [...ctx.db.creature.iter()];
-    const map = v.can('table.map');
     const known = knownCreatures(ctx, v);
     const out = [];
     for (const c of ctx.db.creature.iter()) {
@@ -239,7 +244,6 @@ export const visibleCreatures = spacetimedb.view(
         stamina: pool('stamina') ? c.stamina : -1,
         maxStamina: pool('stamina') ? c.maxStamina : -1,
         ap: pool('ap') ? c.ap : -1,
-        onMap: map ? c.onMap : false,
         // Private bookkeeping stays with the creature's own side.
         luckBonus: own ? c.luckBonus : 0,
         disadvantage: own ? c.disadvantage : false,
@@ -299,11 +303,46 @@ export const visibleCreatureSkills = spacetimedb.view(
   }
 );
 
-/** The battle map, if you can see (table.map). */
-export const visibleMap = spacetimedb.view(
-  { name: 'visible_map', public: true },
-  t.array(mapState.rowType),
-  vctx => (viewerOf(vctx).can('table.map') ? [...(vctx as unknown as Ctx).db.mapState.iter()] : [])
+/** Scenes: every one for the SM, the one you're in if you can see (table.map). */
+export const visibleScenes = spacetimedb.view(
+  { name: 'visible_scenes', public: true },
+  t.array(scene.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const v = viewerOf(vctx);
+    if (v.isSm) return [...ctx.db.scene.iter()];
+    const here = ctx.db.playerScene.identity.find(vctx.sender);
+    if (!here || !v.can('table.map')) return [];
+    const s = ctx.db.scene.id.find(here.sceneId);
+    return s ? [s] : [];
+  }
+);
+
+/** Tokens on the scene you're in, less anyone hidden from you. The SM sees every scene's. */
+export const visibleSceneTokens = spacetimedb.view(
+  { name: 'visible_scene_tokens', public: true },
+  t.array(sceneToken.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const v = viewerOf(vctx);
+    if (v.isSm) return [...ctx.db.sceneToken.iter()];
+    const here = ctx.db.playerScene.identity.find(vctx.sender);
+    if (!here || !v.can('table.map')) return [];
+    const known = knownCreatures(ctx, v);
+    return [...ctx.db.sceneToken.byScene.filter(here.sceneId)].filter(t => known.has(t.creatureId));
+  }
+);
+
+/** Who's in which scene: everyone for the SM, yourself otherwise. */
+export const visiblePlayerScenes = spacetimedb.view(
+  { name: 'visible_player_scenes', public: true },
+  t.array(playerScene.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    if (ctx.db.player.identity.find(vctx.sender)?.isSm) return [...ctx.db.playerScene.iter()];
+    const mine = ctx.db.playerScene.identity.find(vctx.sender);
+    return mine ? [mine] : [];
+  }
 );
 
 /** Encounters and turn order, if you can see them (table.encounter). */

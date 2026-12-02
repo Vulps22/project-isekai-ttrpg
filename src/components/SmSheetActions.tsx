@@ -29,6 +29,8 @@ export function SmSheetActions({ creatureId }: { creatureId: bigint }) {
   if (!c) return null;
   const meta = EVENT_KINDS[kind];
   const defs = meta.def === 'stat' ? g.stats : meta.def === 'skill' ? g.skills : [];
+  const scene = g.scene;
+  const onScene = !!scene && g.sceneTokens.some(t => t.sceneId === scene.id && t.creatureId === creatureId);
 
   const send = (applyNow: boolean) =>
     g.call(conn =>
@@ -116,9 +118,9 @@ export function SmSheetActions({ creatureId }: { creatureId: bigint }) {
       </div>
 
       <div className="flex flex-wrap gap-2 pt-1">
-        {c.onMap ? (
-          <Button size="sm" variant="ghost" onClick={() => g.call(conn => conn.reducers.removeToken({ creatureId }))}>
-            Remove token
+        {scene && (onScene ? (
+          <Button size="sm" variant="ghost" onClick={() => g.call(conn => conn.reducers.removeToken({ sceneId: scene.id, creatureId }))}>
+            Remove from {scene.name}
           </Button>
         ) : (
           <Button
@@ -126,18 +128,22 @@ export function SmSheetActions({ creatureId }: { creatureId: bigint }) {
             variant="ghost"
             onClick={() => {
               // Drop it on the first free square along the top rows.
-              const grid = g.map?.gridSize ?? 50;
-              const taken = new Set(g.creatures.filter(o => o.onMap).map(o => `${Math.floor(o.mapX / grid)},${Math.floor(o.mapY / grid)}`));
+              const s = scene;
+              const taken = new Set(
+                g.sceneTokens
+                  .filter(t => t.sceneId === s.id)
+                  .map(t => `${Math.floor((t.x - s.offsetX) / s.cellW)},${Math.floor((t.y - s.offsetY) / s.cellH)}`)
+              );
               let i = 0;
               while (taken.has(`${(i % 12) + 1},${Math.floor(i / 12) + 1}`)) i++;
-              const x = ((i % 12) + 1) * grid + grid / 2;
-              const y = (Math.floor(i / 12) + 1) * grid + grid / 2;
-              void g.call(conn => conn.reducers.placeToken({ creatureId, x, y }));
+              const x = s.offsetX + ((i % 12) + 1.5) * s.cellW;
+              const y = s.offsetY + (Math.floor(i / 12) + 1.5) * s.cellH;
+              void g.call(conn => conn.reducers.placeToken({ sceneId: s.id, creatureId, x, y }));
             }}
           >
-            Drop on map
+            Drop on {scene.name}
           </Button>
-        )}
+        ))}
         {(!c.alive || c.hp <= 0) && (
           <Button
             size="sm"

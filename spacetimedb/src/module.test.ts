@@ -19,6 +19,10 @@ function setup(seed = 1) {
   test.withReducerTx(sm, ctx => mod.join(ctx, { name: 'Vulps' }));
   test.withReducerTx(sm, ctx => mod.claimSm(ctx, {}));
   test.withReducerTx(pl, ctx => mod.join(ctx, { name: 'Robert' }));
+  // Everyone starts in the first scene (id 1).
+  for (const p of [...test.db.player.iter()]) {
+    test.withReducerTx(sm, ctx => mod.sendToScene(ctx, { identity: p.identity, sceneId: 1n }));
+  }
   test.withReducerTx(pl, ctx =>
     mod.createCharacter(ctx, { name: 'Robert', species: 'Human', age: '20', className: 'Rogue', tokenUrl: '' })
   );
@@ -83,7 +87,7 @@ describe('module', () => {
     // Queued, not applied.
     const running = () => [...test.db.creatureSkill.byCreatureSkill.filter([robert.id, skill('Running').id])][0];
     expect(running().xp).toBe(0);
-    expect(test.db.queuedEvent.count()).toBe(1n);
+    expect([...test.db.queuedEvent.iter()].filter(e => e.kind === 'kill')).toHaveLength(1);
 
     test.withReducerTx(sm, ctx => mod.endEncounter(ctx, { encounterId: enc.id }));
     expect(test.db.queuedEvent.count()).toBe(0n);
@@ -93,6 +97,45 @@ describe('module', () => {
     expect(punch.xp).toBeCloseTo(total / 6);
     // Running feeds Agility, so Agility got Running's share.
     expect(test.db.creature.id.find(grub.id)!.alive).toBe(false);
+  });
+
+  it('keeps the tokens of each scene apart and shows players only their own scene', () => {
+    const { test, sm, pl, robert } = setup();
+    test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
+    const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
+    test.withReducerTx(sm, ctx => mod.createScene(ctx, { name: 'Cellar', imageUrl: '' }));
+    const cellar = [...test.db.scene.iter()].find(s => s.name === 'Cellar')!;
+    expect(cellar.metresPerSquare).toBe(1.5);
+    for (const sceneId of [1n, cellar.id]) {
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId, creatureId: grub.id, x: 25, y: 25 }));
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId, creatureId: robert.id, x: 75, y: 25 }));
+    }
+    test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId: cellar.id, creatureId: grub.id, x: 225, y: 225 }));
+    const tokens = (sceneId: bigint) => [...test.db.sceneToken.byScene.filter(sceneId)];
+    expect(tokens(1n).find(t => t.creatureId === grub.id)!.x).toBe(25);
+    expect(tokens(cellar.id).find(t => t.creatureId === grub.id)!.x).toBe(225);
+
+    // Robert's player is in the first scene: they move there, not in the Cellar.
+    test.withReducerTx(pl, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 125, y: 25 }));
+    expect(() => test.withReducerTx(pl, ctx => mod.placeToken(ctx, { sceneId: cellar.id, creatureId: robert.id, x: 125, y: 25 }))).toThrow(/not in Cellar/);
+    const look = () => {
+      const v = test.viewContext(pl) as any;
+      return {
+        scenes: (mod.visibleScenes as any)(v) as Array<{ name: string }>,
+        tokens: (mod.visibleSceneTokens as any)(v) as Array<{ sceneId: bigint }>,
+      };
+    };
+    expect(look().scenes.map(s => s.name)).toEqual(['Map']);
+    expect(look().tokens.every(t => t.sceneId === 1n)).toBe(true);
+
+    const robertsPlayer = [...test.db.player.iter()].find(p => p.name === 'Robert')!.identity;
+    test.withReducerTx(sm, ctx => mod.sendToScene(ctx, { identity: robertsPlayer, sceneId: cellar.id }));
+    expect(look().scenes.map(s => s.name)).toEqual(['Cellar']);
+    expect(() => test.withReducerTx(pl, ctx => mod.sendToScene(ctx, { identity: robertsPlayer, sceneId: 1n }))).toThrow();
+
+    test.withReducerTx(sm, ctx => mod.deleteScene(ctx, { sceneId: cellar.id }));
+    expect(tokens(cellar.id)).toHaveLength(0);
+    expect(look().scenes).toHaveLength(0);
   });
 
   it('resolves an attack the defender chooses to take', () => {
@@ -322,11 +365,11 @@ describe('module', () => {
 
     it('lets Paralysis stop a creature moving, and no Body stop it acting', () => {
       const { test, sm, pl, robert, skill } = setup();
-      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 0, y: 0 }));
-      test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 50, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 0, y: 0 }));
+      test.withReducerTx(pl, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 50, y: 0 }));
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Paralysis').id, amount: 1, text: '', applyNow: true }));
-      expect(() => test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 100, y: 0 }))).toThrow(/can't move/);
-      expect(test.db.creature.id.find(robert.id)!.mapX).toBe(50);
+      expect(() => test.withReducerTx(pl, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 100, y: 0 }))).toThrow(/can't move/);
+      expect([...test.db.sceneToken.byCreature.filter(robert.id)][0].x).toBe(50);
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'remove_skill', creatureId: robert.id, otherId: 0n, defId: skill('Body').id, amount: 0, text: '', applyNow: true }));
       expect(() => test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Running').id, action: '', choices: [], targetId: 0n, note: '' }))).toThrow(/can't act/);
     });
@@ -338,7 +381,7 @@ describe('module', () => {
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'set_skill_level', creatureId: mage.id, otherId: 0n, defId: skill('Fireball').id, amount: 5, text: '', applyNow: true }));
       for (const n of ['A', 'B', 'Far']) test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: n, species: 'Goblin', level: 1, skillIds: [] }));
       const by = (n: string) => [...test.db.creature.iter()].find(c => c.name === n)!;
-      const place = (n: string, x: number) => { const id = by(n).id; test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: id, x, y: 0 })); };
+      const place = (n: string, x: number) => { const id = by(n).id; test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: id, x, y: 0 })); };
       place('Mage', 0); place('A', 500); place('B', 550); place('Far', 800);
       const fire = (radius: number) => {
         const m = by('Mage');
@@ -424,17 +467,17 @@ describe('module', () => {
       const { test, sm, pl, robert, skill } = setup();
       test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
       const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
-      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 0, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 0, y: 0 }));
       test.withReducerTx(sm, ctx => mod.startEncounter(ctx, { name: 'Chase', creatureIds: [robert.id, grub.id] }));
       test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: robert.id, hp: 10, maxHp: 10, mp: 10, maxMp: 10, stamina: 10, maxStamina: 10, ap: 10, alive: true }));
       // 4 squares = 6 m: 1 AP, 6 Stamina.
-      test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 200, y: 0 }));
+      test.withReducerTx(pl, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 200, y: 0 }));
       let r = test.db.creature.id.find(robert.id)!;
       expect([r.ap, r.stamina, r.moved]).toEqual([9, 4, 6]);
       // Another 6 m would pass the 10 m limit.
-      expect(() => test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 400, y: 0 }))).toThrow(/4 m more/);
+      expect(() => test.withReducerTx(pl, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 400, y: 0 }))).toThrow(/4 m more/);
       test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Running').id, action: '', choices: [], targetId: 0n, note: '' }));
-      test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 400, y: 0 }));
+      test.withReducerTx(pl, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 400, y: 0 }));
       r = test.db.creature.id.find(robert.id)!;
       expect(r.stamina).toBe(1);
       expect([...test.db.queuedEvent.iter()].find(e => e.defId === skill('Running').id)?.amount).toBe(6);
@@ -445,8 +488,8 @@ describe('module', () => {
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Sneak').id, amount: 40, text: '', applyNow: true }));
       test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
       const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
-      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 0, y: 0 }));
-      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: grub.id, x: 100, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: robert.id, x: 0, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: grub.id, x: 100, y: 0 }));
       test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: robert.id, hp: 10, maxHp: 10, mp: 10, maxMp: 10, stamina: 99, maxStamina: 99, ap: 10, alive: true }));
       test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Sneak').id, action: '', choices: [], targetId: 0n, note: '' }));
       // Sneak 40 against Grub's Awareness 1 always wins.
@@ -527,14 +570,14 @@ describe('module', () => {
       const { test, sm, pl, robert, skill } = setup();
       test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 3, skillIds: [] }));
       const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
-      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: grub.id, x: 0, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { sceneId: 1n, creatureId: grub.id, x: 0, y: 0 }));
       const look = () => {
         const v = test.viewContext(pl) as any;
         return {
           creatures: (mod.visibleCreatures as any)(v) as Array<{ id: bigint; hp: number; species: string }>,
           stats: (mod.visibleCreatureStats as any)(v) as Array<{ creatureId: bigint; xp: number }>,
           skills: (mod.visibleCreatureSkills as any)(v) as Array<{ creatureId: bigint; level: number }>,
-          map: (mod.visibleMap as any)(v) as unknown[],
+          map: (mod.visibleScenes as any)(v) as unknown[],
         };
       };
       // Starter Sight shows the map and Grub's token; Appraisal's entity.sheet.* reads every sheet in view.

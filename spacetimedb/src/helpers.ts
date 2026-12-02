@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS: Record<string, [number, string]> = {
   ap_cost_per_level: [1, 'AP an action costs per level of the skill'],
   mana_cost_per_level: [1, 'MP a mana skill costs per level'],
   stamina_cost_per_level: [1, 'Stamina a stamina skill costs per level'],
-  metres_per_square: [1.5, 'Metres one map grid square is'],
+  metres_per_square: [1.5, 'Metres per grid square on a new scene'],
   move_ap: [1, 'AP a move costs in an encounter'],
   move_stamina_per_metre: [1, 'Stamina each metre of movement costs in an encounter'],
   staleness_per_day: [1, 'How much staleness a knowledge entry gains each day it stays unopened'],

@@ -20,7 +20,8 @@ export function CreaturePicker({
   allowNone?: boolean;
 }) {
   const g = useGame();
-  const options = g.creatures.filter(c => c.id !== exclude && (c.onMap || g.controls(c) || g.isSm));
+  const onScene = new Set(g.sceneTokens.filter(t => t.sceneId === g.scene?.id).map(t => t.creatureId));
+  const options = g.creatures.filter(c => c.id !== exclude && (onScene.has(c.id) || g.controls(c) || g.isSm));
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger className="w-full">

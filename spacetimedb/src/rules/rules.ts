@@ -261,3 +261,34 @@ export function randomParts(rng: Rng, total: number, n: number): number[] {
   const sum = weights.reduce((a, b) => a + b, 0);
   return weights.map(w => (total * w) / sum);
 }
+
+/** A scene's grid: cell size and where the lines start, in map pixels. */
+export interface Grid {
+  cellW: number;
+  cellH: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+/** Metres between two map points on a grid with `metresPerSquare`. */
+export function gridMetres(g: Grid, metresPerSquare: number, ax: number, ay: number, bx: number, by: number) {
+  return Math.hypot((ax - bx) / g.cellW, (ay - by) / g.cellH) * metresPerSquare;
+}
+
+/** The centre of the grid square a map point falls in. */
+export function snapToCell(g: Grid, x: number, y: number) {
+  return {
+    x: g.offsetX + (Math.floor((x - g.offsetX) / g.cellW) + 0.5) * g.cellW,
+    y: g.offsetY + (Math.floor((y - g.offsetY) / g.cellH) + 0.5) * g.cellH,
+  };
+}
+
+/** The grid a 3×3 box drawn from (x1, y1) to (x2, y2) lines up with. */
+export function gridFromBox(x1: number, y1: number, x2: number, y2: number): Grid {
+  const cellW = Math.abs(x2 - x1) / 3;
+  const cellH = Math.abs(y2 - y1) / 3;
+  const left = Math.min(x1, x2);
+  const top = Math.min(y1, y2);
+  const mod = (a: number, n: number) => (n > 0 ? ((a % n) + n) % n : 0);
+  return { cellW, cellH, offsetX: mod(left, cellW), offsetY: mod(top, cellH) };
+}

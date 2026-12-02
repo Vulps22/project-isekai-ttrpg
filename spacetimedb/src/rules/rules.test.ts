@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  gridFromBox,
+  gridMetres,
+  snapToCell,
   creatureLevel,
   damageFraction,
   fate,
@@ -192,5 +195,24 @@ describe('pools and zero HP', () => {
   it('gives level / 10 turns at zero HP, minimum one', () => {
     expect(zeroHpTurns(5)).toBe(1);
     expect(zeroHpTurns(35)).toBe(3);
+  });
+});
+
+describe('scene grids', () => {
+  const g = { cellW: 40, cellH: 50, offsetX: 10, offsetY: 20 };
+
+  it('measures in squares on each axis', () => {
+    expect(gridMetres(g, 1.5, 0, 0, 120, 0)).toBeCloseTo(4.5);
+    expect(gridMetres(g, 1.5, 0, 0, 0, 100)).toBeCloseTo(3);
+  });
+
+  it('snaps to the centre of a square past the offset', () => {
+    expect(snapToCell(g, 15, 25)).toEqual({ x: 30, y: 45 });
+    expect(snapToCell(g, 5, 15)).toEqual({ x: -10, y: -5 });
+  });
+
+  it('reads the grid off a 3x3 box', () => {
+    expect(gridFromBox(130, 170, 250, 320)).toEqual({ cellW: 40, cellH: 50, offsetX: 10, offsetY: 20 });
+    expect(gridFromBox(250, 320, 130, 170)).toEqual({ cellW: 40, cellH: 50, offsetX: 10, offsetY: 20 });
   });
 });

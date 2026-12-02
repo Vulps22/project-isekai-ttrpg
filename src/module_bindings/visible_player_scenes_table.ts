@@ -10,7 +10,7 @@ import {
   type Infer as __Infer,
 } from "spacetimedb";
 
-export default {
-  imageUrl: __t.string(),
-  gridSize: __t.u32(),
-};
+export default __t.row({
+  identity: __t.identity().primaryKey(),
+  sceneId: __t.u64().name("scene_id"),
+});

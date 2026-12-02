@@ -118,6 +118,18 @@ export const CreatureStat = __t.object("CreatureStat", {
 });
 export type CreatureStat = __Infer<typeof CreatureStat>;
 
+export const Effect = __t.object("Effect", {
+  id: __t.u64(),
+  creatureId: __t.u64(),
+  skillId: __t.u64(),
+  name: __t.string(),
+  mods: __t.string(),
+  hide: __t.string(),
+  lasts: __t.string(),
+  createdAt: __t.timestamp(),
+});
+export type Effect = __Infer<typeof Effect>;
+
 export const Encounter = __t.object("Encounter", {
   id: __t.u64(),
   name: __t.string(),
@@ -127,6 +139,16 @@ export const Encounter = __t.object("Encounter", {
   startedAt: __t.timestamp(),
 });
 export type Encounter = __Infer<typeof Encounter>;
+
+export const KnowledgeSeen = __t.object("KnowledgeSeen", {
+  id: __t.u64(),
+  creatureId: __t.u64(),
+  key: __t.string(),
+  openedAt: __t.timestamp(),
+  recalled: __t.bool(),
+  checkedAt: __t.timestamp(),
+});
+export type KnowledgeSeen = __Infer<typeof KnowledgeSeen>;
 
 export const LinkInput = __t.object("LinkInput", {
   statId: __t.u64(),
@@ -149,6 +171,12 @@ export type MyArticles = __Infer<typeof MyArticles>;
 
 export const MyChannels = __t.object("MyChannels", {});
 export type MyChannels = __Infer<typeof MyChannels>;
+
+export const MyEffects = __t.object("MyEffects", {});
+export type MyEffects = __Infer<typeof MyEffects>;
+
+export const MyKnowledge = __t.object("MyKnowledge", {});
+export type MyKnowledge = __Infer<typeof MyKnowledge>;
 
 export const MyMessages = __t.object("MyMessages", {});
 export type MyMessages = __Infer<typeof MyMessages>;
@@ -204,6 +232,12 @@ export const Player = __t.object("Player", {
 });
 export type Player = __Infer<typeof Player>;
 
+export const PlayerScene = __t.object("PlayerScene", {
+  identity: __t.identity(),
+  sceneId: __t.u64(),
+});
+export type PlayerScene = __Infer<typeof PlayerScene>;
+
 export const QueuedEvent = __t.object("QueuedEvent", {
   id: __t.u64(),
   seq: __t.u64(),
@@ -256,6 +290,27 @@ export const RollLog = __t.object("RollLog", {
 });
 export type RollLog = __Infer<typeof RollLog>;
 
+export const Scene = __t.object("Scene", {
+  id: __t.u64(),
+  name: __t.string(),
+  imageUrl: __t.string(),
+  cellW: __t.f64(),
+  cellH: __t.f64(),
+  offsetX: __t.f64(),
+  offsetY: __t.f64(),
+  metresPerSquare: __t.f64(),
+});
+export type Scene = __Infer<typeof Scene>;
+
+export const SceneToken = __t.object("SceneToken", {
+  id: __t.u64(),
+  sceneId: __t.u64(),
+  creatureId: __t.u64(),
+  x: __t.f64(),
+  y: __t.f64(),
+});
+export type SceneToken = __Infer<typeof SceneToken>;
+
 export const SeedApplied = __t.object("SeedApplied", {
   name: __t.string(),
 });
@@ -267,6 +322,15 @@ export const Setting = __t.object("Setting", {
   label: __t.string(),
 });
 export type Setting = __Infer<typeof Setting>;
+
+export const Sighting = __t.object("Sighting", {
+  id: __t.u64(),
+  effectId: __t.u64(),
+  hiderId: __t.u64(),
+  viewerId: __t.u64(),
+  seen: __t.bool(),
+});
+export type Sighting = __Infer<typeof Sighting>;
 
 export const SkillDef = __t.object("SkillDef", {
   id: __t.u64(),
@@ -293,6 +357,19 @@ export const SkillInput = __t.object("SkillInput", {
 });
 export type SkillInput = __Infer<typeof SkillInput>;
 
+export const SkillRun = __t.object("SkillRun", {
+  id: __t.u64(),
+  creatureId: __t.u64(),
+  skillId: __t.u64(),
+  action: __t.string(),
+  targetId: __t.u64(),
+  branch: __t.string(),
+  step: __t.u32(),
+  vars: __t.string(),
+  requester: __t.identity(),
+});
+export type SkillRun = __Infer<typeof SkillRun>;
+
 export const SkillStatLink = __t.object("SkillStatLink", {
   id: __t.u64(),
   skillId: __t.u64(),
@@ -300,28 +377,6 @@ export const SkillStatLink = __t.object("SkillStatLink", {
   weight: __t.f64(),
 });
 export type SkillStatLink = __Infer<typeof SkillStatLink>;
-
-export const Effect = __t.object("Effect", {
-  id: __t.u64(),
-  creatureId: __t.u64(),
-  skillId: __t.u64(),
-  name: __t.string(),
-  mods: __t.string(),
-  hide: __t.string(),
-  lasts: __t.string(),
-  createdAt: __t.timestamp(),
-});
-export type Effect = __Infer<typeof Effect>;
-
-export const KnowledgeSeen = __t.object("KnowledgeSeen", {
-  id: __t.u64(),
-  creatureId: __t.u64(),
-  key: __t.string(),
-  openedAt: __t.timestamp(),
-  recalled: __t.bool(),
-  checkedAt: __t.timestamp(),
-});
-export type KnowledgeSeen = __Infer<typeof KnowledgeSeen>;
 
 export const SmQueue = __t.object("SmQueue", {});
 export type SmQueue = __Infer<typeof SmQueue>;
@@ -368,12 +423,18 @@ export type VisibleCreatures = __Infer<typeof VisibleCreatures>;
 export const VisibleEncounters = __t.object("VisibleEncounters", {});
 export type VisibleEncounters = __Infer<typeof VisibleEncounters>;
 
-export const VisibleMap = __t.object("VisibleMap", {});
-export type VisibleMap = __Infer<typeof VisibleMap>;
-
 export const VisibleParticipants = __t.object("VisibleParticipants", {});
 export type VisibleParticipants = __Infer<typeof VisibleParticipants>;
 
+export const VisiblePlayerScenes = __t.object("VisiblePlayerScenes", {});
+export type VisiblePlayerScenes = __Infer<typeof VisiblePlayerScenes>;
+
 export const VisibleRolls = __t.object("VisibleRolls", {});
 export type VisibleRolls = __Infer<typeof VisibleRolls>;
+
+export const VisibleSceneTokens = __t.object("VisibleSceneTokens", {});
+export type VisibleSceneTokens = __Infer<typeof VisibleSceneTokens>;
+
+export const VisibleScenes = __t.object("VisibleScenes", {});
+export type VisibleScenes = __Infer<typeof VisibleScenes>;
 

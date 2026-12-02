@@ -26,13 +26,58 @@ export const setting = table(
   }
 );
 
-/** The battle map. A single row with id 0. */
+/** The old single battle map. Read once to make the first scene. */
 export const mapState = table(
   { name: 'map_state' },
   {
     id: t.u32().primaryKey(),
     imageUrl: t.string(),
     gridSize: t.u32(),
+  }
+);
+
+/** A map. The grid is cellW × cellH pixels, starting at offsetX, offsetY. */
+export const scene = table(
+  { name: 'scene' },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    name: t.string(),
+    imageUrl: t.string(),
+    cellW: t.f64(),
+    cellH: t.f64(),
+    offsetX: t.f64(),
+    offsetY: t.f64(),
+    metresPerSquare: t.f64(),
+  }
+);
+
+/** A token on a scene. Each scene keeps its own; a creature can be on several. */
+export const sceneToken = table(
+  {
+    name: 'scene_token',
+    indexes: [
+      { accessor: 'byScene', algorithm: 'btree', columns: ['sceneId'] },
+      { accessor: 'byCreature', algorithm: 'btree', columns: ['creatureId'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    sceneId: t.u64(),
+    creatureId: t.u64(),
+    x: t.f64(),
+    y: t.f64(),
+  }
+);
+
+/** The scene each person is in. */
+export const playerScene = table(
+  {
+    name: 'player_scene',
+    indexes: [{ accessor: 'byScene', algorithm: 'btree', columns: ['sceneId'] }],
+  },
+  {
+    identity: t.identity().primaryKey(),
+    sceneId: t.u64(),
   }
 );
 
@@ -151,6 +196,7 @@ export const creature = table(
     stamina: t.f64(),
     maxStamina: t.f64(),
     ap: t.f64(),
+    /** Unused since scenes (scene_token). */
     onMap: t.bool(),
     mapX: t.f64(),
     mapY: t.f64(),
@@ -535,6 +581,9 @@ const spacetimedb = schema({
   player,
   setting,
   mapState,
+  scene,
+  sceneToken,
+  playerScene,
   statDef,
   skillDef,
   skillStatLink,

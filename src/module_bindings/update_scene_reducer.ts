@@ -11,5 +11,12 @@ import {
 } from "spacetimedb";
 
 export default {
-  rollId: __t.u64(),
+  sceneId: __t.u64(),
+  name: __t.string(),
+  imageUrl: __t.string(),
+  cellW: __t.f64(),
+  cellH: __t.f64(),
+  offsetX: __t.f64(),
+  offsetY: __t.f64(),
+  metresPerSquare: __t.f64(),
 };

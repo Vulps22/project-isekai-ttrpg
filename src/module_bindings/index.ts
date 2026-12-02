@@ -41,16 +41,19 @@ import ClaimSmReducer from "./claim_sm_reducer";
 import ClearNotificationsReducer from "./clear_notifications_reducer";
 import CreateCharacterReducer from "./create_character_reducer";
 import CreateNoteReducer from "./create_note_reducer";
+import CreateSceneReducer from "./create_scene_reducer";
 import CreateSkillReducer from "./create_skill_reducer";
 import CreateStatReducer from "./create_stat_reducer";
 import CreateTitleReducer from "./create_title_reducer";
 import DeleteCreatureReducer from "./delete_creature_reducer";
 import DeleteLoreReducer from "./delete_lore_reducer";
 import DeleteNoteReducer from "./delete_note_reducer";
+import DeleteSceneReducer from "./delete_scene_reducer";
 import DeleteSkillReducer from "./delete_skill_reducer";
 import DeleteStatReducer from "./delete_stat_reducer";
 import DeleteTitleReducer from "./delete_title_reducer";
 import DismissNotificationReducer from "./dismiss_notification_reducer";
+import EndCreatureEffectReducer from "./end_creature_effect_reducer";
 import EndEncounterReducer from "./end_encounter_reducer";
 import FateRollReducer from "./fate_roll_reducer";
 import GenerateCreatureReducer from "./generate_creature_reducer";
@@ -60,6 +63,7 @@ import NextTurnReducer from "./next_turn_reducer";
 import PlaceTokenReducer from "./place_token_reducer";
 import PushQueueReducer from "./push_queue_reducer";
 import QueueEventReducer from "./queue_event_reducer";
+import RecallKnowledgeReducer from "./recall_knowledge_reducer";
 import RecordKillReducer from "./record_kill_reducer";
 import RemovePlayerReducer from "./remove_player_reducer";
 import RemoveTokenReducer from "./remove_token_reducer";
@@ -67,16 +71,15 @@ import RespondRequestReducer from "./respond_request_reducer";
 import ReviveWithLuckReducer from "./revive_with_luck_reducer";
 import SaveLoreReducer from "./save_lore_reducer";
 import SendMessageReducer from "./send_message_reducer";
-import EndCreatureEffectReducer from "./end_creature_effect_reducer";
-import RecallKnowledgeReducer from "./recall_knowledge_reducer";
+import SendToSceneReducer from "./send_to_scene_reducer";
 import SetDisadvantageReducer from "./set_disadvantage_reducer";
-import SetMapReducer from "./set_map_reducer";
 import SetPoolsReducer from "./set_pools_reducer";
 import SetSettingReducer from "./set_setting_reducer";
 import SetSkillLinksReducer from "./set_skill_links_reducer";
 import SetSmReducer from "./set_sm_reducer";
 import StartEncounterReducer from "./start_encounter_reducer";
 import UpdateCreatureInfoReducer from "./update_creature_info_reducer";
+import UpdateSceneReducer from "./update_scene_reducer";
 import UpdateSkillReducer from "./update_skill_reducer";
 import UpdateStatReducer from "./update_stat_reducer";
 import UpdateTitleReducer from "./update_title_reducer";
@@ -89,12 +92,12 @@ import UseSkillReducer from "./use_skill_reducer";
 import MyAppraisalsRow from "./my_appraisals_table";
 import MyArticlesRow from "./my_articles_table";
 import MyChannelsRow from "./my_channels_table";
+import MyEffectsRow from "./my_effects_table";
+import MyKnowledgeRow from "./my_knowledge_table";
 import MyMessagesRow from "./my_messages_table";
 import MyNotesRow from "./my_notes_table";
 import MyNotificationsRow from "./my_notifications_table";
 import MyPermissionsRow from "./my_permissions_table";
-import MyEffectsRow from "./my_effects_table";
-import MyKnowledgeRow from "./my_knowledge_table";
 import MyRequestsRow from "./my_requests_table";
 import PlayerRow from "./player_table";
 import SettingRow from "./setting_table";
@@ -107,9 +110,11 @@ import VisibleCreatureSkillsRow from "./visible_creature_skills_table";
 import VisibleCreatureStatsRow from "./visible_creature_stats_table";
 import VisibleCreaturesRow from "./visible_creatures_table";
 import VisibleEncountersRow from "./visible_encounters_table";
-import VisibleMapRow from "./visible_map_table";
 import VisibleParticipantsRow from "./visible_participants_table";
+import VisiblePlayerScenesRow from "./visible_player_scenes_table";
 import VisibleRollsRow from "./visible_rolls_table";
+import VisibleSceneTokensRow from "./visible_scene_tokens_table";
+import VisibleScenesRow from "./visible_scenes_table";
 
 /** Type-only namespace exports for generated type groups. */
 
@@ -205,6 +210,20 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyChannelsRow),
+  myEffects: __table({
+    name: 'my_effects',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyEffectsRow),
+  myKnowledge: __table({
+    name: 'my_knowledge',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyKnowledgeRow),
   myMessages: __table({
     name: 'my_messages',
     indexes: [
@@ -233,20 +252,6 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyPermissionsRow),
-  myEffects: __table({
-    name: 'my_effects',
-    indexes: [
-    ],
-    constraints: [
-    ],
-  }, MyEffectsRow),
-  myKnowledge: __table({
-    name: 'my_knowledge',
-    indexes: [
-    ],
-    constraints: [
-    ],
-  }, MyKnowledgeRow),
   myRequests: __table({
     name: 'my_requests',
     indexes: [
@@ -289,13 +294,6 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, VisibleEncountersRow),
-  visibleMap: __table({
-    name: 'visible_map',
-    indexes: [
-    ],
-    constraints: [
-    ],
-  }, VisibleMapRow),
   visibleParticipants: __table({
     name: 'visible_participants',
     indexes: [
@@ -303,6 +301,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, VisibleParticipantsRow),
+  visiblePlayerScenes: __table({
+    name: 'visible_player_scenes',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisiblePlayerScenesRow),
   visibleRolls: __table({
     name: 'visible_rolls',
     indexes: [
@@ -310,6 +315,20 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, VisibleRollsRow),
+  visibleSceneTokens: __table({
+    name: 'visible_scene_tokens',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleSceneTokensRow),
+  visibleScenes: __table({
+    name: 'visible_scenes',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleScenesRow),
 });
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
@@ -321,16 +340,19 @@ const reducersSchema = __reducers(
   __reducerSchema("clear_notifications", ClearNotificationsReducer),
   __reducerSchema("create_character", CreateCharacterReducer),
   __reducerSchema("create_note", CreateNoteReducer),
+  __reducerSchema("create_scene", CreateSceneReducer),
   __reducerSchema("create_skill", CreateSkillReducer),
   __reducerSchema("create_stat", CreateStatReducer),
   __reducerSchema("create_title", CreateTitleReducer),
   __reducerSchema("delete_creature", DeleteCreatureReducer),
   __reducerSchema("delete_lore", DeleteLoreReducer),
   __reducerSchema("delete_note", DeleteNoteReducer),
+  __reducerSchema("delete_scene", DeleteSceneReducer),
   __reducerSchema("delete_skill", DeleteSkillReducer),
   __reducerSchema("delete_stat", DeleteStatReducer),
   __reducerSchema("delete_title", DeleteTitleReducer),
   __reducerSchema("dismiss_notification", DismissNotificationReducer),
+  __reducerSchema("end_creature_effect", EndCreatureEffectReducer),
   __reducerSchema("end_encounter", EndEncounterReducer),
   __reducerSchema("fate_roll", FateRollReducer),
   __reducerSchema("generate_creature", GenerateCreatureReducer),
@@ -340,6 +362,7 @@ const reducersSchema = __reducers(
   __reducerSchema("place_token", PlaceTokenReducer),
   __reducerSchema("push_queue", PushQueueReducer),
   __reducerSchema("queue_event", QueueEventReducer),
+  __reducerSchema("recall_knowledge", RecallKnowledgeReducer),
   __reducerSchema("record_kill", RecordKillReducer),
   __reducerSchema("remove_player", RemovePlayerReducer),
   __reducerSchema("remove_token", RemoveTokenReducer),
@@ -347,16 +370,15 @@ const reducersSchema = __reducers(
   __reducerSchema("revive_with_luck", ReviveWithLuckReducer),
   __reducerSchema("save_lore", SaveLoreReducer),
   __reducerSchema("send_message", SendMessageReducer),
-  __reducerSchema("end_creature_effect", EndCreatureEffectReducer),
-  __reducerSchema("recall_knowledge", RecallKnowledgeReducer),
+  __reducerSchema("send_to_scene", SendToSceneReducer),
   __reducerSchema("set_disadvantage", SetDisadvantageReducer),
-  __reducerSchema("set_map", SetMapReducer),
   __reducerSchema("set_pools", SetPoolsReducer),
   __reducerSchema("set_setting", SetSettingReducer),
   __reducerSchema("set_skill_links", SetSkillLinksReducer),
   __reducerSchema("set_sm", SetSmReducer),
   __reducerSchema("start_encounter", StartEncounterReducer),
   __reducerSchema("update_creature_info", UpdateCreatureInfoReducer),
+  __reducerSchema("update_scene", UpdateSceneReducer),
   __reducerSchema("update_skill", UpdateSkillReducer),
   __reducerSchema("update_stat", UpdateStatReducer),
   __reducerSchema("update_title", UpdateTitleReducer),

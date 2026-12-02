@@ -12,8 +12,11 @@ import {
 
 export default __t.row({
   id: __t.u64().primaryKey(),
-  encounterId: __t.u64().name("encounter_id"),
-  creatureId: __t.u64().name("creature_id"),
-  skillId: __t.u64().name("skill_id"),
-  at: __t.timestamp(),
+  name: __t.string(),
+  imageUrl: __t.string().name("image_url"),
+  cellW: __t.f64().name("cell_w"),
+  cellH: __t.f64().name("cell_h"),
+  offsetX: __t.f64().name("offset_x"),
+  offsetY: __t.f64().name("offset_y"),
+  metresPerSquare: __t.f64().name("metres_per_square"),
 });

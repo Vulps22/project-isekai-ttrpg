@@ -10,10 +10,7 @@ import {
   type Infer as __Infer,
 } from "spacetimedb";
 
-export default __t.row({
-  id: __t.u64().primaryKey(),
-  encounterId: __t.u64().name("encounter_id"),
-  creatureId: __t.u64().name("creature_id"),
-  speedRoll: __t.u32().name("speed_roll"),
-  order: __t.u32(),
-});
+export default {
+  name: __t.string(),
+  imageUrl: __t.string(),
+};
