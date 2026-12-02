@@ -73,7 +73,7 @@ describe('module', () => {
       test.withReducerTx(sm, ctx =>
         mod.setPools(ctx, { creatureId: c.id, hp: c.hp, maxHp: c.maxHp, mp: c.mp, maxMp: c.maxMp, stamina: 99, maxStamina: 99, ap: 99, alive: true })
       );
-      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill(name).id, targetId, note: '' }));
+      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill(name).id, action: '', choices: [], targetId, note: '' }));
     };
     for (let i = 0; i < 5; i++) press('Running');
     press('Punch', grub.id);
@@ -97,9 +97,9 @@ describe('module', () => {
 
   it('resolves an attack the defender chooses to take', () => {
     const { test, sm, pl, robert, skill } = setup(3);
-    test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Ogre', species: 'Ogre', level: 30, skillIds: [skill('Sword').id] }));
+    test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Ogre', species: 'Ogre', level: 30, skillIds: [skill('Swordcraft').id] }));
     const ogre = [...test.db.creature.iter()].find(c => c.name === 'Ogre')!;
-    test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: ogre.id, skillId: skill('Sword').id, targetId: robert.id, note: '' }));
+    test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: ogre.id, skillId: skill('Swordcraft').id, action: '', choices: [], targetId: robert.id, note: '' }));
     const req = [...test.db.request.iter()].find(r => r.kind === 'attack')!;
     expect(req.status).toBe('pending');
     // The pop-up goes to Robert's player.
@@ -115,15 +115,17 @@ describe('module', () => {
   it('offers Luck after a failed defence, and carries on to the hit when declined', () => {
     for (let seed = 1; seed < 20; seed++) {
       const { test, sm, pl, robert, skill } = setup(seed);
-      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Ogre', species: 'Ogre', level: 30, skillIds: [skill('Sword').id] }));
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Ogre', species: 'Ogre', level: 30, skillIds: [skill('Swordcraft').id] }));
       const ogre = [...test.db.creature.iter()].find(c => c.name === 'Ogre')!;
-      test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: ogre.id, skillId: skill('Sword').id, targetId: robert.id, note: '' }));
+      // Luck 40 can always reach a success, so it's always offered.
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'set_skill_level', creatureId: robert.id, otherId: 0n, defId: skill('Luck').id, amount: 40, text: '', applyNow: true }));
+      test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: ogre.id, skillId: skill('Swordcraft').id, action: '', choices: [], targetId: robert.id, note: '' }));
       const req = [...test.db.request.iter()].find(r => r.kind === 'attack')!;
       test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'defend', sections: [], targetLevel: 0 }));
       if (test.db.request.id.find(req.id)!.result === 'defended') continue;
       expect(test.db.request.id.find(req.id)!.result).toBe('defence failed');
       const luckReq = [...test.db.request.iter()].find(r => r.kind === 'luck')!;
-      expect(luckReq.note).toBe('defend');
+      expect(luckReq.note.split('|')[0]).toBe('defend');
       test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: luckReq.id, response: 'take', sections: [], targetLevel: 0 }));
       expect(test.db.request.id.find(luckReq.id)!.result).toBe('hit');
       expect(test.db.creature.id.find(robert.id)!.hp).toBeLessThan(10);
@@ -138,7 +140,7 @@ describe('module', () => {
     test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Imp', species: 'Imp', level: 5, skillIds: [skill('Fireball').id] }));
     const imp = [...test.db.creature.iter()].find(c => c.name === 'Imp')!;
     test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: imp.id, hp: 10, maxHp: 10, mp: 999, maxMp: 999, stamina: 10, maxStamina: 10, ap: 0, alive: true }));
-    test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: imp.id, skillId: skill('Fireball').id, targetId: robert.id, note: '' }));
+    test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: imp.id, skillId: skill('Fireball').id, action: '', choices: [], targetId: robert.id, note: '' }));
     const req = [...test.db.request.iter()].find(r => r.kind === 'attack' && r.targetId === robert.id)!;
     test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'take', sections: [], targetLevel: 0 }));
     expect(test.db.request.id.find(req.id)!.result).toBe('hit');
@@ -148,16 +150,18 @@ describe('module', () => {
 
   it('queues use XP outside an encounter, one event per skill, until pushed', () => {
     const { test, sm, pl, robert, skill } = setup();
+    test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
+    const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
     for (let i = 0; i < 3; i++) {
-      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Running').id, targetId: 0n, note: '' }));
+      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Punch').id, action: '', choices: [], targetId: grub.id, note: '' }));
     }
-    const running = () => [...test.db.creatureSkill.byCreatureSkill.filter([robert.id, skill('Running').id])][0];
-    expect(running().xp).toBe(0);
-    const queued = [...test.db.queuedEvent.iter()];
+    const punch = () => [...test.db.creatureSkill.byCreatureSkill.filter([robert.id, skill('Punch').id])][0];
+    expect(punch().xp).toBe(0);
+    const queued = [...test.db.queuedEvent.iter()].filter(e => e.defId === skill('Punch').id);
     expect(queued).toHaveLength(1);
     expect(queued[0].amount).toBe(3);
     test.withReducerTx(sm, ctx => mod.pushQueue(ctx, {}));
-    expect(running().xp).toBe(3);
+    expect(punch().xp).toBe(3);
   });
 
   it('breaks a Speed tie with Reaction XP', () => {
@@ -174,20 +178,33 @@ describe('module', () => {
     }
   });
 
-  it('runs Appraisal with permission: decline shares nothing but Fate still runs', () => {
+  it('runs Appraisal by consent: a decline shows nothing', () => {
     const { test, sm, pl, robert, skill } = setup();
     test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 3, skillIds: [] }));
     const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
-    test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: grub.id, skillId: skill('Appraisal').id, targetId: robert.id, note: '' }));
+    test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: grub.id, skillId: skill('Appraisal').id, action: '', choices: [], targetId: robert.id, note: '' }));
     const req = [...test.db.request.iter()].find(r => r.kind === 'appraisal')!;
     test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'no', sections: [], targetLevel: 0 }));
     const a = [...test.db.appraisal.iter()][0];
     expect(a.revealed).toEqual([]);
-    // Robert's Obscurity is 1: Fate 1..1 always beats it, so Grub perceives everything Appraisal allows.
-    expect(a.success).toBe(true);
-    expect(a.perceived).toEqual(['basics', 'stats']);
-    expect(JSON.parse(a.snapshot).skills).toBeUndefined();
-    expect(JSON.parse(a.snapshot).pools).toBeUndefined();
+    expect(a.perceived).toEqual([]);
+    expect(JSON.parse(a.snapshot)).toEqual({});
+    expect(test.db.skillRun.count()).toBe(0n);
+  });
+
+  it('runs Scrutinise: the Appraisal step, then a Fate against Obscurity for the rest', () => {
+    const { test, sm, pl, robert, skill } = setup();
+    test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 3, skillIds: [skill('Scrutinise').id] }));
+    const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
+    test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: grub.id, skillId: skill('Scrutinise').id, action: '', choices: [], targetId: robert.id, note: '' }));
+    const req = [...test.db.request.iter()].find(r => r.kind === 'appraisal')!;
+    test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'yes', sections: [], targetLevel: 0 }));
+    const [first, second] = [...test.db.appraisal.iter()].sort((x, y) => Number(x.id - y.id));
+    expect(first.revealed).toEqual(['basics']);
+    // Robert's Obscurity is 1: Fate 1..1 always wins.
+    expect(second.perceived).toEqual(['stats', 'pools', 'titles', 'level']);
+    expect(JSON.parse(second.snapshot).skills).toBeUndefined();
+    expect(test.db.skillRun.count()).toBe(0n);
   });
 
   it('lets Luck rescue a failed roll, and SM disadvantage fail the next', () => {
@@ -238,11 +255,11 @@ describe('module', () => {
 
   it('queues a grant before skill XP for a skill the creature lacks', () => {
     const { test, sm, robert, skill } = setup();
-    test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'award_skill_xp', creatureId: robert.id, otherId: 0n, defId: skill('Sword').id, amount: 50, text: '', applyNow: false }));
+    test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'award_skill_xp', creatureId: robert.id, otherId: 0n, defId: skill('Swordcraft').id, amount: 50, text: '', applyNow: false }));
     const queued = [...test.db.queuedEvent.iter()].sort((a, b) => Number(a.seq - b.seq)).map(q => q.kind);
     expect(queued).toEqual(['grant_skill', 'award_skill_xp']);
     // A second award doesn't add a second grant.
-    test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'award_skill_xp', creatureId: robert.id, otherId: 0n, defId: skill('Sword').id, amount: 5, text: '', applyNow: false }));
+    test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'award_skill_xp', creatureId: robert.id, otherId: 0n, defId: skill('Swordcraft').id, amount: 5, text: '', applyNow: false }));
     expect([...test.db.queuedEvent.iter()].filter(q => q.kind === 'grant_skill').length).toBe(1);
   });
 
@@ -311,39 +328,43 @@ describe('module', () => {
       expect(() => test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 100, y: 0 }))).toThrow(/can't move/);
       expect(test.db.creature.id.find(robert.id)!.mapX).toBe(50);
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'remove_skill', creatureId: robert.id, otherId: 0n, defId: skill('Body').id, amount: 0, text: '', applyNow: true }));
-      expect(() => test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Running').id, targetId: 0n, note: '' }))).toThrow(/can't act/);
+      expect(() => test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Running').id, action: '', choices: [], targetId: 0n, note: '' }))).toThrow(/can't act/);
     });
 
-    it('spreads Fireball over an area as it levels', () => {
+    it('spreads Fireball over the radius chosen, up to its level', () => {
       const { test, sm, skill } = setup();
       test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Mage', species: 'Elf', level: 5, skillIds: [skill('Fireball').id] }));
+      const mage = [...test.db.creature.iter()].find(c => c.name === 'Mage')!;
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'set_skill_level', creatureId: mage.id, otherId: 0n, defId: skill('Fireball').id, amount: 5, text: '', applyNow: true }));
       for (const n of ['A', 'B', 'Far']) test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: n, species: 'Goblin', level: 1, skillIds: [] }));
       const by = (n: string) => [...test.db.creature.iter()].find(c => c.name === n)!;
       const place = (n: string, x: number) => { const id = by(n).id; test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: id, x, y: 0 })); };
       place('Mage', 0); place('A', 500); place('B', 550); place('Far', 800);
-      const fire = (level: number) => {
-        const mageId = by('Mage').id;
-        const aId = by('A').id;
-        test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'set_skill_level', creatureId: mageId, otherId: 0n, defId: skill('Fireball').id, amount: level, text: '', applyNow: true }));
+      const fire = (radius: number) => {
         const m = by('Mage');
         test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: m.id, hp: m.hp, maxHp: m.maxHp, mp: 999, maxMp: 999, stamina: m.stamina, maxStamina: m.maxStamina, ap: 99, alive: true }));
         const before = test.db.request.count();
-        test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: m.id, skillId: skill('Fireball').id, targetId: aId, note: '' }));
+        const aId = by('A').id;
+        test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: m.id, skillId: skill('Fireball').id, action: '', choices: [radius], targetId: aId, note: '' }));
         return [...test.db.request.iter()].filter(r => r.kind === 'attack').slice(Number(before)).map(r => test.db.creature.id.find(r.targetId)!.name).sort();
       };
-      // Level 4: radius 0, just the target. Level 5: radius 1 square (50px), catches B. Far is 6 squares off.
-      expect(fire(4)).toEqual(['A']);
-      expect(fire(5)).toEqual(['A', 'B']);
-      // Mana came off: level × mana_cost_per_level.
-      expect(by('Mage').mp).toBe(999 - 5);
+      // A square is 1.5 m. B is one square from A, Far six.
+      expect(fire(0)).toEqual(['A']);
+      expect(fire(3)).toEqual(['A', 'B']);
+      // 1 MP per metre of radius.
+      expect(by('Mage').mp).toBe(999 - 3);
+      // No bigger than the Fireball level.
+      expect(() => fire(6)).toThrow(/radius must be from 0 to 5/);
     });
 
-    it('opens a Telepathy link only the two ends can use', () => {
+    it('forms a permanent mind link, with consent, only the two ends can use', () => {
       const { test, sm, pl, robert, skill } = setup();
       test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Telepathy').id, amount: 1, text: '', applyNow: true }));
       test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
       const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
-      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Telepathy').id, targetId: grub.id, note: '' }));
+      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Telepathy').id, action: 'Mind link', choices: [], targetId: grub.id, note: '' }));
+      const ask = [...test.db.request.iter()].find(r => r.kind === 'link')!;
+      test.withReducerTx(sm, ctx => mod.respondRequest(ctx, { requestId: ask.id, response: 'yes', sections: [], targetLevel: 0 }));
       const ch = [...test.db.channel.iter()][0];
       expect([ch.aId, ch.bId]).toEqual([robert.id, grub.id]);
       test.withReducerTx(pl, ctx => mod.sendMessage(ctx, { channelId: ch.id, fromId: robert.id, text: 'Can you hear me?' }));
@@ -481,12 +502,12 @@ describe('module', () => {
 
     it('keeps a skill the creature already had when a title granting it goes', () => {
       const { test, sm, robert, skill } = setup();
-      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Sword').id, amount: 4, text: '', applyNow: true }));
-      test.withReducerTx(sm, ctx => mod.createTitle(ctx, { input: { name: 'Knight', description: '', yaml: 'skills: [Sword]' } }));
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Swordcraft').id, amount: 4, text: '', applyNow: true }));
+      test.withReducerTx(sm, ctx => mod.createTitle(ctx, { input: { name: 'Knight', description: '', yaml: 'skills: [Swordcraft]' } }));
       const ev = (kind: string) => test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind, creatureId: robert.id, otherId: 0n, defId: 0n, amount: 0, text: 'Knight', applyNow: true }));
       ev('grant_title');
       ev('remove_title');
-      expect([...test.db.creatureSkill.byCreature.filter(robert.id)].find(r => r.skillId === skill('Sword').id)?.level).toBe(4);
+      expect([...test.db.creatureSkill.byCreature.filter(robert.id)].find(r => r.skillId === skill('Swordcraft').id)?.level).toBe(4);
     });
 
     it('follows title edits, renames and deletes on creatures holding it', () => {

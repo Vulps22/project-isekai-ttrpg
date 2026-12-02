@@ -56,6 +56,7 @@ export function newCreature(ctx: Ctx, info: CreatureInfo, owner: Identity | unde
     reviveTried: false,
     luckBonus: 0,
     disadvantage: false,
+    moved: 0,
   });
   for (const stat of [...ctx.db.statDef.iter()]) {
     ctx.db.creatureStat.insert({ id: 0n, creatureId: c.id, statId: stat.id, xp: 0, level: 1 });

@@ -33,51 +33,57 @@ interface SeedSkill {
 const attack = (roll: string, type: string) => `on_use:\n  - attack:\n      roll: "${roll}"\n      type: ${type}\n`;
 const MANA = 'costs:\n  mana: level * setting.mana_cost_per_level\n';
 const STAMINA = 'costs:\n  stamina: level * setting.stamina_cost_per_level\n';
+const FATE_SM = 'on_use:\n  - fate:\n      against: sm\nxp: if(success, challenge, challenge / 2)\n';
 
 const SKILLS: SeedSkill[] = [
   // The senses and body every new character starts with. Without them you see and do nothing.
   { name: 'Sight', description: 'See the map, the turn order and the Fate log', starter: true, feeds: ['Awareness'],
-    yaml: 'grants:\n  - table.map\n  - table.encounter\n  - table.fate_log\n' },
-  { name: 'Body', description: 'Move, act and speak', starter: true, feeds: [],
-    yaml: 'grants:\n  - entity.self.move\n  - entity.self.act\n  - entity.self.speak\n' },
+    yaml: 'grants:\n  - table.map\n  - table.encounter\n  - table.fate_log\n  - entity.sheet.basics.species\n  - entity.sheet.basics.age\n  - entity.sheet.pools.health\n' },
+  { name: 'Body', description: 'Move, act and speak, and have HP and Stamina', starter: true, feeds: [],
+    yaml: 'grants:\n  - entity.self.move\n  - entity.self.act\n  - entity.self.speak\n  - entity.pools.hp\n  - entity.pools.stamina\n' },
   { name: 'Memory', description: 'Keep notes and recall what you know', starter: true, feeds: ['Intelligence'],
-    yaml: 'grants:\n  - table.notes\n  - table.knowledge\n  - knowledge.rules.*\n' },
+    yaml: 'grants:\n  - table.notes\n  - table.knowledge\n  - knowledge.rules.*\nhooks:\n  - memory\nxp: if(success, staleness, 0)\n' },
+  { name: 'Perfect Recall', description: 'Never forget', feeds: ['Intelligence'], yaml: 'hooks:\n  - recall\n' },
   { name: 'Luck', description: 'After a failed Fate roll, try to bring the number down', starter: true, feeds: [],
     yaml: 'hooks:\n  - luck\n' },
   { name: 'Reaction', description: 'Sets turn order, and defends against attacks', starter: true, feeds: ['Agility', 'Intelligence'],
     yaml: 'hooks:\n  - defend\n  - initiative\n' },
   { name: 'Appraisal', description: "Read your own status window, and ask to see another creature's", starter: true, feeds: ['Awareness'],
-    yaml: 'grants:\n  - entity.sheet.*\ncosts:\n  ap: 1\non_use:\n  - reveal:\n      show: [basics, stats]\n      ask_target: true\n' },
-  { name: 'Insight', description: 'Covertly read a whole status window', feeds: ['Awareness'],
-    yaml: 'grants:\n  - entity.xp.fractions\ncosts:\n  ap: 0\non_use:\n  - reveal:\n      show: [basics, pools, stats, skills, xp]\n      covert: true\n' },
-  { name: 'Running', description: 'Run. Costs Stamina', starter: true, feeds: ['Agility'],
-    yaml: 'item: Legs\ntarget: none\n' + STAMINA + 'on_use:\n  - ask_sm\n' },
-  { name: 'Sneak', description: 'Move quietly and stay out of sight', feeds: ['Obscurity'], yaml: 'on_use:\n  - ask_sm\n' },
+    yaml: 'grants:\n  - entity.sheet.*\ncosts:\n  ap: 1\non_use:\n  - reveal:\n      show: [basics]\n      ask_target: true\n' },
+  { name: 'Scrutinise', description: "See what a creature isn't making obvious", feeds: ['Awareness'],
+    yaml: 'on_use:\n  - reveal:\n      show: [basics]\n      ask_target: true\n  - fate:\n      against: target.obscurity\n  - reveal:\n      show: [stats, pools, titles, level]\n' },
+  { name: 'Insight', description: 'Covertly see what a creature can do and carries', feeds: ['Awareness'],
+    yaml: 'grants:\n  - entity.xp.fractions\ncosts:\n  ap: 0\non_use:\n  - fate:\n      against: target.obscurity\n      covert: true\n  - reveal:\n      show: [actions, skills, items]\n      covert: true\nxp: if(success, target.obscurity, 0)\n' },
+  { name: 'Running', description: 'Move twice as far this turn, for half the Stamina', starter: true, feeds: ['Agility'],
+    yaml: 'item: Legs\ntarget: none\non_use:\n  - effect:\n      move_limit: 2\n      move_cost: 0.5\n      lasts: turn\nxp: distance\n' },
+  { name: 'Sneak', description: 'Slip past unseen', feeds: ['Obscurity', 'Agility'],
+    yaml: 'target: none\n' + STAMINA + 'on_use:\n  - effect:\n      hide: skill\n      lasts: sm\nxp: target.awareness\n' },
   { name: 'Invisibility', description: 'Turn invisible', feeds: ['Obscurity', 'Intelligence'],
-    yaml: 'target: self\n' + MANA + 'on_use:\n  - ask_sm\n' },
-  { name: 'Shield Block', description: 'Block a hit with a shield', feeds: ['Resistance', 'Strength'],
-    yaml: 'item: Shield\non_use:\n  - ask_sm\n' },
-  { name: 'Punch', description: 'Hit someone with your fist', starter: true, feeds: ['Strength'],
-    yaml: 'item: Fists\n' + attack('{stat.strength}d{level}', 'physical') },
-  { name: 'Sword', description: 'Swing a sword', feeds: ['Strength', 'Agility'],
-    yaml: 'item: Sword\n' + attack('{stat.strength}d{level}', 'physical') },
-  { name: 'Fireball', description: 'Throw a ball of fire. It hits a wider area at higher levels', feeds: ['Intelligence'],
-    yaml: 'target: area(floor(level / 5))\n' + MANA + attack('{stat.intelligence}d{level}', 'heat') },
-  { name: 'Telepathy', description: 'Talk to another creature mind to mind', feeds: ['Intelligence', 'Charisma'],
-    yaml: 'grants:\n  - table.messaging\n' + MANA + 'on_use:\n  - message:\n      minutes: level * 5\n' },
-  { name: 'Cooking', description: 'Cook food', feeds: ['Intelligence', 'Agility'],
-    yaml: 'target: none\non_use:\n  - ask_sm\n' },
-  { name: 'Lockpicking', description: 'Open a lock without the key', feeds: ['Agility', 'Intelligence'],
-    yaml: 'item: Lockpicks\ntarget: none\non_use:\n  - ask_sm\n' },
+    yaml: 'target: none\ncosts:\n  ap: 1\n  mana: level\non_use:\n  - effect:\n      obscurity: 1 + level / 10\n      hide: obscurity\n      lasts: sm\nxp: target.awareness\n' },
+  { name: 'Shield Block', description: 'Raise your shield as you defend', feeds: ['Strength', 'Agility', 'Resistance'],
+    yaml: 'item: Shield\ndefence: true\ncosts:\n  ap: level\n  stamina: level * setting.stamina_cost_per_level\nxp: if(success, attack, 0)\n' },
+  { name: 'Punch', description: 'Hit someone with your fist', starter: true, feeds: ['Strength', 'Agility'],
+    yaml: 'item: Fists\n' + STAMINA + attack('{stat.strength}d{level}', 'physical') },
+  { name: 'Swordcraft', description: 'Attack with a bladed weapon', feeds: ['Strength', 'Agility'],
+    yaml: 'item: Sword\n' + STAMINA + attack('{stat.strength}d{level}', 'physical (slashing)') },
+  { name: 'Fireball', description: 'Throw a ball of fire that burns everything in its blast', feeds: ['Intelligence'],
+    yaml: 'choose:\n  radius:\n    min: 0\n    max: level\ntarget: area(radius)\ncosts:\n  ap: 1\n  mana: radius\n' + attack('{stat.intelligence}d{level}', 'magic (fire)') + 'xp: damage\n' },
+  { name: 'Telepathy', description: 'Read minds, or form a mind link', feeds: ['Intelligence', 'Awareness'],
+    yaml: 'grants:\n  - table.messaging\nactions:\n  Mind reading:\n    costs:\n      mana: level\n    on_use:\n      - fate:\n          against: target.obscurity\n          covert: true\n      - ask_sm\n  Mind link:\n    costs:\n      mana: level\n    on_use:\n      - link:\n          max: max(1, ceil(log2(level)))\n' },
+  { name: 'Cooking', description: 'Cook food', feeds: ['Intelligence', 'Agility'], yaml: 'target: none\n' + FATE_SM },
+  { name: 'Lockpicking', description: 'Open a lock without the key', feeds: ['Agility', 'Intelligence'], yaml: 'item: Lockpicks\ntarget: none\n' + FATE_SM },
   { name: 'Paralysis', description: 'A condition: the creature cannot move', feeds: [],
     yaml: 'revokes:\n  - entity.self.move\n' },
   ...['Heat', 'Cold', 'Lightning', 'Holy', 'Unholy', 'Poison', 'Physical', 'Mental'].map(el => ({
     name: `${el} Resistance`,
     description: el === 'Poison' ? 'Resist poison and disease' : `Resist ${el.toLowerCase()} attacks`,
     feeds: ['Resistance'],
-    yaml: `hooks:\n  - resist: ${el.toLowerCase()}\n`,
+    yaml: `hooks:\n  - resist: ${el.toLowerCase()}\n${el === 'Heat' ? '  - resist: fire\n' : ''}xp: if(fraction <= 0.5, absorbed, 0)\n`,
   })),
 ];
+
+/** Built-in skills that were renamed: old name to new. */
+const RENAMED: Record<string, string> = { Sword: 'Swordcraft' };
 
 /** The YAML a pre-YAML skill means, from its old columns. */
 export function legacyYaml(ctx: Ctx, d: {
@@ -235,6 +241,19 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     ctx.db.skillDef.id.update({ ...def, ...summaryOf(yaml), yaml });
   }
 
+  // The skills plan (2026-12-02): built-in skills get the YAML that drives the knowledgebase pages.
+  for (const def of [...ctx.db.skillDef.iter()]) {
+    const key = `skills-v2:${def.id}`;
+    if (ctx.db.seedApplied.name.find(key)) continue;
+    ctx.db.seedApplied.insert({ name: key });
+    const name = RENAMED[def.name] ?? def.name;
+    const seed = seedByName.get(name);
+    if (!seed) continue;
+    ctx.db.skillDef.id.update({ ...def, name, description: seed.description, ...summaryOf(seed.yaml), yaml: seed.yaml });
+    existing.add(name);
+    ctx.db.seedApplied.insert({ name });
+  }
+
   for (const s of SKILLS) {
     if (ctx.db.seedApplied.name.find(s.name)) continue;
     ctx.db.seedApplied.insert({ name: s.name });
@@ -255,6 +274,7 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     ctx.db.seedApplied.insert({ name: `desc-plain:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `xp-fractions:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `kb-rules:${skill.id}` });
+    ctx.db.seedApplied.insert({ name: `skills-v2:${skill.id}` });
     for (const stat of s.feeds) {
       const statId = statIds.get(stat);
       if (statId !== undefined) ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId, weight: 1 });

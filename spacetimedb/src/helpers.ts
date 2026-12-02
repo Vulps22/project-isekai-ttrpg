@@ -29,6 +29,10 @@ export const DEFAULT_SETTINGS: Record<string, [number, string]> = {
   ap_cost_per_level: [1, 'AP an action costs per level of the skill'],
   mana_cost_per_level: [1, 'MP a mana skill costs per level'],
   stamina_cost_per_level: [1, 'Stamina a stamina skill costs per level'],
+  metres_per_square: [1.5, 'Metres one map grid square is'],
+  move_ap: [1, 'AP a move costs in an encounter'],
+  move_stamina_per_metre: [1, 'Stamina each metre of movement costs in an encounter'],
+  staleness_per_day: [1, 'How much staleness a knowledge entry gains each day it stays unopened'],
 };
 
 export function getSetting(ctx: Ctx, key: string): number {
@@ -194,8 +198,30 @@ export function statLevel(ctx: Ctx, creatureId: bigint, statId: bigint | undefin
   return creatureStatRow(ctx, creatureId, statId)?.level ?? 1;
 }
 
+/** A creature's level in the stat with this role, after any effects on it (Invisibility). */
 export function statLevelByRole(ctx: Ctx, creatureId: bigint, role: string): number {
-  return statLevel(ctx, creatureId, statByRole(ctx, role)?.id);
+  const base = statLevel(ctx, creatureId, statByRole(ctx, role)?.id);
+  const mult = effectMod(ctx, creatureId, role);
+  return mult === 1 ? base : Math.max(1, Math.floor(base * mult));
+}
+
+/** The product of every effect's multiplier for this key on a creature (1 with none). */
+export function effectMod(ctx: Ctx, creatureId: bigint, key: string): number {
+  let mult = 1;
+  for (const e of ctx.db.effect.byCreature.filter(creatureId)) {
+    const v = (JSON.parse(e.mods || '{}') as Record<string, number>)[key];
+    if (typeof v === 'number' && Number.isFinite(v)) mult *= v;
+  }
+  return mult;
+}
+
+/** End an effect and forget who spotted the creature under it. */
+export function endEffect(ctx: Ctx, effectId: bigint, quiet = false) {
+  const e = ctx.db.effect.id.find(effectId);
+  if (!e) return;
+  for (const s of [...ctx.db.sighting.byHider.filter(e.creatureId)]) if (s.effectId === effectId) ctx.db.sighting.id.delete(s.id);
+  ctx.db.effect.id.delete(effectId);
+  if (!quiet) notifyCreature(ctx, e.creatureId, `${e.name} ends.`);
 }
 
 /** A creature's level in a skill (0 if it doesn't have it). */
@@ -348,6 +374,7 @@ export function nextSeq(ctx: Ctx) {
 
 /** Use XP waits in the queue. Repeat uses of a skill add to the one waiting event. */
 export function queueUseXp(ctx: Ctx, creatureId: bigint, skillId: bigint, amount: number) {
+  if (!(amount > 0)) return;
   const waiting = [...ctx.db.queuedEvent.iter()].find(
     e => e.kind === 'award_skill_xp' && e.text === 'use' && e.creatureId === creatureId && e.defId === skillId
   );

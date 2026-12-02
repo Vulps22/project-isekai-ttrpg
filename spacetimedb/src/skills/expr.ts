@@ -1,7 +1,8 @@
 /**
  * A tiny, safe maths language for skill YAML: numbers, + - * / %, brackets,
- * names (`level`, `stat.strength`) and a few functions (min, max, floor, ceil,
- * round, abs). No eval, nothing else reachable.
+ * comparisons (< <= > >= == !=, giving 1 or 0), names (`level`, `stat.strength`)
+ * and a few functions (min, max, floor, ceil, round, abs, log2, if). No eval, nothing
+ * else reachable.
  */
 
 export type Vars = (name: string) => number | undefined;
@@ -15,6 +16,8 @@ const FUNCS: Record<string, (...a: number[]) => number> = {
   ceil: Math.ceil,
   round: Math.round,
   abs: Math.abs,
+  if: (c, a, b) => (c ? a : b ?? 0),
+  log2: Math.log2,
 };
 
 function tokenize(src: string): Tok[] {
@@ -35,7 +38,9 @@ function tokenize(src: string): Tok[] {
       i += m[0].length;
       continue;
     }
-    if ('+-*/%(),'.includes(ch)) { out.push({ k: 'op', v: ch }); i++; continue; }
+    const two = src.slice(i, i + 2);
+    if (two === '<=' || two === '>=' || two === '==' || two === '!=') { out.push({ k: 'op', v: two }); i += 2; continue; }
+    if ('+-*/%(),<>'.includes(ch)) { out.push({ k: 'op', v: ch }); i++; continue; }
     throw new Error(`Unexpected "${ch}" in "${src}".`);
   }
   return out;
@@ -63,7 +68,7 @@ export function parseExpr(src: string): Node {
     const tk = toks[pos++];
     if (!tk) throw new Error(`"${src}" ends too early.`);
     if (tk.k === 'num') return { t: 'num', v: tk.v };
-    if (tk.k === 'op' && tk.v === '(') { const e = sum(); expect(')'); return e; }
+    if (tk.k === 'op' && tk.v === '(') { const e = compare(); expect(')'); return e; }
     if (tk.k === 'op' && tk.v === '-') return { t: 'neg', a: primary() };
     if (tk.k === 'name') {
       if (isOp('(')) {
@@ -71,8 +76,8 @@ export function parseExpr(src: string): Node {
         pos++;
         const args: Node[] = [];
         if (!isOp(')')) {
-          args.push(sum());
-          while (isOp(',')) { pos++; args.push(sum()); }
+          args.push(compare());
+          while (isOp(',')) { pos++; args.push(compare()); }
         }
         expect(')');
         return { t: 'call', fn: tk.v, args };
@@ -92,7 +97,13 @@ export function parseExpr(src: string): Node {
     return a;
   }
 
-  const root = sum();
+  function compare(): Node {
+    let a = sum();
+    while (['<', '>', '<=', '>=', '==', '!='].some(isOp)) { const op = toks[pos++].v as string; a = { t: 'bin', op, a, b: sum() }; }
+    return a;
+  }
+
+  const root = compare();
   if (pos < toks.length) throw new Error(`Unexpected "${(toks[pos] as Tok).v}" in "${src}".`);
   return root;
 }
@@ -124,7 +135,13 @@ export function evalNode(node: Node, vars: Vars): number {
       if (node.op === '-') return a - b;
       if (node.op === '*') return a * b;
       if (node.op === '/') return b === 0 ? 0 : a / b;
-      return b === 0 ? 0 : a % b;
+      if (node.op === '%') return b === 0 ? 0 : a % b;
+      if (node.op === '<') return a < b ? 1 : 0;
+      if (node.op === '>') return a > b ? 1 : 0;
+      if (node.op === '<=') return a <= b ? 1 : 0;
+      if (node.op === '>=') return a >= b ? 1 : 0;
+      if (node.op === '==') return a === b ? 1 : 0;
+      return a !== b ? 1 : 0;
     }
     case 'call': return FUNCS[node.fn](...node.args.map(a => evalNode(a, vars)));
   }

@@ -163,6 +163,8 @@ export const creature = table(
     luckBonus: t.u32(),
     /** The SM set it: the creature's next roll fails outright. */
     disadvantage: t.bool().default(false),
+    /** Metres moved this turn in an encounter. */
+    moved: t.f64().default(0),
   }
 );
 
@@ -319,6 +321,83 @@ export const request = table(
     note: t.string().default(''),
     /** The roll_log row waiting on this request (a flat Fate roll). */
     rollId: t.u64().default(0n),
+    /** The skill use waiting on this request. */
+    runId: t.u64().default(0n),
+  }
+);
+
+/**
+ * A skill use part-way through its steps, waiting on a pop-up (a challenge,
+ * Luck, consent or an appraisal). One per target.
+ */
+export const skillRun = table(
+  { name: 'skill_run' },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    creatureId: t.u64(),
+    skillId: t.u64(),
+    /** Which of the skill's actions ('' for the skill itself). */
+    action: t.string(),
+    targetId: t.u64(),
+    /** 'main' or 'fail' (a fate's on_fail list). */
+    branch: t.string(),
+    step: t.u32(),
+    /** What has happened so far (success, challenge, chosen numbers...), as JSON. */
+    vars: t.string(),
+    requester: t.identity(),
+  }
+);
+
+/** A lasting change on a creature: Invisibility, Running. */
+export const effect = table(
+  {
+    name: 'effect',
+    indexes: [{ accessor: 'byCreature', algorithm: 'btree', columns: ['creatureId'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    creatureId: t.u64(),
+    skillId: t.u64(),
+    name: t.string(),
+    /** Multipliers by key (a stat role, move_limit, move_cost), as JSON. */
+    mods: t.string(),
+    /** '' or how the creature hides: 'skill' or 'obscurity'. */
+    hide: t.string(),
+    /** 'turn' (ends with the creature's turn) or 'sm' (the SM ends it). */
+    lasts: t.string(),
+    createdAt: t.timestamp(),
+  }
+);
+
+/** Whether one creature has spotted another that is hiding. */
+export const sighting = table(
+  {
+    name: 'sighting',
+    indexes: [
+      { accessor: 'byHider', algorithm: 'btree', columns: ['hiderId'] },
+      { accessor: 'byViewer', algorithm: 'btree', columns: ['viewerId'] },
+    ],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    effectId: t.u64(),
+    hiderId: t.u64(),
+    viewerId: t.u64(),
+    seen: t.bool(),
+  }
+);
+
+/** When a creature last opened a knowledge entry, for Memory. */
+export const knowledgeSeen = table(
+  {
+    name: 'knowledge_seen',
+    indexes: [{ accessor: 'byCreature', algorithm: 'btree', columns: ['creatureId'] }],
+  },
+  {
+    id: t.u64().primaryKey().autoInc(),
+    creatureId: t.u64(),
+    key: t.string(),
+    openedAt: t.timestamp(),
   }
 );
 
@@ -425,6 +504,8 @@ export const channel = table(
     via: t.string(),
     openedAt: t.timestamp(),
     expiresAtMicros: t.i64(),
+    /** A mind link: never expires. */
+    permanent: t.bool().default(false),
   }
 );
 
@@ -455,6 +536,10 @@ const spacetimedb = schema({
   skillStatLink,
   titleDef,
   titleSkill,
+  skillRun,
+  effect,
+  sighting,
+  knowledgeSeen,
   creature,
   creatureStat,
   creatureSkill,
