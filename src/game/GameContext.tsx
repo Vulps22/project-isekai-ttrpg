@@ -99,6 +99,8 @@ export interface Game {
   can: (permission: string) => boolean;
   /** May this creature of mine? */
   canSelf: (creatureId: bigint, permission: string) => boolean;
+  /** Does this creature itself have the permission (from its skills and titles), whoever I am? */
+  creatureCan: (creatureId: bigint, permission: string) => boolean;
   /**
    * Can I read this field of a sheet (entity.sheet.<section>.<field>[.xp])? The same
    * for every creature's sheet; any creature I control can grant it. The SM reads everything.
@@ -169,11 +171,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
     const creatureById = new Map(creatures.map(c => [c.id, c]));
     const perms = new Map(permRows.map(p => [p.creatureId, p]));
     const can = (permission: string) => isSm || permRows.some(p => allowed(p.grants, p.revokes, permission));
-    const canSelf = (creatureId: bigint, permission: string) => {
-      if (isSm) return true;
+    const creatureCan = (creatureId: bigint, permission: string) => {
       const p = perms.get(creatureId);
       return !!p && allowed(p.grants, p.revokes, permission);
     };
+    const canSelf = (creatureId: bigint, permission: string) => isSm || creatureCan(creatureId, permission);
     return {
       ready: pReady && sReady,
       connected: isActive,
@@ -213,6 +215,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       messages,
       can,
       canSelf,
+      creatureCan,
       sees: (_creatureId, section, field, xp) => can(sheetPerm(section, field, xp)),
       controls: c => !!c && (isSm || sameId(c.owner, identity)),
       call: async fn => {

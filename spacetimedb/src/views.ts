@@ -406,8 +406,9 @@ export const myPermissions = spacetimedb.view(
   vctx => {
     const ctx = vctx as unknown as Ctx;
     const out = [];
+    const sm = !!ctx.db.player.identity.find(vctx.sender)?.isSm;
     for (const c of ctx.db.creature.iter()) {
-      if (c.owner && c.owner.isEqual(vctx.sender)) out.push({ creatureId: c.id, ...permissionsOf(ctx, c.id) });
+      if (sm || (c.owner && c.owner.isEqual(vctx.sender))) out.push({ creatureId: c.id, ...permissionsOf(ctx, c.id) });
     }
     return out;
   }

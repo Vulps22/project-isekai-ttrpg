@@ -1,4 +1,4 @@
-import { skillDoes } from '@/game/skills';
+import { sheetPerm, skillDoes } from '@/game/skills';
 import { useState } from 'react';
 import { Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -77,6 +77,8 @@ function LevelList({ title, known, tone }: { title: string; known: { value?: Row
   );
 }
 
+const HEALTH_WORDS = ['Down', 'Badly hurt', 'Hurt', 'Scratched', 'Unhurt'];
+
 /**
  * Someone else's status window, as your last Appraisal or Insight saw it.
  * Laid out like your own sheet: anything you haven't seen reads "????".
@@ -112,7 +114,16 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
   const items = known('items');
   const level = known('level');
   const titles = known('titles');
+  // What the viewer sees without asking (Sight): read live off the creature.
+  const sight = (section: string, field: string) => viewerId !== undefined && g.creatureCan(viewerId, sheetPerm(section, field));
+  const seenBasics = [
+    sight('basics', 'species') && c.species,
+    sight('basics', 'class') && c.className,
+    sight('basics', 'age') && c.age && `age ${c.age}`,
+  ].filter(Boolean);
   const b = basics.value;
+  const levelShown = level.value ?? (sight('basics', 'level') ? c.level : undefined);
+  const band = c.maxHp === -2 ? c.hp : c.hp <= 0 ? 0 : c.maxHp > 0 && c.hp < c.maxHp ? (c.hp / c.maxHp > 0.5 ? 3 : c.hp / c.maxHp > 0.25 ? 2 : 1) : 4;
   const tone = (st?: Status) => (st ? STATUS_STYLE[st].value : 'text-primary');
 
   const skillOf = (role: string) =>
@@ -133,11 +144,15 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline gap-2">
             <h2 className="text-lg font-bold tracking-wide">{b?.name ?? c.name}</h2>
-            <span className={cn('font-semibold', tone(level.status))}>Lv. {level.value !== undefined ? level.value : <Hidden />}</span>
+            <span className={cn('font-semibold', tone(level.status))}>Lv. {levelShown !== undefined ? levelShown : <Hidden />}</span>
             <StatusBadge status={basics.status} />
           </div>
           <div className="text-sm text-muted-foreground">
-            {b ? [b.species, b.className, b.age && `age ${b.age}`].filter(Boolean).join(' · ') || 'Unknown' : <Hidden />}
+            {b
+              ? [b.species, b.className, b.age && `age ${b.age}`].filter(Boolean).join(' · ') || 'Unknown'
+              : seenBasics.length > 0
+                ? seenBasics.join(' · ')
+                : <Hidden />}
           </div>
           {titles.value && titles.value.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1">
@@ -150,6 +165,12 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
       </div>
 
       <div className="space-y-1 text-xs">
+        {!pools.value && sight('pools', 'health') && !sight('pools', 'hp') && (
+          <div className="flex items-center gap-2">
+            <span className="w-14 font-semibold tracking-wider text-muted-foreground">HEALTH</span>
+            <span>{HEALTH_WORDS[band] ?? '?'}</span>
+          </div>
+        )}
         {(
           [
             ['HP', 'hp', 'maxHp', 'bg-red-500'],
@@ -157,7 +178,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
             ['STAMINA', 'stamina', 'maxStamina', 'bg-emerald-500'],
           ] as const
         ).map(([label, cur, max, color]) => {
-          const p = pools.value;
+          const p = pools.value ?? (sight('pools', cur) && c[max] >= 0 ? c : undefined);
           const pct = p && p[max] > 0 ? Math.max(0, Math.min(100, (p[cur] / p[max]) * 100)) : 0;
           return (
             <div key={label} className="flex items-center gap-2">
