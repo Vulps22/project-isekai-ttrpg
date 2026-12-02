@@ -628,6 +628,8 @@ function rollRunFate(ctx: Ctx, run: RunRow, challenge: number, covert: boolean):
   const data = dataOf(run);
   data.state.success = success ? 1 : 0;
   data.state.challenge = challenge;
+  data.state.roll = bonus.roll;
+  data.state.ceiling = f.ceiling;
   data.rollId = String(row.id);
   saveRun(ctx, run, data);
 
@@ -1152,8 +1154,8 @@ function resolveAppraisal(
     viewerCreatureId: viewerId,
     targetId,
     skillName: def.name,
-    roll: 0,
-    ceiling: state.challenge ?? 0,
+    roll: state.roll ?? 0,
+    ceiling: state.ceiling ?? 0,
     success: forced || revealed.length > 0,
     revealed,
     perceived,
