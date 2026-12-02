@@ -90,7 +90,12 @@ function TablePage() {
   const turnCreature = turnId !== undefined ? g.creatureById.get(turnId) : undefined;
   const onTurn = g.controls(turnCreature) ? turnCreature : undefined;
   const chosen = actorSel !== undefined ? g.creatureById.get(actorSel) : undefined;
-  const actor = onTurn ?? (g.controls(chosen) ? chosen : undefined) ?? mine[0];
+  // Players are held on their creature's sheet for its turn; the SM looks wherever they like.
+  const actor = (g.isSm ? undefined : onTurn) ?? (g.controls(chosen) ? chosen : undefined) ?? mine[0];
+  // Each new turn opens that creature's sheet for the SM.
+  useEffect(() => {
+    if (g.isSm && turnId !== undefined) setActorSel(turnId);
+  }, [g.isSm, turnId, enc?.round]);
   const target = targetSel !== undefined && targetSel !== actor?.id ? g.creatureById.get(targetSel) : undefined;
 
   /** Targeting someone also opens what you know about them beside the map. */
@@ -113,7 +118,8 @@ function TablePage() {
   /** Clicking a token you control opens its sheet; clicking anyone else targets them. */
   const select = (id: bigint) => {
     const c = g.creatureById.get(id);
-    if (onTurn || !g.controls(c)) {
+    const acting = g.isSm ? actor !== undefined && actor.id === turnId : !!onTurn;
+    if (acting || !g.controls(c)) {
       if (id !== actor?.id) setTarget(id);
     } else {
       setActorSel(id);
@@ -142,7 +148,7 @@ function TablePage() {
               {actor && (
                 <div className="relative">
                   <StatusWindow creatureId={actor.id} targetId={target?.id} onTarget={setTarget} onDetail={setDetail} />
-                  {g.isSm && !onTurn && (
+                  {g.isSm && (
                     <Button size="icon-sm" variant="ghost" title="Close" className="absolute right-2 top-2" onClick={() => setActorSel(undefined)}>
                       <X />
                     </Button>
