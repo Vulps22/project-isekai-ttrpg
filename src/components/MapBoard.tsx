@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { Grid3x3, Maximize, Minus, Plus } from 'lucide-react';
+import { Maximize, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
-import { gridFromBox, snapToCell, type Grid } from '@/game/rules';
+import { snapToCell, type Grid } from '@/game/rules';
 import { ScenesStrip } from '@/components/ScenesStrip';
-import { GridWizard, type Box } from '@/components/GridWizard';
 
 /** Size used for the board when there's no map image yet. */
 const BLANK = { w: 1200, h: 800 };
@@ -26,7 +25,7 @@ interface View {
  * - Scroll to zoom (around the cursor), drag empty space to pan.
  * - Drag a token you control to move it; it snaps to the grid.
  * - The map starts scaled to fit the table; "Fit" puts it back.
- * - The SM gets the Scenes tab along the top and the grid wizard.
+ * - The SM gets the Scenes tab along the top.
  */
 export function MapBoard({
   selected,
@@ -51,10 +50,8 @@ export function MapBoard({
   const [drag, setDrag] = useState<{ id: bigint; x: number; y: number } | null>(null);
   const pan = useRef<{ startX: number; startY: number; viewX: number; viewY: number } | null>(null);
   const fitted = useRef('');
-  const [wizard, setWizard] = useState<Box | null>(null);
   const scene = g.scene;
-  const saved: Grid = scene ?? { cellW: 50, cellH: 50, offsetX: 0, offsetY: 0 };
-  const grid: Grid = wizard ? gridFromBox(wizard.x1, wizard.y1, wizard.x2, wizard.y2) : saved;
+  const grid: Grid = scene ?? { cellW: 50, cellH: 50, offsetX: 0, offsetY: 0 };
   const url = scene?.imageUrl ?? '';
   const showImage = !!url && !imgError;
   const tokens = scene
@@ -63,30 +60,6 @@ export function MapBoard({
         return c ? [{ c, x: t.x, y: t.y }] : [];
       })
     : [];
-
-  // A different scene closes the wizard.
-  useEffect(() => setWizard(null), [scene?.id]);
-
-  /** Opens the wizard with its 3×3 box on the grid square nearest the middle of the view. */
-  const openWizard = () => {
-    const box = boxRef.current;
-    if (!box) return;
-    const mid = toMap(box.getBoundingClientRect().left + box.clientWidth / 2, box.getBoundingClientRect().top + box.clientHeight / 2);
-    const c = snapToCell(saved, mid.x, mid.y);
-    const x1 = c.x - saved.cellW * 1.5;
-    const y1 = c.y - saved.cellH * 1.5;
-    setWizard({ x1, y1, x2: x1 + saved.cellW * 3, y2: y1 + saved.cellH * 3 });
-  };
-
-  const saveWizard = async () => {
-    if (!scene || !wizard) return;
-    const next = gridFromBox(wizard.x1, wizard.y1, wizard.x2, wizard.y2);
-    const ok = await g.call(async conn => {
-      await conn.reducers.updateScene({ ...scene, sceneId: scene.id, ...next });
-      return true;
-    });
-    if (ok) setWizard(null);
-  };
 
   /** Scale the map so the whole thing fills the table, centred. */
   const fit = useCallback((w = size.w, h = size.h) => {
@@ -219,19 +192,15 @@ export function MapBoard({
                 : 'No map image yet. The SM can set one on the admin page.'}
           </div>
         )}
-        {wizard ? (
-          <GridWizard box={wizard} grid={grid} scale={view.scale} toMap={toMap} onChange={setWizard} />
-        ) : (
-          <div
-            className="pointer-events-none absolute inset-0"
-            style={{
-              backgroundImage:
-                'linear-gradient(to right, oklch(0.8 0.13 210 / 12%) 1px, transparent 1px), linear-gradient(to bottom, oklch(0.8 0.13 210 / 12%) 1px, transparent 1px)',
-              backgroundSize: `${grid.cellW}px ${grid.cellH}px`,
-              backgroundPosition: `${grid.offsetX}px ${grid.offsetY}px`,
-            }}
-          />
-        )}
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, oklch(0.8 0.13 210 / 12%) 1px, transparent 1px), linear-gradient(to bottom, oklch(0.8 0.13 210 / 12%) 1px, transparent 1px)',
+            backgroundSize: `${grid.cellW}px ${grid.cellH}px`,
+            backgroundPosition: `${grid.offsetX}px ${grid.offsetY}px`,
+          }}
+        />
         {tokens.map(({ c, x, y }) => {
           const pos = drag?.id === c.id ? drag : { x, y };
           const tokenSize = Math.min(grid.cellW, grid.cellH) * 0.85;
@@ -246,8 +215,7 @@ export function MapBoard({
                 selected === c.id && 'ring-4 ring-primary/60',
                 target === c.id && 'outline-dashed outline-3 outline-offset-4 outline-red-400',
                 !c.alive && 'grayscale opacity-60',
-                canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
-                wizard && 'pointer-events-none opacity-50'
+                canMove ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'
               )}
               style={{
                 left: pos.x - tokenSize / 2,
@@ -275,26 +243,9 @@ export function MapBoard({
         })}
       </div>
 
-      {(corner || (scene && g.can('admin.map.edit'))) && (
+      {corner && (
         <div data-map-ui className="absolute right-3 top-3 z-20 flex flex-col items-end gap-1" onPointerDown={e => e.stopPropagation()} onDoubleClick={e => e.stopPropagation()}>
-          {scene && g.can('admin.map.edit') && !wizard && (
-            <Button size="sm" variant="secondary" title="Line the grid up with the map" onClick={openWizard}>
-              <Grid3x3 /> Grid
-            </Button>
-          )}
           {corner}
-        </div>
-      )}
-      {wizard && (
-        <div
-          data-map-ui
-          className="absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-2 rounded-lg bg-background/85 p-1.5 pl-3 text-xs backdrop-blur"
-          onPointerDown={e => e.stopPropagation()}
-          onDoubleClick={e => e.stopPropagation()}
-        >
-          <span className="text-muted-foreground">Drag the corners so the box covers 3 × 3 squares</span>
-          <Button size="sm" onClick={saveWizard}>Save grid</Button>
-          <Button size="sm" variant="ghost" onClick={() => setWizard(null)}>Cancel</Button>
         </div>
       )}
       {panel && (
