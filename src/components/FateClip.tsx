@@ -125,7 +125,8 @@ function Clip({ roll, gone, onDone }: { roll: RollLog; gone: boolean; onDone: ()
 
 /**
  * Every Fate rolled at the table plays a short clip for everyone, one at a
- * time. Speed rolls for turn order don't. Rolls already there on load don't.
+ * time. Speed rolls for turn order don't. Rolls already there on load don't,
+ * nor rolls from before you joined the table.
  */
 export function FateClips() {
   const g = useGame();
@@ -139,10 +140,11 @@ export function FateClips() {
       seen.current = max;
       return;
     }
-    const fresh = g.rolls.filter(r => r.id > seen.current! && r.kind !== 'speed' && (r.kind !== 'insight' || g.controls(g.creatureById.get(r.creatureId)))).sort((a, b) => Number(a.id - b.id));
+    const joined = g.me?.joinedAt.microsSinceUnixEpoch ?? 0n;
+    const fresh = g.rolls.filter(r => r.id > seen.current! && r.at.microsSinceUnixEpoch >= joined && r.kind !== 'speed' && (r.kind !== 'insight' || g.controls(g.creatureById.get(r.creatureId)))).sort((a, b) => Number(a.id - b.id));
     if (max > seen.current) seen.current = max;
     if (fresh.length) setQueue(q => [...q, ...fresh]);
-  }, [g.rolls, g.rollsReady]);
+  }, [g.rolls, g.rollsReady, g.me]);
 
   const current = queue[0];
   // Luck can change a roll after the fact, so show the row as it stands now.
