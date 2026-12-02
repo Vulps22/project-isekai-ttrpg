@@ -397,7 +397,11 @@ export const knowledgeSeen = table(
     id: t.u64().primaryKey().autoInc(),
     creatureId: t.u64(),
     key: t.string(),
+    /** Last time it was opened and recalled. */
     openedAt: t.timestamp(),
+    /** Whether the last attempt to open it was recalled. */
+    recalled: t.bool(),
+    checkedAt: t.timestamp(),
   }
 );
 

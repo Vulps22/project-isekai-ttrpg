@@ -29,6 +29,7 @@ export {
   setPools,
   deleteCreature,
   placeToken,
+  endCreatureEffect,
   removeToken,
 } from './reducers/creatures';
 export {
@@ -42,6 +43,7 @@ export {
   clearNotifications,
   reviveWithLuck,
   sendMessage,
+  recallKnowledge,
 } from './reducers/actions';
 export {
   startEncounter,
@@ -71,4 +73,6 @@ export {
   visibleParticipants,
   visibleRolls,
   myPermissions,
+  myEffects,
+  myKnowledge,
 } from './views';

@@ -18,7 +18,9 @@ import {
   skillLevel,
   syncTitles,
   xpAtLevel,
+  endEffect,
 } from '../helpers';
+import { rollSightings } from './actions';
 import { killXp, speed, splitByUse } from '../rules/rules';
 import { bestHook, creatureCan, requirePerm } from '../skills/engine';
 
@@ -58,7 +60,7 @@ function addParticipant(ctx: Ctx, encounterId: bigint, creatureId: bigint) {
   }
   const s = speedRoll(ctx, creatureId);
   ctx.db.participant.insert({ id: 0n, encounterId, creatureId, speedRoll: s.roll, order: 0 });
-  ctx.db.creature.id.update({ ...c, ap: apMax(ctx, creatureId) });
+  ctx.db.creature.id.update({ ...c, ap: apMax(ctx, creatureId), moved: 0 });
   logRoll(ctx, {
     creatureId,
     kind: 'speed',
@@ -128,6 +130,10 @@ export const nextTurn = spacetimedb.reducer({ encounterId: t.u64() }, (ctx, { en
   } else if (c) {
     ctx.db.creature.id.update({ ...c, reviveTried: false });
   }
+  // The turn is over: moves reset, and effects that last a turn end.
+  const done = ctx.db.creature.id.find(current.creatureId);
+  if (done) ctx.db.creature.id.update({ ...done, moved: 0 });
+  for (const e of [...ctx.db.effect.byCreature.filter(current.creatureId)]) if (e.lasts === 'turn') endEffect(ctx, e.id);
 
   let turnIndex = enc.turnIndex + 1;
   let round = enc.round;
@@ -135,6 +141,8 @@ export const nextTurn = spacetimedb.reducer({ encounterId: t.u64() }, (ctx, { en
     turnIndex = 0;
     round += 1;
     for (const p of order) regenerate(ctx, p.creatureId);
+    // Ten seconds on: everyone gets another look at whoever is invisible.
+    for (const e of [...ctx.db.effect.iter()]) if (e.hide === 'obscurity') rollSightings(ctx, e.id);
   }
   ctx.db.encounter.id.update({ ...enc, turnIndex, round });
   const next = ctx.db.creature.id.find(order[turnIndex].creatureId);

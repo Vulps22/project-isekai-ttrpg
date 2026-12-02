@@ -1323,3 +1323,54 @@ export const reviveWithLuck = spacetimedb.reducer({ creatureId: t.u64() }, (ctx,
   ctx.db.creature.id.update({ ...now, reviveTried: true, hp: f.success ? 1 : 0, zeroHpTurns: f.success ? 0 : now.zeroHpTurns });
   if (f.success) notifyCreature(ctx, creatureId, `${c.name} is alive by sheer dumb luck. 1 HP.`);
 });
+
+// ---------------------------------------------------------------------------
+// Memory
+// ---------------------------------------------------------------------------
+
+const DAY_MICROS = 86_400_000_000;
+
+/** How stale an entry is for a creature: 1, plus staleness_per_day for each day since it was last recalled. */
+function stalenessOf(ctx: Ctx, creatureId: bigint, key: string) {
+  const row = [...ctx.db.knowledgeSeen.byCreature.filter(creatureId)].find(r => r.key === key);
+  if (!row) return { row, staleness: 1 };
+  const days = Number(ctx.timestamp.microsSinceUnixEpoch - row.openedAt.microsSinceUnixEpoch) / DAY_MICROS;
+  return { row, staleness: 1 + Math.floor(Math.max(0, days) * getSetting(ctx, 'staleness_per_day')) };
+}
+
+/**
+ * Open a knowledge entry. Memory is Fated against its staleness; a success
+ * shows it and resets the staleness. Perfect Recall always succeeds.
+ */
+export const recallKnowledge = spacetimedb.reducer({ creatureId: t.u64(), key: t.string() }, (ctx, { creatureId, key }) => {
+  const c = requireControl(ctx, creatureId);
+  if (!key.trim()) throw new SenderError('Nothing to open.');
+  const { row, staleness } = stalenessOf(ctx, creatureId, key);
+  const memory = bestHook(ctx, creatureId, 'memory');
+  let recalled = true;
+  if (staleness > 1 && !bestHook(ctx, creatureId, 'recall')) {
+    if (!memory) throw new SenderError(`${c.name} has no Memory.`);
+    const f = fate(rngOf(ctx), memory.level, staleness);
+    const locked = takeDisadvantage(ctx, creatureId);
+    recalled = !locked && f.success;
+    logRoll(ctx, {
+      creatureId,
+      skillId: memory.def.id,
+      kind: 'insight',
+      locked,
+      description: `${c.name} tries to remember`,
+      text: `${c.name}'s ${memory.def.name} ${memory.level} vs staleness ${staleness}: ${f.roll}`,
+      roll: f.roll,
+      ceiling: f.ceiling,
+      level: memory.level,
+      success: recalled,
+    });
+    if (recalled) {
+      const act = actionsOf(specOf(ctx, memory.def))[0];
+      awardXp(ctx, creatureId, memory.def.id, act, { success: 1, staleness });
+    }
+  }
+  const now = ctx.timestamp;
+  if (row) ctx.db.knowledgeSeen.id.update({ ...row, openedAt: recalled ? now : row.openedAt, recalled, checkedAt: now });
+  else ctx.db.knowledgeSeen.insert({ id: 0n, creatureId, key, openedAt: now, recalled, checkedAt: now });
+});

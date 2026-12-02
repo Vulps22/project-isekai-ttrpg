@@ -15,6 +15,8 @@ import spacetimedb, {
   queuedEvent,
   request,
   rollLog,
+  effect,
+  knowledgeSeen,
   type Ctx,
 } from './schema';
 import { permissionsOf } from './skills/engine';
@@ -134,6 +136,7 @@ function viewerOf(vctx: ViewCtx) {
   }
   return {
     isSm,
+    ids: [...mine.keys()],
     owns: (creatureId: bigint) => isSm || mine.has(creatureId),
     /** Any creature of mine may (senses, and looking at others). */
     can: (permission: string) => isSm || [...mine.values()].some(p => allowed(p.grants, p.revokes, permission)),
@@ -162,10 +165,32 @@ function knownCreatures(ctx: Ctx, v: Viewer): Set<bigint> {
   const map = v.can('table.map');
   const fighting = v.can('table.encounter') ? activeParticipants(ctx) : new Set<bigint>();
   const out = new Set<bigint>();
+  const hidden = hiddenFrom(ctx, v);
   for (const c of ctx.db.creature.iter()) {
-    if (v.owns(c.id) || (map && c.onMap) || fighting.has(c.id)) out.add(c.id);
+    if (v.owns(c.id)) out.add(c.id);
+    else if (!hidden.has(c.id) && ((map && c.onMap) || fighting.has(c.id))) out.add(c.id);
   }
   return out;
+}
+
+/** Creatures hiding (Sneak, Invisibility) that none of the viewer's creatures has spotted. */
+function hiddenFrom(ctx: Ctx, v: Viewer): Set<bigint> {
+  const out = new Set<bigint>();
+  if (v.isSm) return out;
+  const mine = new Set(v.ids);
+  for (const e of ctx.db.effect.iter()) {
+    if (!e.hide || v.owns(e.creatureId)) continue;
+    const spotted = [...ctx.db.sighting.byHider.filter(e.creatureId)].some(s => s.effectId === e.id && s.seen && mine.has(s.viewerId));
+    if (!spotted) out.add(e.creatureId);
+  }
+  return out;
+}
+
+/** How hurt a creature looks, 0 (down) to 4 (unhurt), for those who can see health but not HP. */
+function healthBand(hp: number, maxHp: number) {
+  if (hp <= 0) return 0;
+  const r = maxHp > 0 ? hp / maxHp : 1;
+  return r >= 1 ? 4 : r > 0.5 ? 3 : r > 0.25 ? 2 : 1;
 }
 
 function activeParticipants(ctx: Ctx): Set<bigint> {
@@ -206,8 +231,9 @@ export const visibleCreatures = spacetimedb.view(
         className: b('class') ? c.className : '',
         level: b('level') ? c.level : 0,
         titles: c.titles.filter(t => sees(v, c.id, 'titles', t)),
-        hp: pool('hp') ? c.hp : -1,
-        maxHp: pool('hp') ? c.maxHp : -1,
+        // Health without HP: hp is a band from 0 to 4 and maxHp is -2.
+        hp: pool('hp') ? c.hp : pool('health') ? healthBand(c.hp, c.maxHp) : -1,
+        maxHp: pool('hp') ? c.maxHp : pool('health') ? -2 : -1,
         mp: pool('mp') ? c.mp : -1,
         maxMp: pool('mp') ? c.maxMp : -1,
         stamina: pool('stamina') ? c.stamina : -1,
@@ -219,6 +245,7 @@ export const visibleCreatures = spacetimedb.view(
         disadvantage: own ? c.disadvantage : false,
         zeroHpTurns: own ? c.zeroHpTurns : 0,
         reviveTried: own ? c.reviveTried : false,
+        moved: own ? c.moved : 0,
       });
     }
     return out;
@@ -325,5 +352,28 @@ export const myPermissions = spacetimedb.view(
       if (c.owner && c.owner.isEqual(vctx.sender)) out.push({ creatureId: c.id, ...permissionsOf(ctx, c.id) });
     }
     return out;
+  }
+);
+
+/** Effects on your own creatures. The SM sees them all. */
+export const myEffects = spacetimedb.view(
+  { name: 'my_effects', public: true },
+  t.array(effect.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const v = viewerOf(vctx);
+    return [...ctx.db.effect.iter()].filter(e => v.owns(e.creatureId));
+  }
+);
+
+/** When your creatures last recalled each knowledge entry. */
+export const myKnowledge = spacetimedb.view(
+  { name: 'my_knowledge', public: true },
+  t.array(knowledgeSeen.rowType),
+  vctx => {
+    const ctx = vctx as unknown as Ctx;
+    const v = viewerOf(vctx);
+    if (v.isSm) return [...ctx.db.knowledgeSeen.iter()];
+    return v.ids.flatMap(id => [...ctx.db.knowledgeSeen.byCreature.filter(id)]);
   }
 );

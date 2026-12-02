@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConnectionId } from 'spacetimedb';
+import { ConnectionId, Timestamp } from 'spacetimedb';
 import { createModuleTestHarness, TestAuth } from 'spacetimedb/server/test-utils';
 import spacetimedb, * as mod from './index';
 import { killXp } from './rules/rules';
@@ -370,6 +370,124 @@ describe('module', () => {
       test.withReducerTx(pl, ctx => mod.sendMessage(ctx, { channelId: ch.id, fromId: robert.id, text: 'Can you hear me?' }));
       test.withReducerTx(sm, ctx => mod.sendMessage(ctx, { channelId: ch.id, fromId: grub.id, text: 'Aye.' }));
       expect([...test.db.chatMessage.iter()].map(m => m.text)).toEqual(['Can you hear me?', 'Aye.']);
+    });
+
+    it('lets a defence skill back up a failed Reaction', () => {
+      for (let seed = 1; seed < 40; seed++) {
+        const { test, sm, pl, robert, skill } = setup(seed);
+        test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Shield Block').id, amount: 30, text: '', applyNow: true }));
+        test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Ogre', species: 'Ogre', level: 10, skillIds: [skill('Swordcraft').id] }));
+        const ogre = [...test.db.creature.iter()].find(c => c.name === 'Ogre')!;
+        test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'set_skill_level', creatureId: ogre.id, otherId: 0n, defId: skill('Swordcraft').id, amount: 10, text: '', applyNow: true }));
+        test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: robert.id, hp: 10, maxHp: 10, mp: 10, maxMp: 10, stamina: 99, maxStamina: 99, ap: 0, alive: true }));
+        test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: ogre.id, skillId: skill('Swordcraft').id, action: '', choices: [], targetId: robert.id, note: '' }));
+        const req = [...test.db.request.iter()].find(r => r.kind === 'attack')!;
+        test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'defend', sections: [String(skill('Shield Block').id)], targetLevel: 0 }));
+        // Shield Block is paid whether or not it's needed: 30 Stamina.
+        expect(test.db.creature.id.find(robert.id)!.stamina).toBe(69);
+        const block = [...test.db.rollLog.iter()].find(r => r.skillId === skill('Shield Block').id);
+        const reaction = [...test.db.rollLog.iter()].find(r => r.skillId === skill('Reaction').id)!;
+        // Reaction failed, Shield Block was rolled, and it brought the result back under.
+        if (!block || !reaction.success) continue;
+        expect(test.db.request.id.find(req.id)!.result).toBe('defended');
+        return;
+      }
+      throw new Error('Shield Block never saved a failed defence');
+    });
+
+    it('takes the hit without asking when the defender cannot afford Reaction', () => {
+      const { test, sm, robert, skill } = setup(2);
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Ogre', species: 'Ogre', level: 5, skillIds: [skill('Swordcraft').id] }));
+      const ogre = [...test.db.creature.iter()].find(c => c.name === 'Ogre')!;
+      test.withReducerTx(sm, ctx => mod.startEncounter(ctx, { name: 'Fight', creatureIds: [ogre.id, robert.id] }));
+      test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: robert.id, hp: 10, maxHp: 10, mp: 10, maxMp: 10, stamina: 10, maxStamina: 10, ap: 0, alive: true }));
+      test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: ogre.id, hp: 10, maxHp: 10, mp: 10, maxMp: 10, stamina: 99, maxStamina: 99, ap: 99, alive: true }));
+      test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: ogre.id, skillId: skill('Swordcraft').id, action: '', choices: [], targetId: robert.id, note: '' }));
+      expect([...test.db.request.iter()].filter(r => r.kind === 'attack')).toHaveLength(0);
+      expect(test.db.creature.id.find(robert.id)!.hp).toBeLessThan(10);
+    });
+
+    it('asks the SM for a challenge, then pays XP by the result', () => {
+      const { test, sm, pl, robert, skill } = setup(5);
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Cooking').id, amount: 50, text: '', applyNow: true }));
+      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Cooking').id, action: '', choices: [], targetId: 0n, note: 'stew' }));
+      const req = [...test.db.request.iter()].find(r => r.kind === 'challenge')!;
+      expect(req.text).toContain('stew');
+      test.withReducerTx(sm, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'roll', sections: [], targetLevel: 4 }));
+      // Cooking 50 against 4 always succeeds: XP equal to the challenge.
+      const xp = [...test.db.queuedEvent.iter()].find(e => e.defId === skill('Cooking').id)!;
+      expect(xp.amount).toBe(4);
+      expect(test.db.skillRun.count()).toBe(0n);
+    });
+
+    it('charges AP and Stamina for moves in an encounter, and Running stretches the limit', () => {
+      const { test, sm, pl, robert, skill } = setup();
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
+      const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 0, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.startEncounter(ctx, { name: 'Chase', creatureIds: [robert.id, grub.id] }));
+      test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: robert.id, hp: 10, maxHp: 10, mp: 10, maxMp: 10, stamina: 10, maxStamina: 10, ap: 10, alive: true }));
+      // 4 squares = 6 m: 1 AP, 6 Stamina.
+      test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 200, y: 0 }));
+      let r = test.db.creature.id.find(robert.id)!;
+      expect([r.ap, r.stamina, r.moved]).toEqual([9, 4, 6]);
+      // Another 6 m would pass the 10 m limit.
+      expect(() => test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 400, y: 0 }))).toThrow(/4 m more/);
+      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Running').id, action: '', choices: [], targetId: 0n, note: '' }));
+      test.withReducerTx(pl, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 400, y: 0 }));
+      r = test.db.creature.id.find(robert.id)!;
+      expect(r.stamina).toBe(1);
+      expect([...test.db.queuedEvent.iter()].find(e => e.defId === skill('Running').id)?.amount).toBe(6);
+    });
+
+    it('hides a sneaking creature from those it slips past', () => {
+      const { test, sm, pl, robert, skill } = setup();
+      test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'grant_skill', creatureId: robert.id, otherId: 0n, defId: skill('Sneak').id, amount: 40, text: '', applyNow: true }));
+      test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 1, skillIds: [] }));
+      const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: robert.id, x: 0, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.placeToken(ctx, { creatureId: grub.id, x: 100, y: 0 }));
+      test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: robert.id, hp: 10, maxHp: 10, mp: 10, maxMp: 10, stamina: 99, maxStamina: 99, ap: 10, alive: true }));
+      test.withReducerTx(pl, ctx => mod.useSkill(ctx, { creatureId: robert.id, skillId: skill('Sneak').id, action: '', choices: [], targetId: 0n, note: '' }));
+      // Sneak 40 against Grub's Awareness 1 always wins.
+      const s = [...test.db.sighting.iter()].find(x => x.viewerId === grub.id)!;
+      expect(s.seen).toBe(false);
+      expect([...test.db.queuedEvent.iter()].find(e => e.defId === skill('Sneak').id)?.amount).toBe(1);
+    });
+
+    it("grants a named resistance when Resistance halves a hit", () => {
+      for (let seed = 1; seed < 40; seed++) {
+        const { test, sm, pl, robert, skill, stat } = setup(seed);
+        test.withReducerTx(sm, ctx => mod.queueEvent(ctx, { kind: 'set_stat_level', creatureId: robert.id, otherId: 0n, defId: stat('Resistance').id, amount: 20, text: '', applyNow: true }));
+        test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Imp', species: 'Imp', level: 5, skillIds: [skill('Fireball').id] }));
+        const imp = [...test.db.creature.iter()].find(c => c.name === 'Imp')!;
+        test.withReducerTx(sm, ctx => mod.setPools(ctx, { creatureId: imp.id, hp: 10, maxHp: 10, mp: 999, maxMp: 999, stamina: 10, maxStamina: 10, ap: 0, alive: true }));
+        test.withReducerTx(sm, ctx => mod.useSkill(ctx, { creatureId: imp.id, skillId: skill('Fireball').id, action: '', choices: [0], targetId: robert.id, note: '' }));
+        const req = [...test.db.request.iter()].find(r => r.kind === 'attack')!;
+        test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'take', sections: [], targetLevel: 0 }));
+        const layer = [...test.db.rollLog.iter()].find(r => r.kind === 'resist')!;
+        const halved = layer.roll - 1 >= (layer.ceiling - 1) * 0.5 / 0.9;
+        const grant = [...test.db.queuedEvent.iter()].find(e => e.kind === 'grant_skill' && e.defId === skill('Heat Resistance').id);
+        if (!halved) continue;
+        expect(grant).toBeTruthy();
+        return;
+      }
+      throw new Error('Resistance never halved a hit');
+    });
+
+    it('Fates Memory against staleness when opening an old entry', () => {
+      const { test, pl, robert } = setup();
+      test.withReducerTx(pl, ctx => mod.recallKnowledge(ctx, { creatureId: robert.id, key: 'rules.luck' }));
+      const row = [...test.db.knowledgeSeen.iter()][0];
+      expect(row.recalled).toBe(true);
+      // A year unopened: Memory 1 against staleness 366 nearly always fails.
+      test.withReducerTx(TestAuth.internal(), ctx => {
+        ctx.db.knowledgeSeen.id.update({ ...row, openedAt: new Timestamp(row.openedAt.microsSinceUnixEpoch - 365n * 86_400_000_000n) });
+      });
+      test.withReducerTx(pl, ctx => mod.recallKnowledge(ctx, { creatureId: robert.id, key: 'rules.luck' }));
+      const after = [...test.db.knowledgeSeen.iter()][0];
+      expect(after.checkedAt.microsSinceUnixEpoch).toBeGreaterThanOrEqual(row.checkedAt.microsSinceUnixEpoch);
+      expect([...test.db.rollLog.iter()].some(r => r.text.includes('staleness 366'))).toBe(true);
     });
 
     it('refuses to save broken skill YAML, listing the mistakes', () => {

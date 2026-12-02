@@ -2,7 +2,10 @@ import { SenderError, t } from 'spacetimedb/server';
 import type { Identity } from 'spacetimedb';
 import spacetimedb, { type Ctx } from '../schema';
 import {
+  activeEncounterFor,
   apMax,
+  effectMod,
+  endEffect,
   getCreature,
   isSm,
   getSetting,
@@ -14,7 +17,9 @@ import {
   setStatXp,
   xpAtLevel,
 } from '../helpers';
-import { creatureCan, requirePerm } from '../skills/engine';
+import { creatureCan, requirePerm, specOf } from '../skills/engine';
+import { actionsOf } from '../skills/spec';
+import { awardXp, metresBetween } from './actions';
 import { randomParts } from '../rules/rules';
 
 interface CreatureInfo {
@@ -174,6 +179,10 @@ export const deleteCreature = spacetimedb.reducer({ creatureId: t.u64() }, (ctx,
   for (const r of [...ctx.db.creatureStat.byCreature.filter(creatureId)]) ctx.db.creatureStat.id.delete(r.id);
   for (const r of [...ctx.db.creatureSkill.byCreature.filter(creatureId)]) ctx.db.creatureSkill.id.delete(r.id);
   for (const r of [...ctx.db.titleSkill.byCreature.filter(creatureId)]) ctx.db.titleSkill.id.delete(r.id);
+  for (const e of [...ctx.db.effect.byCreature.filter(creatureId)]) endEffect(ctx, e.id, true);
+  for (const r of [...ctx.db.sighting.byViewer.filter(creatureId)]) ctx.db.sighting.id.delete(r.id);
+  for (const r of [...ctx.db.knowledgeSeen.byCreature.filter(creatureId)]) ctx.db.knowledgeSeen.id.delete(r.id);
+  for (const r of [...ctx.db.skillRun.iter()]) if (r.creatureId === creatureId || r.targetId === creatureId) ctx.db.skillRun.id.delete(r.id);
   for (const p of [...ctx.db.participant.iter()]) if (p.creatureId === creatureId) ctx.db.participant.id.delete(p.id);
   ctx.db.creature.id.delete(creatureId);
 });
@@ -187,12 +196,50 @@ export const placeToken = spacetimedb.reducer(
     // Players may move their own token, but only the SM drops new ones on the map.
     if (!c.onMap) requirePerm(ctx, 'admin.map.tokens');
     if (!isSm(ctx) && !creatureCan(ctx, creatureId, 'entity.self.move')) throw new SenderError(`${c.name} can't move.`);
-    ctx.db.creature.id.update({ ...c, onMap: true, mapX: x, mapY: y });
+    if (c.onMap && activeEncounterFor(ctx, creatureId)) {
+      payForMove(ctx, creatureId, metresBetween(ctx, c.mapX, c.mapY, x, y));
+    }
+    ctx.db.creature.id.update({ ...getCreature(ctx, creatureId), onMap: true, mapX: x, mapY: y });
   }
 );
+
+/**
+ * A move in an encounter: AP for the move, Stamina for each metre, and no
+ * further this turn than the Stamina limit. Effects (Running) scale the limit
+ * and the cost, and pay their skill's XP for the distance.
+ */
+function payForMove(ctx: Ctx, creatureId: bigint, metres: number) {
+  if (metres <= 0) return;
+  const c = getCreature(ctx, creatureId);
+  const limit = c.maxStamina * effectMod(ctx, creatureId, 'move_limit');
+  if (c.moved + metres > limit + 1e-9) {
+    throw new SenderError(`${c.name} can move ${round2(Math.max(0, limit - c.moved))} m more this turn.`);
+  }
+  const ap = getSetting(ctx, 'move_ap');
+  const stamina = metres * getSetting(ctx, 'move_stamina_per_metre') * effectMod(ctx, creatureId, 'move_cost');
+  if (c.ap < ap) throw new SenderError(`Moving needs ${ap} AP and ${c.name} has ${c.ap}.`);
+  if (stamina > 0 && !isSm(ctx) && !creatureCan(ctx, creatureId, 'entity.pools.stamina')) throw new SenderError(`${c.name} has no Stamina to spend.`);
+  if (c.stamina < stamina) throw new SenderError(`That move needs ${round2(stamina)} Stamina and ${c.name} has ${round2(c.stamina)}.`);
+  ctx.db.creature.id.update({ ...c, ap: c.ap - ap, stamina: c.stamina - stamina, moved: c.moved + metres });
+  for (const e of ctx.db.effect.byCreature.filter(creatureId)) {
+    const mods = JSON.parse(e.mods || '{}') as Record<string, number>;
+    if (!('move_limit' in mods) && !('move_cost' in mods)) continue;
+    const def = ctx.db.skillDef.id.find(e.skillId);
+    const act = def ? actionsOf(specOf(ctx, def)).find(a => a.onUse.some(st => st.kind === 'effect')) : undefined;
+    awardXp(ctx, creatureId, e.skillId, act, { distance: metres });
+  }
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export const removeToken = spacetimedb.reducer({ creatureId: t.u64() }, (ctx, { creatureId }) => {
   requirePerm(ctx, 'admin.map.tokens');
   const c = getCreature(ctx, creatureId);
   ctx.db.creature.id.update({ ...c, onMap: false });
+});
+
+/** The SM ends an effect (Invisibility, Sneak). */
+export const endCreatureEffect = spacetimedb.reducer({ effectId: t.u64() }, (ctx, { effectId }) => {
+  requirePerm(ctx, 'admin.creatures.edit');
+  endEffect(ctx, effectId);
 });
