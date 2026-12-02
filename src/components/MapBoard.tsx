@@ -5,6 +5,8 @@ import { useGame } from '@/game/GameContext';
 import { cn } from '@/lib/utils';
 import { snapToCell, type Grid } from '@/game/rules';
 import { ScenesStrip } from '@/components/ScenesStrip';
+import { CREATURE_DRAG } from '@/components/CreatureRoster';
+import { toast } from 'sonner';
 
 /** Size used for the board when there's no map image yet. */
 const BLANK = { w: 1200, h: 800 };
@@ -167,6 +169,21 @@ export function MapBoard({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
       onDoubleClick={() => fit()}
+      onDragOver={e => {
+        if (e.dataTransfer.types.includes(CREATURE_DRAG) && g.can('admin.map.tokens')) e.preventDefault();
+      }}
+      onDrop={e => {
+        const id = e.dataTransfer.getData(CREATURE_DRAG);
+        if (!id) return;
+        e.preventDefault();
+        if (!scene) {
+          toast.error('Pick a scene from the Scenes tab first.');
+          return;
+        }
+        const at = toMap(e.clientX, e.clientY);
+        const { x, y } = snapToCell(grid, at.x, at.y);
+        void g.call(conn => conn.reducers.placeToken({ sceneId: scene.id, creatureId: BigInt(id), x, y }));
+      }}
     >
       <div
         className="absolute left-0 top-0 origin-top-left"

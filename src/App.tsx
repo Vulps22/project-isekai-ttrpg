@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crown, Send } from 'lucide-react';
+import { ChevronLeft, Crown, Send } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,7 @@ import { DetailPanel, type Detail } from '@/components/DetailPanel';
 import { EncounterTracker } from '@/components/EncounterTracker';
 import { KnowledgePage } from '@/components/KnowledgePage';
 import { MapBoard } from '@/components/MapBoard';
+import { CreatureRoster } from '@/components/CreatureRoster';
 import { Messages } from '@/components/Messages';
 import { NoteButton } from '@/components/Notes';
 import { Requests } from '@/components/Requests';
@@ -137,12 +138,15 @@ function TablePage() {
               ))}
             </div>
           )}
+          {g.isSm && actor && !onTurn && (
+            <Button size="sm" variant="ghost" onClick={() => setActorSel(undefined)}>
+              <ChevronLeft /> All creatures
+            </Button>
+          )}
           {actor && (
             <StatusWindow creatureId={actor.id} targetId={target?.id} onTarget={setTarget} onDetail={setDetail} />
           )}
-          {g.isSm && !actor && (
-            <p className="system-panel p-4 text-sm text-muted-foreground">Click a token to open its status window and act as it.</p>
-          )}
+          {g.isSm && !actor && <CreatureRoster onSelect={select} />}
           {mine.length === 0 && !g.isSm && <NewCharacter />}
         </aside>
 
