@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Grid3x3, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -7,6 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { SceneGridEditor } from '@/components/SceneGridEditor';
+import type { Grid } from '@/game/rules';
 import { sameId, useGame } from '@/game/GameContext';
 import type { Identity } from 'spacetimedb';
 import type { Article, Scene, SkillDef, StatDef, TitleDef } from '@/module_bindings/types';
@@ -413,6 +415,8 @@ function SettingsTab() {
   );
 }
 
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
 function ScenesTab() {
   const g = useGame();
   const [selected, setSelected] = useState<bigint | null>(null);
@@ -460,10 +464,10 @@ function SceneEditor({ scene, onDeleted }: { scene: Scene; onDeleted: () => void
   const initial = {
     name: scene.name,
     imageUrl: scene.imageUrl,
-    cellW: String(scene.cellW),
-    cellH: String(scene.cellH),
-    offsetX: String(scene.offsetX),
-    offsetY: String(scene.offsetY),
+    cellW: String(round2(scene.cellW)),
+    cellH: String(round2(scene.cellH)),
+    offsetX: String(round2(scene.offsetX)),
+    offsetY: String(round2(scene.offsetY)),
     metresPerSquare: String(scene.metresPerSquare),
   };
   const [f, setF] = useState(initial);
@@ -471,19 +475,21 @@ function SceneEditor({ scene, onDeleted }: { scene: Scene; onDeleted: () => void
   useEffect(() => setF(initial), [scene]);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   const dirty = (Object.keys(f) as Array<keyof typeof f>).some(k => f[k] !== initial[k]);
-  const save = () =>
-    g.call(conn =>
-      conn.reducers.updateScene({
+  const [wizard, setWizard] = useState(false);
+  const save = (grid?: Grid) =>
+    g.call(async conn => {
+      await conn.reducers.updateScene({
         sceneId: scene.id,
         name: f.name,
         imageUrl: f.imageUrl,
-        cellW: Number(f.cellW),
-        cellH: Number(f.cellH),
-        offsetX: Number(f.offsetX),
-        offsetY: Number(f.offsetY),
+        cellW: grid?.cellW ?? Number(f.cellW),
+        cellH: grid?.cellH ?? Number(f.cellH),
+        offsetX: grid?.offsetX ?? Number(f.offsetX),
+        offsetY: grid?.offsetY ?? Number(f.offsetY),
         metresPerSquare: Number(f.metresPerSquare),
-      })
-    );
+      });
+      return true;
+    });
   const num = (label: string, k: keyof typeof f) => (
     <div className="space-y-1">
       <Label>{label}</Label>
@@ -501,13 +507,22 @@ function SceneEditor({ scene, onDeleted }: { scene: Scene; onDeleted: () => void
         <Label>Map image URL (JPEG, PNG or GIF)</Label>
         <Input value={f.imageUrl} onChange={set('imageUrl')} placeholder="https://…/dungeon.png" />
       </div>
-      {f.imageUrl && (
-        <img
-          key={f.imageUrl}
-          src={f.imageUrl}
-          alt="This image didn't load. Check the URL."
-          className="max-h-48 rounded-lg border object-contain"
+      {f.imageUrl && wizard ? (
+        <SceneGridEditor
+          imageUrl={f.imageUrl}
+          grid={{ cellW: Number(f.cellW) || 50, cellH: Number(f.cellH) || 50, offsetX: Number(f.offsetX) || 0, offsetY: Number(f.offsetY) || 0 }}
+          onSave={async grid => (await save(grid)) && setWizard(false)}
+          onCancel={() => setWizard(false)}
         />
+      ) : (
+        f.imageUrl && (
+          <img
+            key={f.imageUrl}
+            src={f.imageUrl}
+            alt="This image didn't load. Check the URL."
+            className="max-h-48 rounded-lg border object-contain"
+          />
+        )
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {num('Square width (px)', 'cellW')}
@@ -515,9 +530,16 @@ function SceneEditor({ scene, onDeleted }: { scene: Scene; onDeleted: () => void
         {num('Grid offset X (px)', 'offsetX')}
         {num('Grid offset Y (px)', 'offsetY')}
       </div>
-      <div className="max-w-48">{num('Metres per square', 'metresPerSquare')}</div>
+      <div className="flex items-end gap-3">
+        <div className="max-w-48">{num('Metres per square', 'metresPerSquare')}</div>
+        {!wizard && (
+          <Button variant="secondary" disabled={!f.imageUrl} title={f.imageUrl ? 'Line the grid up with the map' : 'Add a map image first'} onClick={() => setWizard(true)}>
+            <Grid3x3 /> Grid wizard
+          </Button>
+        )}
+      </div>
       <div className="flex items-center gap-3">
-        <Button onClick={save} disabled={!dirty}>Save scene</Button>
+        <Button onClick={() => save()} disabled={!dirty}>Save scene</Button>
         {dirty && <span className="text-xs text-amber-300">Unsaved changes</span>}
         <Button
           variant="ghost"
