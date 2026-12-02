@@ -20,7 +20,7 @@ export type Target =
 export type Step =
   /** `type` is the damage type; `sub` the part in brackets: "magic (fire)". */
   | { kind: 'attack'; roll: Dice; type: string; sub: string }
-  | { kind: 'reveal'; show: string[]; askTarget: boolean; covert: boolean }
+  | { kind: 'reveal'; show: string[]; askTarget: boolean; covert: boolean; onRefuse: string[] }
   /** Fate this skill against a number, or `sm` for a challenge the SM sets. Later steps run on success, `onFail` on failure. */
   | { kind: 'fate'; against: Expr | 'sm'; covert: boolean; onFail: Step[] }
   | { kind: 'message'; minutes: Expr }
@@ -81,7 +81,7 @@ export interface SkillSpec {
   hooks: Hook[];
 }
 
-export const SHEET_SECTIONS = ['basics', 'level', 'pools', 'stats', 'skills', 'actions', 'xp', 'titles', 'items'];
+export const SHEET_SECTIONS = ['basics', 'level', 'pools', 'bars', 'stats', 'skills', 'actions', 'xp', 'titles', 'items'];
 const HEAL_POOLS = ['hp', 'mp', 'stamina'];
 const TOP_KEYS = ['item', 'target', 'costs', 'choose', 'xp', 'defence', 'actions', 'grants', 'revokes', 'on_use', 'hooks'];
 const ACTION_KEYS = ['target', 'costs', 'choose', 'xp', 'on_use'];
@@ -211,7 +211,9 @@ export function parseSkillYaml(src: string, knownNames?: string[]): ParseResult 
         } else if (name === 'reveal') {
           const show = Array.isArray(b.show) ? b.show.map(word) : ['basics'];
           for (const sec of show) if (!SHEET_SECTIONS.includes(sec)) errors.push(`${w}: can't show "${sec}". Use ${SHEET_SECTIONS.join(', ')}.`);
-          out.push({ kind: 'reveal', show, askTarget: b.ask_target === true, covert: b.covert === true });
+          const onRefuse = Array.isArray(b.on_refuse) ? b.on_refuse.map(word) : [];
+          for (const sec of onRefuse) if (!SHEET_SECTIONS.includes(sec)) errors.push(`${w}: can't show "${sec}" on refusal. Use ${SHEET_SECTIONS.join(', ')}.`);
+          out.push({ kind: 'reveal', show, askTarget: b.ask_target === true, covert: b.covert === true, onRefuse });
         } else if (name === 'fate') {
           if (nested) { errors.push(`${w}: a fate can't sit inside on_fail.`); return; }
           const against = word(b.against) === 'sm' ? 'sm' : expr(`${w} against`, b.against ?? 'sm');

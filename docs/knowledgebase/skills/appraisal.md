@@ -10,7 +10,7 @@ Appraisal reveals the bio of a creature or object.
 **Cost:** 1 AP
 **Feeds:** Awareness
 
-**What it does:** Pick a target and use Appraisal. They're asked whether to let you look, and they can say Yes, No or Choose which parts to share. You see whatever they share. If they don't share, you see nothing more.
+**What it does:** Pick a target and use Appraisal. They're asked whether to let you look, and they can say Yes, No or Choose which parts to share. You see whatever they share. If they refuse, you see their HP, MP and Stamina bars, without the numbers.
 
 Some things are visible regardless: their current health (not how much they have), their species, what they're wearing and roughly how old they are.
 

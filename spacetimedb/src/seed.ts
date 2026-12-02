@@ -36,6 +36,9 @@ const MANA = 'costs:\n  mana: level * setting.mana_cost_per_level\n';
 const STAMINA = 'costs:\n  stamina: level * setting.stamina_cost_per_level\n';
 const FATE_SM = 'on_use:\n  - fate:\n      against: sm\nxp: if(success, challenge, challenge / 2)\n';
 
+const APPRAISAL_V2 = 'grants:\n  - entity.sheet.*\ncosts:\n  ap: 1\non_use:\n  - reveal:\n      show: [basics]\n      ask_target: true\n';
+const APPRAISAL_YAML = APPRAISAL_V2 + '      on_refuse: [bars]\n';
+
 const SKILLS: SeedSkill[] = [
   // The senses and body every new character starts with. Without them you see and do nothing.
   { name: 'Sight', description: 'See the map, the turn order and the Fate log', starter: true, feeds: ['Awareness'],
@@ -50,7 +53,7 @@ const SKILLS: SeedSkill[] = [
   { name: 'Reaction', description: 'Sets turn order, and defends against attacks', starter: true, feeds: ['Agility', 'Intelligence'],
     yaml: 'hooks:\n  - defend\n  - initiative\n' },
   { name: 'Appraisal', description: "Read your own status window, and ask to see another creature's", starter: true, feeds: ['Awareness'],
-    yaml: 'grants:\n  - entity.sheet.*\ncosts:\n  ap: 1\non_use:\n  - reveal:\n      show: [basics]\n      ask_target: true\n' },
+    yaml: APPRAISAL_YAML },
   { name: 'Scrutinise', description: "See what a creature isn't making obvious", feeds: ['Awareness'],
     yaml: 'on_use:\n  - reveal:\n      show: [basics]\n      ask_target: true\n  - fate:\n      against: target.obscurity\n  - reveal:\n      show: [stats, pools, titles, level]\n' },
   { name: 'Insight', description: 'Covertly see what a creature can do and carries', feeds: ['Awareness'],
@@ -256,6 +259,15 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     ctx.db.seedApplied.insert({ name });
   }
 
+  // A refused Appraisal still shows the pool bars, without numbers (2026-12-02). Only an untouched Appraisal.
+  for (const def of [...ctx.db.skillDef.iter()]) {
+    const key = `appraisal-bars:${def.id}`;
+    if (ctx.db.seedApplied.name.find(key)) continue;
+    ctx.db.seedApplied.insert({ name: key });
+    if (def.yaml !== APPRAISAL_V2) continue;
+    ctx.db.skillDef.id.update({ ...def, ...summaryOf(APPRAISAL_YAML), yaml: APPRAISAL_YAML });
+  }
+
   for (const s of SKILLS) {
     if (ctx.db.seedApplied.name.find(s.name)) continue;
     ctx.db.seedApplied.insert({ name: s.name });
@@ -277,6 +289,7 @@ function addMissingSeedSkills(ctx: Ctx, fresh: boolean) {
     ctx.db.seedApplied.insert({ name: `xp-fractions:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `kb-rules:${skill.id}` });
     ctx.db.seedApplied.insert({ name: `skills-v2:${skill.id}` });
+    ctx.db.seedApplied.insert({ name: `appraisal-bars:${skill.id}` });
     for (const stat of s.feeds) {
       const statId = statIds.get(stat);
       if (statId !== undefined) ctx.db.skillStatLink.insert({ id: 0n, skillId: skill.id, statId, weight: 1 });

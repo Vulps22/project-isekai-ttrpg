@@ -113,7 +113,7 @@ revokes:                   # beat grants (Paralysis)
   - entity.self.move
 on_use:                    # what pressing it does, in order
   - attack: { roll: "{stat.strength}d{level}", type: "magic (fire)" }
-  - reveal: { show: [basics, stats], ask_target: true }   # covert: true
+  - reveal: { show: [basics, stats], ask_target: true, on_refuse: [bars] }  # covert: true
   - fate: { against: target.obscurity, covert: true }     # or against: sm
   - heal: { roll: "{level}d4", pool: hp }
   - message: { minutes: level * 5 }

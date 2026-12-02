@@ -244,7 +244,7 @@ export const setDisadvantage = spacetimedb.reducer({ creatureId: t.u64(), on: t.
 
 type RunRow = NonNullable<ReturnType<Ctx['db']['skillRun']['id']['find']>>;
 type RunState = Record<string, number>;
-interface RunData { state: RunState; note: string; fateAt: number; rollId: string; show: string[] }
+interface RunData { state: RunState; note: string; fateAt: number; rollId: string; show: string[]; onRefuse?: string[] }
 
 /**
  * Log a skill press: counts towards the kill XP split in an encounter, or
@@ -502,6 +502,7 @@ function doStep(ctx: Ctx, run: RunRow, step: Step): StepResult {
       if (!target) return 'next';
       if (step.askTarget) {
         data.show = step.show;
+        data.onRefuse = step.onRefuse;
         saveRun(ctx, run, data);
         const req = newRequest(ctx, {
           kind: 'appraisal',
@@ -1108,6 +1109,10 @@ function snapshotOf(ctx: Ctx, targetId: bigint, sections: Set<string>, fineGrain
   if (sections.has('pools')) {
     snap.pools = { hp: c.hp, maxHp: c.maxHp, mp: c.mp, maxMp: c.maxMp, stamina: c.stamina, maxStamina: c.maxStamina };
   }
+  if (sections.has('bars') && !sections.has('pools')) {
+    const frac = (v: number, max: number) => (max > 0 ? Math.max(0, Math.min(1, v / max)) : 0);
+    snap.bars = { hp: frac(c.hp, c.maxHp), mp: frac(c.mp, c.maxMp), stamina: frac(c.stamina, c.maxStamina) };
+  }
   if (sections.has('stats')) {
     snap.stats = [...ctx.db.creatureStat.byCreature.filter(targetId)].map(r => ({
       name: ctx.db.statDef.id.find(r.statId)?.name ?? '?',
@@ -1142,13 +1147,15 @@ function resolveAppraisal(
   covert: boolean,
   /** Who pressed the button: sees the result if the viewer creature has no owner (the SM's creatures). */
   requester: Identity,
-  state: RunState
+  state: RunState,
+  /** Seen though nothing was shared (on_refuse). */
+  apparent: string[] = []
 ) {
   const v = getCreature(ctx, viewerId);
   const tgt = getCreature(ctx, targetId);
   const def = ctx.db.skillDef.id.find(skillId)!;
   const revealed = forced ? [] : show.filter(s => shared.includes(s));
-  const perceived = forced ? show : [];
+  const perceived = forced ? show : revealed.length === 0 ? apparent : [];
   const fineGrained = show.includes('xp') && creatureCan(ctx, viewerId, 'entity.xp.fractions');
   const viewer = v.owner ?? requester;
   ctx.db.appraisal.insert({
@@ -1227,7 +1234,9 @@ export const respondRequest = spacetimedb.reducer(
       const run = req.runId !== 0n ? ctx.db.skillRun.id.find(req.runId) : undefined;
       const show = run ? dataOf(run).show : ['basics'];
       const shared = response === 'yes' ? show : response === 'choose' ? sections : [];
-      resolveAppraisal(ctx, req.actorId, req.targetId, req.skillId, show, shared, false, false, req.requester, run ? dataOf(run).state : {});
+      // Refused outright: what's apparent anyway (bars: pools without numbers).
+      const apparent = shared.length === 0 && run ? (dataOf(run).onRefuse ?? []) : [];
+      resolveAppraisal(ctx, req.actorId, req.targetId, req.skillId, show, shared, false, false, req.requester, run ? dataOf(run).state : {}, apparent);
       result = response === 'choose' ? `shared ${shared.join(', ') || 'nothing'}` : response;
       if (run) resumeRun(ctx, run.id, 'next');
     } else if (req.kind === 'link') {

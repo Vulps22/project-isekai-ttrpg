@@ -17,9 +17,11 @@ interface Snapshot {
   skills?: Array<{ name: string; level: number; xp?: number }>;
   items?: Array<{ name: string }>;
   pools?: { hp: number; maxHp: number; mp: number; maxMp: number; stamina: number; maxStamina: number };
+  /** Pools as a fraction full, no numbers (a refused Appraisal). */
+  bars?: { hp: number; mp: number; stamina: number };
 }
 
-type Section = 'basics' | 'level' | 'titles' | 'pools' | 'stats' | 'actions' | 'skills' | 'items';
+type Section = 'basics' | 'level' | 'titles' | 'pools' | 'bars' | 'stats' | 'actions' | 'skills' | 'items';
 /** Fresh from the latest look (shared or seen through), or remembered from an earlier one. */
 type Status = 'revealed' | 'perceived' | 'remembered';
 
@@ -108,6 +110,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
   };
   const basics = known('basics');
   const pools = known('pools');
+  const bars = known('bars');
   const stats = known('stats');
   const skills = known('skills');
   const actions = known('actions');
@@ -145,7 +148,7 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
           <div className="flex flex-wrap items-baseline gap-2">
             <h2 className="text-lg font-bold tracking-wide">{b?.name ?? c.name}</h2>
             <span className={cn('font-semibold', tone(level.status))}>Lv. {levelShown !== undefined ? levelShown : <Hidden />}</span>
-            <StatusBadge status={basics.status} />
+            <StatusBadge status={basics.status ?? (seenBasics.length > 0 ? 'perceived' : undefined)} />
           </div>
           <div className="text-sm text-muted-foreground">
             {b
@@ -179,7 +182,19 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
           ] as const
         ).map(([label, cur, max, color]) => {
           const p = pools.value ?? (sight('pools', cur) && c[max] >= 0 ? c : undefined);
-          const pct = p && p[max] > 0 ? Math.max(0, Math.min(100, (p[cur] / p[max]) * 100)) : 0;
+          const bar = !p && bars.value ? bars.value[cur] : undefined;
+          const pct = p && p[max] > 0 ? Math.max(0, Math.min(100, (p[cur] / p[max]) * 100)) : bar !== undefined ? bar * 100 : 0;
+          if (bar !== undefined) {
+            return (
+              <div key={label} className="flex items-center gap-2">
+                <span className="w-14 font-semibold tracking-wider text-muted-foreground">{label}</span>
+                <div className="relative h-3 flex-1 overflow-hidden rounded-sm bg-muted">
+                  <div className={cn('h-full', color, bars.status === 'remembered' && 'opacity-50')} style={{ width: `${pct}%` }} />
+                </div>
+                <span className="w-24" />
+              </div>
+            );
+          }
           return (
             <div key={label} className="flex items-center gap-2">
               <span className="w-14 font-semibold tracking-wider text-muted-foreground">{label}</span>
@@ -198,7 +213,8 @@ export function AppraisalView({ creatureId, asId }: { creatureId: bigint; asId?:
             </div>
           );
         })}
-        {pools.status === 'remembered' && <p className="text-amber-300/80">Remembered: may have changed since.</p>}
+        {!pools.value && bars.value && <StatusBadge status={bars.status} />}
+        {(pools.status ?? bars.status) === 'remembered' && <p className="text-amber-300/80">Remembered: may have changed since.</p>}
       </div>
 
       <p className="text-xs text-muted-foreground">

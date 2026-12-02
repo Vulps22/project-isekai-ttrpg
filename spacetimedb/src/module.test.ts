@@ -221,7 +221,7 @@ describe('module', () => {
     }
   });
 
-  it('runs Appraisal by consent: a decline shows nothing', () => {
+  it('runs Appraisal by consent: a decline shows only the pool bars', () => {
     const { test, sm, pl, robert, skill } = setup();
     test.withReducerTx(sm, ctx => mod.generateCreature(ctx, { name: 'Grub', species: 'Goblin', level: 3, skillIds: [] }));
     const grub = [...test.db.creature.iter()].find(c => c.name === 'Grub')!;
@@ -230,8 +230,12 @@ describe('module', () => {
     test.withReducerTx(pl, ctx => mod.respondRequest(ctx, { requestId: req.id, response: 'no', sections: [], targetLevel: 0 }));
     const a = [...test.db.appraisal.iter()][0];
     expect(a.revealed).toEqual([]);
-    expect(a.perceived).toEqual([]);
-    expect(JSON.parse(a.snapshot)).toEqual({});
+    expect(a.perceived).toEqual(['bars']);
+    const snap = JSON.parse(a.snapshot);
+    expect(Object.keys(snap)).toEqual(['bars']);
+    expect(Object.keys(snap.bars)).toEqual(['hp', 'mp', 'stamina']);
+    expect(snap.bars.hp).toBeGreaterThan(0);
+    expect(snap.bars.hp).toBeLessThanOrEqual(1);
     expect(test.db.skillRun.count()).toBe(0n);
   });
 
