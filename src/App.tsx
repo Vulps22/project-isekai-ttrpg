@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, Crown, Send } from 'lucide-react';
+import { Crown, Send, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -139,12 +139,16 @@ function TablePage() {
                   ))}
                 </div>
               )}
-              {g.isSm && actor && !onTurn && (
-                <Button size="sm" variant="secondary" onClick={() => setActorSel(undefined)}>
-                  <ChevronLeft /> All creatures
-                </Button>
+              {actor && (
+                <div className="relative">
+                  <StatusWindow creatureId={actor.id} targetId={target?.id} onTarget={setTarget} onDetail={setDetail} />
+                  {g.isSm && !onTurn && (
+                    <Button size="icon-sm" variant="ghost" title="Close" className="absolute right-2 top-2" onClick={() => setActorSel(undefined)}>
+                      <X />
+                    </Button>
+                  )}
+                </div>
               )}
-              {actor && <StatusWindow creatureId={actor.id} targetId={target?.id} onTarget={setTarget} onDetail={setDetail} />}
               {g.isSm && !actor && <CreatureRoster onSelect={select} />}
               {mine.length === 0 && !g.isSm && <NewCharacter />}
             </>
